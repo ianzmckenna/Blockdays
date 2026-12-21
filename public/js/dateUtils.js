@@ -59,10 +59,6 @@ function initCurrentDate() {
     const month_id = currentDate.monthIndex; // 0-11 for Jan-Dec
     const day = currentDate.day; // 1-31 for the day of the month
 
-    // For testing with a specific date:
-    // const month_id = 8;
-    // const day = 28;
-
     gameState.currentDate = currentDate;
     
     // Display current date
