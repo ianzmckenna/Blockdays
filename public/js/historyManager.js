@@ -456,17 +456,11 @@ function getSolutionTotalLabel(metadata) {
 }
 
 function getSelectedDiscoveryCount(results) {
-    const solutionKeys = new Set();
+    const boards = [...results, ...historyState.selectedDayDiscoveries]
+        .map(getRecordBoard)
+        .filter(Boolean);
 
-    results.forEach(result => {
-        if (result.solution?.canonicalKey) solutionKeys.add(result.solution.canonicalKey);
-    });
-
-    historyState.selectedDayDiscoveries.forEach(discovery => {
-        if (discovery.canonicalKey) solutionKeys.add(discovery.canonicalKey);
-    });
-
-    return solutionKeys.size;
+    return new Set(boards).size;
 }
 
 function animateHistoryMonthChange(calendarViewport, existingCalendarPage, newCalendarPage, monthDelta) {

@@ -130,7 +130,7 @@ async function handleDailySolveCompleted(result) {
         dateKey: result?.dateKey || null,
         puzzleMonth: result?.puzzleMonth || null,
         puzzleDay: result?.puzzleDay || null,
-        hasSolution: Boolean(result?.solution?.canonicalKey),
+        hasBoard: Boolean(result?.board),
         uid: firebaseState.user?.uid || null
     });
 
@@ -243,7 +243,6 @@ async function saveDailyResultForUser(uid, result) {
             };
         }
 
-        const sanitizedSolution = sanitizeSolutionForFirestore(result.solution);
         const payload = {
             dateKey: result.dateKey,
             durationMs: result.durationMs,
@@ -253,8 +252,8 @@ async function saveDailyResultForUser(uid, result) {
             completedAt: window.firebase.firestore.FieldValue.serverTimestamp()
         };
 
-        if (sanitizedSolution) {
-            payload.solution = sanitizedSolution;
+        if (isValidBoardString(result.board)) {
+            payload.board = result.board;
         }
 
         await docRef.set(payload);
@@ -268,51 +267,10 @@ async function saveDailyResultForUser(uid, result) {
     }
 }
 
-function sanitizeSolutionForFirestore(solution) {
-    if (!solution?.canonicalKey || !Array.isArray(solution.placements)) {
-        return null;
-    }
-
-    const placements = solution.placements.map(placement => ({
-        pieceId: placement.pieceId,
-        pieceName: placement.pieceName,
-        anchor: placement.anchor,
-        orientation: {
-            rotation: placement.orientation?.rotation,
-            flipH: Boolean(placement.orientation?.flipH),
-            flipV: Boolean(placement.orientation?.flipV),
-            shapeKey: placement.orientation?.shapeKey
-                || placement.shape?.map(row => row.join('')).join('/')
-        }
-    }));
-
-    const isValid = solution.placements.length === 8
-        && placements.every(placement => (
-            Number.isInteger(placement.pieceId)
-            && typeof placement.pieceName === 'string'
-            && Number.isInteger(placement.anchor?.x)
-            && Number.isInteger(placement.anchor?.y)
-            && Number.isInteger(placement.orientation.rotation)
-            && [0, 90, 180, 270].includes(placement.orientation.rotation)
-            && typeof placement.orientation.shapeKey === 'string'
-            && /^[01]+(\/[01]+)*$/.test(placement.orientation.shapeKey)
-        ));
-
-    if (!isValid) return null;
-
-    return {
-        canonicalKey: solution.canonicalKey,
-        placements
-    };
-}
-
 async function saveSolutionDiscovery(result) {
     const puzzleDayKey = getDiscoveryPuzzleDayKey(result);
-    const solutionId = result?.solution?.canonicalKey
-        ? getSolutionDiscoveryId(result.solution.canonicalKey)
-        : null;
 
-    if (!result?.dateKey || !solutionId) {
+    if (!result?.dateKey || !isValidBoardString(result.board)) {
         return { status: 'invalid' };
     }
 
@@ -327,7 +285,7 @@ async function saveSolutionDiscovery(result) {
         .collection('solutionDiscoveries')
         .doc(puzzleDayKey)
         .collection('solutions')
-        .doc(solutionId);
+        .doc(getBoardDocumentId(result.board));
 
     try {
         const existing = await docRef.get();
@@ -335,8 +293,7 @@ async function saveSolutionDiscovery(result) {
 
         const payload = {
             puzzleDayKey,
-            solutionId,
-            canonicalKey: result.solution.canonicalKey,
+            board: result.board,
             dateKey: result.dateKey,
             durationMs: result.durationMs,
             completedAt: window.firebase.firestore.FieldValue.serverTimestamp()
@@ -382,10 +339,6 @@ function getDiscoveryPuzzleDayKey(result) {
 
     const [, month, day] = result?.dateKey?.split('-') || [];
     return month && day ? `${month}-${day}` : null;
-}
-
-function getSolutionDiscoveryId(canonicalKey) {
-    return canonicalKey.replaceAll('/', '~');
 }
 
 async function syncPendingDailyResults() {

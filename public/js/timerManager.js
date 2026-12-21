@@ -14,6 +14,7 @@ const timerState = {
 
 function initTimerManager() {
     timerState.dateKey = gameState.currentDate?.dateKey || getLocalDateKey();
+    migrateLegacyPendingEntries();
     loadTimerState();
     renderTimer();
 
@@ -31,7 +32,7 @@ function getPendingResultStorageKey(dateKey) {
 }
 
 function getPendingDiscoveryStorageKey(result) {
-    return `${PENDING_DISCOVERY_STORAGE_PREFIX}${result.dateKey}.${getSolutionDiscoveryId(result.solution.canonicalKey)}`;
+    return `${PENDING_DISCOVERY_STORAGE_PREFIX}${result.dateKey}.${getBoardDocumentId(result.board)}`;
 }
 
 function loadTimerState() {
@@ -154,47 +155,6 @@ function clearFrozenDailyTimer() {
     return true;
 }
 
-function getPlacementShapeKey(shape) {
-    return shape.map(row => row.join('')).join('/');
-}
-
-function buildCompletedSolution() {
-    const placements = gameState.pieceStates
-        .filter(piece => piece.isOnGrid && piece.gridPlacementCoords)
-        .map(piece => {
-            const [x, y] = piece.gridPlacementCoords;
-            const rotation = ((piece.rotation % 360) + 360) % 360; // Normalize, fix negatives, then fix positives
-
-            return {
-                pieceId: piece.id,
-                pieceName: pieceDefinitions[piece.id]?.name || `Piece ${piece.id}`,
-                anchor: { x, y },
-                orientation: {
-                    rotation,
-                    flipH: Boolean(piece.isFlippedH),
-                    flipV: Boolean(piece.isFlippedV),
-                    shapeKey: getPlacementShapeKey(piece.shape)
-                }
-            };
-        })
-        .sort((a, b) => a.pieceId - b.pieceId);
-
-    const canonicalKey = placements.map(placement => [
-        placement.pieceId,
-        '@',
-        placement.anchor.x,
-        ',',
-        placement.anchor.y,
-        '|',
-        placement.orientation.shapeKey
-    ].join('')).join(';');
-
-    return {
-        canonicalKey,
-        placements
-    };
-}
-
 function buildDailyResultPayload(durationMs) {
     const currentDate = gameState.currentDate || getLocalPuzzleDate();
 
@@ -204,7 +164,7 @@ function buildDailyResultPayload(durationMs) {
         puzzleMonth: currentDate.month,
         puzzleDay: currentDate.day,
         timezone: currentDate.timezone,
-        solution: buildCompletedSolution()
+        board: toBoardString(gameState.boardState)
     };
 }
 
@@ -226,6 +186,33 @@ function formatDuration(durationMs) {
     }
 
     return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+// Convert results queued before board strings, so they can still be synced
+function migrateLegacyPendingEntries() {
+    const pendingKeys = Object.keys(localStorage).filter(key => (
+        key.startsWith(PENDING_RESULT_STORAGE_PREFIX)
+        || key.startsWith(PENDING_DISCOVERY_STORAGE_PREFIX)
+    ));
+
+    pendingKeys.forEach(key => {
+        try {
+            const { solution, ...result } = JSON.parse(localStorage.getItem(key));
+            if (!solution) return;
+
+            const board = getRecordBoard({ solution });
+            const isDiscovery = key.startsWith(PENDING_DISCOVERY_STORAGE_PREFIX);
+            if (isDiscovery && !board) return;
+
+            if (board) result.board = board;
+            const newKey = isDiscovery ? getPendingDiscoveryStorageKey(result) : key;
+
+            localStorage.setItem(newKey, JSON.stringify(result));
+            if (newKey !== key) localStorage.removeItem(key);
+        } catch (error) {
+            console.warn('Unable to convert pending entry:', error);
+        }
+    });
 }
 
 function savePendingDailyResult(result) {
@@ -263,7 +250,7 @@ function clearPendingDailyResult(dateKey) {
 }
 
 function savePendingSolutionDiscovery(result) {
-    if (!result?.dateKey || !result.solution?.canonicalKey) return;
+    if (!result?.dateKey || !result.board) return;
 
     const storageKey = getPendingDiscoveryStorageKey(result);
     if (localStorage.getItem(storageKey)) return;
@@ -283,7 +270,7 @@ function getPendingSolutionDiscoveries() {
 
         try {
             const result = JSON.parse(localStorage.getItem(key));
-            if (result?.dateKey && result.solution?.canonicalKey) {
+            if (result?.dateKey && result.board) {
                 pendingDiscoveries.push(result);
             }
         } catch (error) {
@@ -295,7 +282,7 @@ function getPendingSolutionDiscoveries() {
 }
 
 function clearPendingSolutionDiscovery(result) {
-    if (!result?.dateKey || !result.solution?.canonicalKey) return;
+    if (!result?.dateKey || !result.board) return;
 
     localStorage.removeItem(getPendingDiscoveryStorageKey(result));
 }

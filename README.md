@@ -12,6 +12,7 @@ Blockdays is a small browser-based daily puzzle game written in raw HTML, CSS, a
     - [style.css](public/style.css) - app styling and responsive CSS variables.
     - [js/](public/js/) - Scripts folder
         - [constants.js](public/js/constants.js) - sizes, PIECE definitions and `gameState`.
+        - [boardString.js](public/js/boardString.js) - the stored form of a solution (`toBoardString`, `getRecordBoard`).
         - [dateUtils.js](public/js/dateUtils.js) - date logic (`initCurrentDate`).
         - [timerManager.js](public/js/timerManager.js) - first-move timer, local persistence, and pending result storage.
         - [firebaseConfig.js](public/js/firebaseConfig.js) - Firebase web config placeholder for Auth and Firestore.
@@ -37,7 +38,7 @@ Blockdays is a small browser-based daily puzzle game written in raw HTML, CSS, a
 - Daily-blocked squares computed from the current date via [`initCurrentDate`](public/js/dateUtils.js).
 - First-move daily timer persisted in browser storage until the puzzle is solved.
 - Google account sign-in and private Firestore history by player.
-- Authenticated daily results store the solve duration and the completed solution as a canonical key plus readable piece placements.
+- Authenticated daily results store the solve duration and the completed solution as a board string.
 - Profile modal with solved count, streaks, best time, and month calendar history. Select a solved day to see first times by year and unique solutions discovered versus the generated total.
 - Responsive scaling managed by [`initResponsiveManager`](public/js/responsiveManager.js) and [`calculateOptimalScale`](public/js/responsiveManager.js).
 - Piece palette + preview UI implemented in [`drawPiecePalette`](public/js/uiManager.js) and updated by [`updatePieceViewAfterTransform`](public/js/uiManager.js).
@@ -67,9 +68,11 @@ Blockdays is a small browser-based daily puzzle game written in raw HTML, CSS, a
 
 ## Solution history data
 
-The solution generator writes one metadata document per recurring puzzle day at `puzzleSolutions/{MM-DD}`. The client reads its `solutionCount` for the selected history day; if metadata has not been generated, the total is shown as unavailable.
+Solutions are stored as board strings: one character per cell, with rows separated by `/`. A digit is the id of the piece covering that cell (its index in `pieceDefinitions`), and `.` is a blocked date cell. Records saved before this format hold a `canonicalKey` instead, which [boardString.js](public/js/boardString.js) converts when reading.
 
-Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record remains the immutable first completion time for that calendar year. Later replay attempts can add unique discoveries without replacing that first time.
+The solution generator writes one metadata document per recurring puzzle day at `puzzleSolutions/{MM-DD}`. The client reads its `solutionCount` for the selected history day; if metadata has not been generated, the total is shown as unavailable. The solutions themselves are a list of board strings in `puzzleSolutions/{MM-DD}/solutions/all`, which clients cannot read.
+
+Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record remains the immutable first completion time for that calendar year. Later replay attempts can add unique discoveries without replacing that first time.
 
 ## Assets
 
