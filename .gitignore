@@ -73,3 +73,6 @@ solutions/
 
 # ian's custom scripts
 public/scripts/
+
+# special stuff
+secrets/
