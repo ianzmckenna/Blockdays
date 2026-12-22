@@ -1,0 +1,599 @@
+// Everything you see in 3D. The game tells the scene where each piece should be;
+// the scene works out how it gets there. Nothing is drawn while nothing moves.
+function createScene(canvas) {
+  const { PIECES, ROW_LENGTHS, squares } = Puzzle;
+  const { COLORS, SIZES } = Shapes;
+
+  // Feel and look.
+  const PIECE_HEIGHT = SIZES.pieceHeight;
+  const TABLE = -SIZES.frameBase;
+  const HELD_Z = PIECE_HEIGHT * 1.5 + 0.45; // carried pieces clear the ones on the board
+  const SELECTED_LIFT = PIECE_HEIGHT + 0.6; // how a selected piece stands out: it floats clear of its neighbors
+  const SPRING = 260;
+  const DAMPING = 25;
+  const TURN_SECONDS = 0.28;
+  // On the opening screen, pieces hover just high enough to show the date tiles under them.
+  const INTRO_Z = 4.4;
+  const INTRO_STEP = 0.16; // between one piece's height and the next
+  const INTRO_BOB = 0.2;
+  const INTRO_TOP = INTRO_Z + (PIECES.length - 1) * INTRO_STEP + INTRO_BOB + PIECE_HEIGHT / 2; // the highest a piece gets
+  // Each piece's turn to bob, in eighths of a cycle. Pieces that touch are at least two apart.
+  const BOB_ORDER = [0, 1, 4, 5, 6, 2, 3, 7];
+  const LABEL_FONT = 'FranklinText';
+  const LABEL_SIZE = 0.288;
+  // The key lies on the table, in the notch at the bottom right of the board.
+  const KEY = { x: 2.04, y: -3.52, width: 3.4, height: 0.62, thickness: 0.3 };
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(24, 1, 1, 200);
+
+  // The light on a surface facing straight up adds up to exactly 1, so the tops of the pieces
+  // show their true colors. Other sides are shaded by how far they face away.
+  const SUN_DIRECTION = new THREE.Vector3(-0.35, 0.5, 1).normalize();
+  const SKY_LIGHT = 0.74;
+  const GROUND_LIGHT = 0.56;
+  const sky = new THREE.HemisphereLight(0xffffff, new THREE.Color().setScalar(GROUND_LIGHT / SKY_LIGHT), Math.PI * SKY_LIGHT);
+  sky.position.set(0, 0, 1);
+  scene.add(sky);
+  const sun = new THREE.DirectionalLight(0xffffff, (Math.PI * (1 - SKY_LIGHT)) / SUN_DIRECTION.z);
+  sun.position.copy(SUN_DIRECTION).multiplyScalar(25);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 5, far: 45 });
+  sun.shadow.radius = 3;
+  sun.shadow.bias = -0.0001;
+  scene.add(sun);
+
+  const painted = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+  const addMesh = (parent, geometry, material, { cast = false, receive = true } = {}) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = receive;
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // --- Text -------------------------------------------------------------------
+  // Text on a see-through plane. `draw` gets the canvas context and the pixels per square.
+  const labels = [];
+  function makeLabel(parent, width, height, z, draw) {
+    const pixels = 192;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(width * pixels);
+    c.height = Math.ceil(height * pixels);
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const mesh = addMesh(parent, new THREE.PlaneGeometry(width, height), new THREE.MeshLambertMaterial({
+      map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    }));
+    mesh.position.z = z;
+    mesh.redraw = () => {
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height);
+      draw(g, pixels);
+      map.needsUpdate = true;
+    };
+    mesh.redraw();
+    labels.push(mesh);
+    return mesh;
+  }
+  // Centered by the height of the capitals rather than the font's line height.
+  function drawText(g, text, x, y, size, color) {
+    g.font = `${size}px ${LABEL_FONT}, "Franklin Gothic Medium", Arial, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = color;
+    g.fillText(text, x, y + g.measureText('H').actualBoundingBoxAscent / 2);
+  }
+  // Canvases don't redraw themselves once a font arrives.
+  document.fonts?.load(`64px ${LABEL_FONT}`).then(() => {
+    labels.forEach((label) => label.redraw());
+    wake();
+  }, () => { /* Keep the fallback font. */ });
+
+  // --- Table and board ----------------------------------------------------------
+  const table = addMesh(scene, new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ color: '#000000', opacity: 0.14 }));
+  table.position.z = TABLE;
+
+  addMesh(scene, Shapes.buildBoardGeometry(ROW_LENGTHS), painted(), { cast: true });
+  makeLabel(scene, 7, 7, 0.002, (g, unit) => {
+    for (const s of squares) drawText(g, s.label.toUpperCase(), (s.x + 3.5) * unit, (3.5 - s.y) * unit, LABEL_SIZE * unit, COLORS.cellLabel);
+  });
+
+  // --- Reset Game key -------------------------------------------------------------
+  // Only the look of it: the page has a see-through button in the same place.
+  const resetKey = {
+    group: new THREE.Group(),
+    size: { value: 0, velocity: 0, target: 0 },
+    press: { value: 0, velocity: 0, target: 0 },
+    glow: { value: 0, velocity: 0, target: 0 },
+  };
+  resetKey.group.position.set(KEY.x, KEY.y, TABLE);
+  scene.add(resetKey.group);
+  resetKey.mesh = addMesh(resetKey.group, Shapes.buildKeyGeometry(KEY.width, KEY.height, KEY.thickness, { face: COLORS.reset, edge: COLORS.resetEdge }),
+    painted(), { cast: true });
+  makeLabel(resetKey.group, 3, 0.6, KEY.thickness + 0.002, (g, unit) => {
+    drawText(g, 'Reset Game', 1.5 * unit, 0.3 * unit, 0.31 * unit, COLORS.resetLabel);
+  });
+  // Vertex colors are multiplied by the material's, so a tint is the ratio of two colors.
+  const [resetFace, resetDark] = [new THREE.Color(COLORS.reset), new THREE.Color(COLORS.resetEdge)];
+  const resetTint = new THREE.Color(resetDark.r / resetFace.r, resetDark.g / resetFace.g, resetDark.b / resetFace.b);
+
+  function touchReset({ hover, press }) {
+    if (hover !== undefined) resetKey.glow.target = hover ? 1 : 0;
+    if (press !== undefined) resetKey.press.target = press ? 1 : 0;
+    wake();
+  }
+  // Shows a press that was too quick to see, or that came from the keyboard.
+  function tapReset() {
+    resetKey.press.value = Math.max(resetKey.press.value, 0.8);
+    wake();
+  }
+
+  function moveKey(dt) {
+    let moving = false;
+    const step = (spring, stiffness, damping) => {
+      const steps = Math.ceil(dt / 0.004);
+      for (let i = 0; i < steps; i++) {
+        spring.velocity += ((spring.target - spring.value) * stiffness - spring.velocity * damping) * (dt / steps);
+        spring.value += spring.velocity * (dt / steps);
+      }
+      if (calm.matches || Math.abs(spring.target - spring.value) + Math.abs(spring.velocity) * 0.05 < 0.002) {
+        spring.value = spring.target;
+        spring.velocity = 0;
+      } else moving = true;
+    };
+    resetKey.size.target = mode === 'play' ? 1 : 0;
+    step(resetKey.size, 260, 22);
+    step(resetKey.press, 1900, 57);
+    step(resetKey.glow, 1400, 75);
+    const size = Math.max(resetKey.size.value, 0.0001);
+    resetKey.group.visible = size > 0.01;
+    resetKey.group.scale.set(size, size, size * (1 - resetKey.press.value * 0.55));
+    const glow = Math.max(resetKey.glow.value, Math.min(resetKey.press.value, 1));
+    resetKey.mesh.material.color.setScalar(1).lerp(resetTint, glow);
+    return moving;
+  }
+
+  // Where the key is on the page, for lining up the real button.
+  function resetArea() {
+    const r = canvas.getBoundingClientRect();
+    const xs = [];
+    const ys = [];
+    const p = new THREE.Vector3();
+    for (const x of [-1, 1]) {
+      for (const y of [-1, 1]) {
+        p.set(KEY.x + (x * KEY.width) / 2, KEY.y + (y * KEY.height) / 2, TABLE + KEY.thickness).project(camera);
+        xs.push(r.left + ((p.x + 1) / 2) * r.width);
+        ys.push(r.top + ((1 - p.y) / 2) * r.height);
+      }
+    }
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+  }
+
+  // --- Moving things ------------------------------------------------------------
+  const Z_AXIS = new THREE.Vector3(0, 0, 1);
+  const Y_AXIS = new THREE.Vector3(0, 1, 0);
+  const rotationFor = (o) => new THREE.Quaternion().setFromAxisAngle(Z_AXIS, (-Math.PI / 2) * o.turns)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(Y_AXIS, o.flipped ? Math.PI : 0));
+
+  function makeActor() {
+    const group = new THREE.Group(); // position and scale
+    const lean = new THREE.Group(); // tips while being dragged
+    const body = new THREE.Group(); // turned and flipped
+    scene.add(group);
+    group.add(lean);
+    lean.add(body);
+    return {
+      group, lean, body,
+      velocity: new THREE.Vector3(),
+      target: new THREE.Vector3(),
+      scale: 1, targetScale: 1, wait: 0, turning: null, held: false,
+    };
+  }
+
+  const pieceHalf = PIECE_HEIGHT / 2;
+  const shapes = PIECES.map((piece) => {
+    const colors = { fill: piece.color, outline: piece.edge };
+    return {
+      body: Shapes.buildPieceGeometry(piece.rows, colors),
+      footprint: Shapes.buildFootprintGeometry(piece.rows, colors),
+    };
+  });
+
+  const pieces = PIECES.map((piece, i) => {
+    const actor = makeActor();
+    actor.mesh = addMesh(actor.body, shapes[i].body, painted(), { cast: true });
+    actor.mesh.userData.piece = i;
+    actor.orientation = { turns: 0, flipped: false };
+    return actor;
+  });
+
+  const tileShape = Shapes.buildBlockedGeometry().translate(0, 0, -pieceHalf);
+  const tiles = [0, 1].map(() => {
+    const actor = makeActor();
+    actor.text = '';
+    addMesh(actor.body, tileShape, painted(), { cast: true });
+    actor.label = makeLabel(actor.body, 1, 1, pieceHalf + 0.002, (g, unit) => {
+      drawText(g, actor.text, unit / 2, unit / 2, LABEL_SIZE * unit, COLORS.blockedLabel);
+    });
+    return actor;
+  });
+
+  const ghost = addMesh(scene, shapes[0].footprint, new THREE.MeshLambertMaterial({
+    vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide,
+  }), { receive: false });
+  ghost.visible = false;
+  ghost.renderOrder = 1;
+  ghost.position.z = 0.006;
+
+  // --- Camera and layout --------------------------------------------------------
+  const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0 };
+  const goal = { ...view };
+  let mode = 'intro';
+  let insets = { top: 0, bottom: 0 };
+  let slots = [];
+  let trayScale = 0.6;
+
+  function aim(v) {
+    const flat = Math.sin(v.tilt) * v.distance;
+    camera.position.set(v.x + Math.sin(v.yaw) * flat, v.y - Math.cos(v.yaw) * flat, Math.cos(v.tilt) * v.distance);
+    camera.up.set(-Math.sin(v.yaw), Math.cos(v.yaw), 0);
+    camera.lookAt(v.x, v.y, 0);
+    camera.updateMatrixWorld();
+  }
+
+  // Finds the closest camera that keeps a box inside the free part of the screen.
+  function frameBox({ left, right, bottom, top, height }, tilt) {
+    const box = [];
+    for (const x of [left, right]) for (const y of [bottom, top]) for (const z of [TABLE, height]) box.push(new THREE.Vector3(x, y, z));
+    const h = canvas.clientHeight;
+    const lowest = -1 + (2 * insets.bottom) / h;
+    const highest = 1 - (2 * insets.top) / h;
+    const v = { tilt, yaw: 0, distance: 40, x: 0, y: 0 };
+    const p = new THREE.Vector3();
+    for (let i = 0; i < 30; i++) {
+      aim(v);
+      let l = 9, r = -9, b = 9, t = -9;
+      for (const corner of box) {
+        p.copy(corner).project(camera);
+        l = Math.min(l, p.x); r = Math.max(r, p.x);
+        b = Math.min(b, p.y); t = Math.max(t, p.y);
+      }
+      const unit = Math.tan((camera.fov * Math.PI) / 360) * v.distance;
+      v.x += ((l + r) / 2) * unit * camera.aspect;
+      v.y += (((b + t) / 2 - (lowest + highest) / 2) * unit) / Math.cos(tilt);
+      v.distance *= Math.max((r - l) / 1.96, (t - b) / (highest - lowest));
+    }
+    return v;
+  }
+
+  // Pieces wait beside the board on wide screens and below it on tall ones.
+  function layouts() {
+    const besideX = 5.85;
+    const beside = {
+      scale: 0.6,
+      tilt: 0.4,
+      slots: PIECES.map((_, i) => [i % 2 ? besideX : -besideX, 3.75 - 2.5 * Math.floor(i / 2)]),
+      // Tall enough that a selected piece in the top row stays clear of the header.
+      box: { left: -7.25, right: 7.25, bottom: -4.85, top: 4.75, height: TABLE + PIECE_HEIGHT * 0.6 + SELECTED_LIFT },
+    };
+    const below = {
+      scale: 0.5,
+      tilt: 0.3,
+      slots: PIECES.map((_, i) => [-3.2 + 2.133 * (i % 4), -5.35 - 2.1 * Math.floor(i / 4)]),
+      box: { left: -4.2, right: 4.2, bottom: -8.55, top: 4.1, height: 0.5 },
+    };
+    return [beside, below];
+  }
+
+  function relayout() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+
+    const choices = layouts().map((layout) => ({ layout, v: frameBox(layout.box, layout.tilt) }));
+    const best = choices[0].v.distance <= choices[1].v.distance ? choices[0] : choices[1];
+    slots = best.layout.slots;
+    trayScale = best.layout.scale;
+    Object.assign(goal, mode === 'intro'
+      ? frameBox({ left: -4.4, right: 4.4, bottom: -4.7, top: 4.2, height: INTRO_TOP }, 0.92)
+      : best.v);
+    aim(view);
+    wake();
+  }
+
+  function setView(nextMode, nextInsets, { jump = false } = {}) {
+    mode = nextMode;
+    insets = nextInsets;
+    relayout();
+    if (jump || calm.matches) Object.assign(view, goal);
+    wake();
+  }
+
+  // --- What the game asks for -----------------------------------------------------
+  const introHeight = (i) => INTRO_Z + ((i * 3) % PIECES.length) * INTRO_STEP;
+  const slotPosition = (i) => new THREE.Vector3(slots[i][0], slots[i][1], TABLE + pieceHalf * trayScale + 0.005);
+
+  function setOrientation(i, o, animate = true) {
+    const actor = pieces[i];
+    if (o.turns === actor.orientation.turns && o.flipped === actor.orientation.flipped) return;
+    const flipping = o.flipped !== actor.orientation.flipped;
+    actor.orientation = { ...o };
+    const to = rotationFor(o);
+    if (!animate || calm.matches) {
+      actor.body.quaternion.copy(to);
+      actor.turning = null;
+    } else {
+      // Flipping needs room for the longest side to swing through.
+      const { rows } = PIECES[i];
+      actor.turning = { from: actor.body.quaternion.clone(), to, time: 0, flipping, hop: flipping ? Math.max(rows.length, rows[0].length) / 2 : 0.25 };
+    }
+    wake();
+  }
+
+  // pieceStates: [{ o, at }]; heldAt is where the held piece hovers.
+  function sync(pieceStates, { held = -1, heldAt = null, selected = -1, stagger = 0 } = {}) {
+    pieceStates.forEach((state, i) => {
+      const actor = pieces[i];
+      setOrientation(i, state.o);
+      actor.held = i === held;
+      const before = actor.target.clone();
+      if (mode === 'intro') {
+        const { photoAt } = PIECES[i];
+        actor.target.set(photoAt.x, photoAt.y, introHeight(i));
+        actor.targetScale = 1;
+      } else if (actor.held && heldAt) {
+        actor.target.set(heldAt.x, heldAt.y, HELD_Z);
+        actor.targetScale = 1;
+      } else if (state.at) {
+        actor.target.set(state.at.x, state.at.y, pieceHalf + (i === selected ? SELECTED_LIFT : 0));
+        actor.targetScale = 1;
+      } else {
+        actor.target.copy(slotPosition(i));
+        if (i === selected) actor.target.z += SELECTED_LIFT;
+        actor.targetScale = trayScale;
+      }
+      const distance = Math.hypot(before.x - actor.target.x, before.y - actor.target.y);
+      if (stagger) actor.wait = i * stagger;
+      // Hop over the other pieces on the way back to the tray.
+      if (!actor.held && distance > 1.5 && !calm.matches) actor.velocity.z = Math.max(actor.velocity.z, 24);
+      if (calm.matches) {
+        actor.group.position.copy(actor.target);
+        actor.scale = actor.targetScale;
+      }
+    });
+    wake();
+  }
+
+  function setDate({ month, day }) {
+    Puzzle.dateSquares(month, day).forEach((index, i) => {
+      const s = squares[index];
+      tiles[i].target.set(s.x, s.y, pieceHalf);
+      tiles[i].group.position.copy(tiles[i].target);
+      tiles[i].text = s.label.toUpperCase();
+      tiles[i].label.redraw();
+    });
+    wake();
+  }
+
+  function showGhost(i, o, at) {
+    ghost.visible = !!at;
+    if (at) {
+      ghost.geometry = shapes[i].footprint;
+      ghost.quaternion.copy(rotationFor(o));
+      ghost.position.x = at.x;
+      ghost.position.y = at.y;
+    }
+    wake();
+  }
+
+  function nudge(i) {
+    if (!calm.matches) pieces[i].velocity.set(9, 0, 2);
+    wake();
+  }
+
+  // A ripple that starts at today's date. Returns how long it takes, in ms.
+  function celebrate() {
+    if (calm.matches) return 300;
+    const [a, b] = tiles.map((t) => t.target);
+    for (const actor of pieces) {
+      const d = Math.min(actor.target.distanceTo(a), actor.target.distanceTo(b));
+      actor.kick = 0.25 + d * 0.11;
+    }
+    tiles.forEach((tile, i) => { tile.spin = { time: -0.1 - i * 0.18 }; });
+    wake();
+    return 1700;
+  }
+
+  // --- Pointer helpers --------------------------------------------------------------
+  const ray = new THREE.Raycaster();
+  const plane = new THREE.Plane();
+  function castFrom(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), camera);
+  }
+  function pointAt(clientX, clientY, z = HELD_Z) {
+    castFrom(clientX, clientY);
+    plane.set(Z_AXIS, -z);
+    return ray.ray.intersectPlane(plane, new THREE.Vector3());
+  }
+  function pieceAt(clientX, clientY, pieceStates) {
+    castFrom(clientX, clientY);
+    const [hit] = ray.intersectObjects(pieces.map((p) => p.mesh), false);
+    if (hit) return hit.object.userData.piece;
+    // Waiting pieces are small, so a near miss counts.
+    const p = pointAt(clientX, clientY, TABLE);
+    let best = -1;
+    let nearest = 1.9 * trayScale;
+    if (p) {
+      slots.forEach(([x, y], i) => {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (!pieceStates[i].at && d < nearest) { nearest = d; best = i; }
+      });
+    }
+    return best;
+  }
+  // The spot on the board that a hovering piece visually covers.
+  function dropPoint(at) {
+    const from = camera.position;
+    const t = (from.z - pieceHalf) / (from.z - HELD_Z);
+    return { x: from.x + (at.x - from.x) * t, y: from.y + (at.y - from.y) * t };
+  }
+
+  // --- Animation ----------------------------------------------------------------------
+  let running = false;
+  let last = 0;
+  let clock = 0;
+  function wake() {
+    if (running) return;
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(frame);
+  }
+
+  const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+
+  function moveActor(actor, dt) {
+    let moving = false;
+    if (actor.wait > 0) {
+      actor.wait -= dt;
+      return true;
+    }
+    if (actor.kick > 0) {
+      actor.kick -= dt;
+      moving = true;
+      if (actor.kick <= 0) actor.velocity.z += 9;
+    }
+
+    const position = actor.group.position;
+    const stiffness = actor.held ? 700 : SPRING;
+    const damping = actor.held ? 50 : DAMPING;
+    const steps = Math.ceil(dt / 0.004);
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      for (const axis of ['x', 'y', 'z']) {
+        const pull = (actor.target[axis] - position[axis]) * stiffness - actor.velocity[axis] * damping;
+        actor.velocity[axis] += pull * h;
+        position[axis] += actor.velocity[axis] * h;
+      }
+      // Land with a small knock rather than sinking into the board.
+      if (position.z < actor.target.z && actor.velocity.z < 0) {
+        position.z = actor.target.z;
+        actor.velocity.z *= -0.25;
+      }
+    }
+    if (position.distanceTo(actor.target) < 0.002 && actor.velocity.length() < 0.03) {
+      position.copy(actor.target);
+      actor.velocity.set(0, 0, 0);
+    } else {
+      moving = true;
+    }
+
+    const blend = 1 - Math.exp(-16 * dt);
+    actor.scale += (actor.targetScale - actor.scale) * blend;
+    if (Math.abs(actor.targetScale - actor.scale) < 0.001) actor.scale = actor.targetScale;
+    else moving = true;
+    actor.group.scale.setScalar(actor.scale);
+
+    const limit = (v) => Math.max(-0.28, Math.min(0.28, v));
+    const leanX = actor.held && !calm.matches ? limit(-actor.velocity.y * 0.016) : 0;
+    const leanY = actor.held && !calm.matches ? limit(actor.velocity.x * 0.016) : 0;
+    actor.lean.rotation.x += (leanX - actor.lean.rotation.x) * blend;
+    actor.lean.rotation.y += (leanY - actor.lean.rotation.y) * blend;
+    if (Math.abs(actor.lean.rotation.x) + Math.abs(actor.lean.rotation.y) > 0.001) moving = true;
+    else actor.lean.rotation.set(0, 0, 0);
+
+    let lift = 0;
+    if (actor.turning) {
+      const turning = actor.turning;
+      turning.time += dt / (turning.flipping ? TURN_SECONDS * 1.4 : TURN_SECONDS);
+      const t = Math.min(turning.time, 1);
+      actor.body.quaternion.slerpQuaternions(turning.from, turning.to, ease(t));
+      lift = Math.sin(Math.PI * (turning.flipping ? ease(t) : t)) * turning.hop;
+      if (t === 1) actor.turning = null;
+      moving = true;
+    }
+    if (actor.spin) {
+      actor.spin.time += dt / 0.9;
+      const t = Math.max(0, Math.min(actor.spin.time, 1));
+      actor.body.quaternion.setFromAxisAngle(Y_AXIS, ease(t) * Math.PI * 4);
+      lift = Math.sin(Math.PI * t) * 2.6;
+      if (t === 1) actor.spin = null;
+      moving = true;
+    }
+    actor.lean.position.z = lift;
+    return moving;
+  }
+
+  function moveCamera(dt) {
+    let moving = false;
+    const blend = 1 - Math.exp(-5.5 * dt);
+    const sway = mode === 'intro' && !calm.matches;
+    if (sway) goal.yaw = Math.sin(clock * 0.45) * 0.3;
+    for (const key of Object.keys(view)) {
+      const gap = goal[key] - view[key];
+      if (Math.abs(gap) < 0.0005) view[key] = goal[key];
+      else {
+        view[key] += gap * blend;
+        moving = true;
+      }
+    }
+    aim(view);
+    return moving || sway;
+  }
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05) || 0.001;
+    last = now;
+    clock += dt;
+    let moving = moveCamera(dt);
+    pieces.forEach((actor, i) => {
+      if (mode === 'intro' && !calm.matches) actor.target.z = introHeight(i) + Math.sin(clock * 1.2 + BOB_ORDER[i] * (Math.PI / 4)) * INTRO_BOB;
+      if (moveActor(actor, dt)) moving = true;
+    });
+    for (const tile of tiles) if (moveActor(tile, dt)) moving = true;
+    if (moveKey(dt)) moving = true;
+    api.onFrame?.();
+    renderer.render(scene, camera);
+    if (moving) requestAnimationFrame(frame);
+    else running = false;
+  }
+
+  new ResizeObserver(() => {
+    relayout();
+    Object.assign(view, goal);
+    api.onLayout?.();
+  }).observe(canvas);
+
+  // Puts every piece straight where it belongs, without the trip there.
+  function settle() {
+    for (const actor of pieces) {
+      actor.group.position.copy(actor.target);
+      actor.velocity.set(0, 0, 0);
+      actor.scale = actor.targetScale;
+    }
+    wake();
+  }
+
+  const api = {
+    setView, setDate, sync, settle, showGhost, nudge, celebrate, touchReset, tapReset, resetArea, pointAt, pieceAt, dropPoint,
+    piecePosition: (i) => pieces[i].group.position,
+    pieceScale: (i) => pieces[i].scale,
+    onLayout: null,
+    onFrame: null,
+  };
+  return api;
+}

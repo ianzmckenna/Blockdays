@@ -19,7 +19,7 @@ service cloud.firestore {
     }
 
     // One character per cell: piece id 0-7, or "." for a blocked date cell.
-    // Keep in sync with BOARD_STRING_PATTERN in public/js/boardString.js
+    // Keep in sync with toBoard in public/js/account.js
     function validBoard(value) {
       return value is string
         && value.matches('^[0-7.]{6}/[0-7.]{6}/([0-7.]{7}/){4}[0-7.]{3}$');

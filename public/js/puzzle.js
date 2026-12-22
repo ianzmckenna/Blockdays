@@ -1,0 +1,171 @@
+// The puzzle itself: the calendar, the eight pieces, and an exact-cover solver.
+// Nothing in here knows about the screen.
+//
+// Coordinates: one unit per square, x to the right, y up, (0, 0) is the middle
+// of the 7x7 area the calendar sits in.
+const Puzzle = (() => {
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+    'August', 'September', 'October', 'November', 'December'];
+  const ROW_LENGTHS = [6, 6, 7, 7, 7, 7, 3];
+
+  const squares = [];
+  ROW_LENGTHS.forEach((length, row) => {
+    for (let col = 0; col < length; col++) {
+      const index = squares.length;
+      const isMonth = index < 12;
+      squares.push({
+        index,
+        x: col - 3,
+        y: 3 - row,
+        isMonth,
+        label: isMonth ? MONTHS[index].slice(0, 3) : String(index - 11),
+      });
+    }
+  });
+  const indexByPosition = new Map(squares.map((s) => [`${s.x},${s.y}`, s.index]));
+  const squareAt = (x, y) => indexByPosition.get(`${x},${y}`) ?? -1;
+
+  // The shapes of the wooden set in inspo.jpg, in the colors of the original Blockdays.
+  // `edge` is the darker outline and sides.
+  // `photo` is where each piece sits in that picture (a solution for January 1).
+  const PIECES = [
+    { name: 'Red', emoji: '🟥', color: '#ff7878', edge: '#ff3f3f', photo: [[1, -1], [2, -1], [3, -1], [1, -2], [2, -2], [3, -2]] },
+    { name: 'Blue', emoji: '🟦', color: '#a7e4ff', edge: '#1f9dff', photo: [[-3, 2], [-2, 2], [-2, 1], [-2, 0], [-1, 0]] },
+    { name: 'Yellow', emoji: '🟨', color: '#ffec86', edge: '#bfac00', photo: [[-1, 2], [1, 2], [-1, 1], [0, 1], [1, 1]] },
+    { name: 'Orange', emoji: '🟧', color: '#ffa557', edge: '#c97100', photo: [[-3, 0], [-3, -1], [-3, -2], [-3, -3], [-2, -3]] },
+    { name: 'Green', emoji: '🟩', color: '#c8ffc2', edge: '#39b54a', photo: [[0, 0], [1, 0], [2, 0], [0, -1], [0, -2]] },
+    { name: 'Purple', emoji: '🟪', color: '#e98aff', edge: '#953fff', photo: [[2, 3], [2, 2], [2, 1], [3, 1], [3, 0]] },
+    { name: 'Brown', emoji: '🟫', color: '#dd8e00', edge: '#9f5900', photo: [[-2, -1], [-1, -1], [-2, -2], [-1, -2], [-1, -3]] },
+    { name: 'Cream', emoji: '⬜', color: '#fffeea', edge: '#c7b299', photo: [[-2, 3], [-1, 3], [0, 3], [1, 3], [0, 2]] },
+  ];
+  for (const piece of PIECES) {
+    const xs = piece.photo.map((c) => c[0]);
+    const ys = piece.photo.map((c) => c[1]);
+    // Pieces turn around the middle of their bounding box.
+    piece.photoAt = {
+      x: (Math.min(...xs) + Math.max(...xs)) / 2,
+      y: (Math.min(...ys) + Math.max(...ys)) / 2,
+    };
+    piece.tall = Math.max(...ys) - Math.min(...ys) > 2;
+    piece.cells = piece.photo.map(([x, y]) => [x - piece.photoAt.x, y - piece.photoAt.y]);
+    // The same cells as rows of 1s and 0s from the top down, for building the model.
+    piece.rows = Array.from({ length: Math.max(...ys) - Math.min(...ys) + 1 }, (_, row) => (
+      Array.from({ length: Math.max(...xs) - Math.min(...xs) + 1 }, (_, col) => (
+        piece.photo.some(([x, y]) => x === Math.min(...xs) + col && y === Math.max(...ys) - row) ? 1 : 0))));
+  }
+
+  // An orientation is { turns, flipped }: mirror left-right first if flipped,
+  // then make that many clockwise quarter turns.
+  const turnRight = (o) => ({ turns: (o.turns + 1) % 4, flipped: o.flipped });
+  const turnLeft = (o) => ({ turns: (o.turns + 3) % 4, flipped: o.flipped });
+  const flipSideways = (o) => ({ turns: (4 - o.turns) % 4, flipped: !o.flipped });
+  const flipOver = (o) => ({ turns: (6 - o.turns) % 4, flipped: !o.flipped }); // top to bottom
+  function orientedCells(pieceIndex, o) {
+    return PIECES[pieceIndex].cells.map(([x, y]) => {
+      if (o.flipped) x = -x;
+      for (let i = 0; i < o.turns; i++) [x, y] = [y, -x];
+      return [x, y];
+    });
+  }
+
+  // Squares covered by a piece, or null if any part is off the calendar.
+  function covered(pieceIndex, o, at) {
+    const result = [];
+    for (const [x, y] of orientedCells(pieceIndex, o)) {
+      const index = squareAt(Math.round(x + at.x), Math.round(y + at.y));
+      if (index < 0) return null;
+      result.push(index);
+    }
+    return result;
+  }
+
+  const dateSquares = (month, day) => [month, 11 + day];
+
+  // --- Solver ---------------------------------------------------------------
+  // The 43 squares are split over two integers (22 + 21 bits). The search always
+  // fills the first empty square, so each solution is found exactly once.
+  const LOW_BITS = 22;
+  const FULL_LOW = (1 << LOW_BITS) - 1;
+  const FULL_HIGH = (1 << (squares.length - LOW_BITS)) - 1;
+  const toMask = (indexes) => {
+    let low = 0;
+    let high = 0;
+    for (const i of indexes) {
+      if (i < LOW_BITS) low |= 1 << i;
+      else high |= 1 << (i - LOW_BITS);
+    }
+    return [low, high];
+  };
+
+  // options[square][piece] = every placement whose first square is `square`.
+  const options = squares.map(() => PIECES.map(() => []));
+  PIECES.forEach((_, pieceIndex) => {
+    const seen = new Set();
+    for (const flipped of [false, true]) {
+      for (let turns = 0; turns < 4; turns++) {
+        const o = { turns, flipped };
+        const [firstX, firstY] = orientedCells(pieceIndex, o)[0];
+        for (const s of squares) {
+          const at = { x: s.x - firstX, y: s.y - firstY };
+          const cells = covered(pieceIndex, o, at);
+          if (!cells) continue;
+          const [low, high] = toMask(cells);
+          const key = `${low}/${high}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          options[Math.min(...cells)][pieceIndex].push({ low, high, piece: pieceIndex, o, at });
+        }
+      }
+    }
+  });
+
+  // Calls onSolution(placements) for each way to finish; return true to stop.
+  function search(taken, usedPieces, onSolution) {
+    const allUsed = (1 << PIECES.length) - 1;
+    const chosen = [];
+    const step = (low, high, used) => {
+      if (used === allUsed) return onSolution(chosen);
+      const emptyLow = ~low & FULL_LOW;
+      const empty = emptyLow || (~high & FULL_HIGH);
+      const first = 31 - Math.clz32(empty & -empty) + (emptyLow ? 0 : LOW_BITS);
+      for (let p = 0; p < PIECES.length; p++) {
+        if (used & (1 << p)) continue;
+        for (const option of options[first][p]) {
+          if ((option.low & low) || (option.high & high)) continue;
+          chosen.push(option);
+          if (step(low | option.low, high | option.high, used | (1 << p))) return true;
+          chosen.pop();
+        }
+      }
+      return false;
+    };
+    const [low, high] = toMask(taken);
+    return step(low, high, usedPieces);
+  }
+
+  // `placed` is a list of { piece, o, at }. Returns the missing placements, or null.
+  function solve(month, day, placed = []) {
+    const taken = dateSquares(month, day);
+    let used = 0;
+    for (const p of placed) {
+      taken.push(...covered(p.piece, p.o, p.at));
+      used |= 1 << p.piece;
+    }
+    let found = null;
+    search(taken, used, (chosen) => {
+      found = chosen.map(({ piece, o, at }) => ({ piece, o, at }));
+      return true;
+    });
+    return found;
+  }
+
+  function countSolutions(month, day) {
+    let count = 0;
+    search(dateSquares(month, day), 0, () => { count++; return false; });
+    return count;
+  }
+
+  return { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions };
+})();
+
+if (typeof module !== 'undefined') module.exports = Puzzle;

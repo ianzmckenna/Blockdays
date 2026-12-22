@@ -1,184 +1,147 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    
-
-    <!-- SEO Meta Tags -->
-    <title>Blockdays - Daily Puzzle Game</title>
-    <meta name="description" content="Blockdays is a daily puzzle game. The objective is to fit all the pieces onto the board, fitting around the blocked squares. The blocked squares change each day to match the new date, creating a new puzzle each calendar day.">
-    <meta name="keywords" content="blockdays, puzzle, game, daily puzzle, calendar puzzle, brain teaser, logic game">
-    <link rel="canonical" href="https://www.blockdays.net" />
-
-    <!-- V V HELPFUL FOR LINK PREVIEWS V V -->
-
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="Blockdays">
-    <meta property="og:url" content="https://www.blockdays.net">
-    <meta property="og:title" content="Blockdays">
-    <meta property="og:description" content="Blockdays is a daily puzzle game set on a calendar, and developed by Ian McKenna. The objective is to fit all the pieces onto the board, fitting around the blocked squares. The blocked squares change each day to match the new date, creating a new puzzle each calendar day.">
-    <meta property="og:image" content="https://www.blockdays.net/assets/Board.png">
-
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:site" content="@Blockdays">
-    <meta property="twitter:creator" content="@ianzmckenna">
-    <meta property="twitter:url" content="https://www.blockdays.net">
-    <meta property="twitter:title" content="Blockdays">
-    <meta property="twitter:description" content="Blockdays is a daily puzzle game set on a calendar, and developed by Ian McKenna. The objective is to fit all the pieces onto the board, fitting around the blocked squares. The blocked squares change each day to match the new date, creating a new puzzle each calendar day.">
-    <meta property="twitter:image" content="https://www.blockdays.net/assets/Board.png">
-
-    <!-- AdSense -->
-     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6416733281766964" crossorigin="anonymous"></script>
-
-    <link rel="icon" href="assets/Board.png" type="image/png">
-    <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Blockdays</title>
+  <meta name="description" content="A daily block puzzle. Cover the whole calendar except today.">
+  <meta name="theme-color" content="#fcfcfc">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23999999'/%3E%3Crect x='4' y='4' width='11' height='11' rx='3' fill='%23a7e4ff'/%3E%3Crect x='17' y='4' width='11' height='11' rx='3' fill='%23ffec86'/%3E%3Crect x='4' y='17' width='11' height='11' rx='3' fill='%23ff7878'/%3E%3Crect x='17' y='17' width='11' height='11' rx='3' fill='%231a1a1a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
 </head>
+<body class="intro">
+  <canvas id="scene" tabindex="0" role="application" aria-label="Puzzle board" aria-describedby="keys"></canvas>
+  <p id="keys" class="visually-hidden">Press 1 to 8 to pick a piece, the arrow keys to move it, R or E to rotate it, F or V to flip it, Enter to place it, and Escape to put it back.</p>
 
-<body>
-    <div class="game-container">
-
-        <div class="header">
-            <img src="assets/info.png" alt="Info Icon" id="infoIcon" title="Game Info">
-            <div>
-                <h1>Blockdays</h1>
-                <h3>365 Puzzles / 1 Per Day</h3>
-            </div>
-            <img src="assets/user.png" alt="User Icon" id="userIcon" title="User Profile">
-        </div>
-
-        <div id="dateText"></div>
-        <div id="timerText" aria-live="polite">00:00</div>
-        
-        <div class="game-area">
-            <div class="board-container">
-                <div id="calendarGrid"></div>
-                <button id="resetButton">Reset Game</button>
-            </div>
-            
-            <div id="pieceView">
-                <!-- Will be filled by JavaScript -->
-            </div>
-
-            <div class="controls">
-                <button class="control-button" id="rotateCCWButton"></button>
-                <button class="control-button" id="flipHButton"></button>
-                <button class="control-button" id="flipVButton"></button>
-                <button class="control-button" id="rotateCWButton"></button>
-            </div>
-            
-            <div id="piecePalette">
-                <!-- Will be filled by JavaScript -->
-            </div>
-        </div>
-        
-        <div id="winMessage" class="hidden"> 
-            <div class="close-button" id="closeWinMessageButton">&times;</div>
-            <h2>Puzzle Solved!</h2>
-            <p>Completed in <span id="winTimeText">00:00</span></p>
-            <p id="winSaveStatus" class="win-save-status"></p>
-            <button id="winSignInButton" class="text-button hidden">Save with Google</button>
-        </div>
-
+  <section id="splash">
+    <h1>Blockdays</h1>
+    <p class="tagline">Block out everything but today.</p>
+    <div class="splash-buttons">
+      <button id="play" class="pill solid">Play</button>
+      <button id="splash-archive" class="pill">Archive</button>
     </div>
+    <p class="splash-date"><strong id="splash-date"></strong><span id="splash-number"></span></p>
+  </section>
 
-    <div id="infoModal" class="modal hidden">
-        <div class="modal-content">
-            
-            <div class="close-button" id="closeModalButton">&times;</div>
-            
-            <h1>About</h1>
-            <p style="text-justify: inter-word;">Blockdays is a daily puzzle game set on a calendar, and developed by <a href="https://www.github.com/ianzmckenna/" target="_blank">Ian McKenna</a>. The objective of the game is to fit all the pieces onto the Calendar, fitting around the blocked squares. The blocked squares change each day to match the new date, creating a new puzzle for each calendar day.</p>
-
-            <h2>How to Play:</h2>
-            <ul>
-                <li>Select a piece from the Piece Palette at the bottom.</li>
-                <li>Use the 4 control buttons to orient the selected piece as desired.
-                    <ul>
-                        <li>Rotate CCW, Flip X, Flip Y, Rotate CW</li>
-                    </ul>
-                </li>
-                <li>Drag and drop the piece from the Piece View onto the calendar.</li>
-                <li>You may drag and drop pieces from the Calendar as desired as well.</li>
-                <li>Pieces cannot overlap with each other or with the blocked squares.</li>
-                <li>Use the "Reset Game" button to clear the board if you get stuck.</li>
-            </ul>
-            
-            <h2>Thanks for Playing!</h2>
-            <p>Enjoy the challenge and come back each day for a new puzzle!</p>
-
-        </div>
+  <header>
+    <div class="heading">
+      <span class="name">Blockdays</span>
+      <span id="date" class="date"></span>
     </div>
+    <div id="timer" role="timer" aria-label="Time played">0:00</div>
+    <nav>
+      <button class="icon" id="open-profile" aria-label="Profile" title="Profile">
+        <svg viewBox="0 0 24 24"><path d="M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z" fill="currentColor" stroke-width="1.6"/><path d="M4 20.5c0-4.5 3.5-6.5 8-6.5s8 2 8 6.5z" fill="currentColor" stroke-width="1.6"/></svg>
+      </button>
+      <button class="icon" id="open-stats" aria-label="Statistics" title="Statistics">
+        <svg viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="3.25" y="11.25" width="3.5" height="10" rx="0.9"/><rect x="10.25" y="2.75" width="3.5" height="18.5" rx="0.9"/><rect x="17.25" y="7.25" width="3.5" height="14" rx="0.9"/></g></svg>
+      </button>
+      <button class="icon" id="open-help" aria-label="How to play" title="How to play">
+        <svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5c-1.3.8-2 1.5-2 3M12 20.5v.1"/></svg>
+      </button>
+    </nav>
+  </header>
 
-    <div id="profileModal" class="modal hidden">
-        <div class="modal-content profile-modal-content">
-            <div class="close-button" id="closeProfileModalButton">&times;</div>
+  <!-- Lies over the red key that scene.js draws, and handles its clicks. -->
+  <button id="reset" aria-label="Reset Game"></button>
 
-            <h1>Profile</h1>
-
-            <div class="profile-auth-row">
-                <div>
-                    <div id="profileName" class="profile-name">Signed out</div>
-                    <div id="profileStatus" class="profile-status">Sign in to save your first daily solve.</div>
-                </div>
-                <div class="profile-actions">
-                    <button id="googleSignInButton" class="text-button">Sign in</button>
-                    <button id="signOutButton" class="text-button secondary hidden">Sign out</button>
-                </div>
-            </div>
-
-            <div id="historyPanel" class="hidden">
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <div class="stat-label">Solved</div>
-                        <div id="solvedCountStat" class="stat-value">0</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Current Streak</div>
-                        <div id="currentStreakStat" class="stat-value">0</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Best Streak</div>
-                        <div id="longestStreakStat" class="stat-value">0</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Best Time</div>
-                        <div id="bestTimeStat" class="stat-value">--</div>
-                    </div>
-                </div>
-
-                <div class="history-month-bar">
-                    <button id="historyPrevMonthButton" class="month-button" aria-label="Previous month">&lsaquo;</button>
-                    <div id="historyMonthLabel" class="history-month-label">Month</div>
-                    <button id="historyNextMonthButton" class="month-button" aria-label="Next month">&rsaquo;</button>
-                </div>
-
-                <div id="historyCalendarGrid" class="history-calendar-viewport"></div>
-                <section id="historyDayDetail" class="history-day-detail hidden" aria-live="polite"></section>
-            </div>
-
-            <div id="historyMessage" class="history-message"></div>
-        </div>
+  <footer>
+    <div class="tools playing">
+      <button id="turn-left" class="tool" aria-label="Rotate left" title="Rotate left (E)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a7 7 0 1 0 7-7h-1" stroke-width="2.6"/><path d="M11 2L6 5.5 11 9z" fill="currentColor" stroke-width="1.6"/></svg>
+      </button>
+      <button id="flip-sideways" class="tool" aria-label="Flip sideways" title="Flip sideways (F)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6 5-6 5zM21 7l-6 5 6 5z" fill="currentColor" stroke-width="1.6"/><path d="M12 4v16" stroke-width="2.2"/></svg>
+      </button>
+      <button id="hint" class="tool hint" aria-label="Hint" title="Hint">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6a5 5 0 0 0-2.5 9.3V16.5h5v-1.2A5 5 0 0 0 12 6z" fill="currentColor" stroke-width="1.4"/><path d="M10 19.5h4M10.8 22.2h2.4M12 1.2v1.3M4.5 4.5l1.2 1.2M19.5 4.5l-1.2 1.2M2.5 11.5h1.8M19.7 11.5h1.8" stroke-width="1.8"/></svg>
+      </button>
+      <button id="flip-over" class="tool" aria-label="Flip upside down" title="Flip upside down (V)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3l5 6 5-6zM7 21l5-6 5 6z" fill="currentColor" stroke-width="1.6"/><path d="M4 12h16" stroke-width="2.2"/></svg>
+      </button>
+      <button id="turn-right" class="tool" aria-label="Rotate right" title="Rotate right (R)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12.5a7 7 0 1 1-7-7h1" stroke-width="2.6"/><path d="M13 2l5 3.5L13 9z" fill="currentColor" stroke-width="1.6"/></svg>
+      </button>
     </div>
-    
-    <!-- Load scripts in dependency order -->
-    <script src="js/constants.js"></script>
-    <script src="js/boardString.js"></script>
-    <script src="js/dateUtils.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/11.9.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/11.9.0/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore-compat.js"></script>
-    <script src="js/firebaseConfig.js"></script>
-    <script src="js/firebaseManager.js"></script>
-    <script src="js/timerManager.js"></script>
-    <script src="js/historyManager.js"></script>
-    <script src="js/uiManager.js"></script>
-    <script src="js/pieceManager.js"></script>
-    <script src="js/gridManager.js"></script>
-    <script src="js/responsiveManager.js"></script>
-    <script src="js/gameController.js"></script>
+    <div class="tools solved">
+      <button id="results" class="pill solid">See results</button>
+    </div>
+  </footer>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <h2 id="help-title" tabindex="-1" autofocus>How To Play</h2>
+    <p class="lead">Fit all eight pieces on the calendar so that only today’s month and day are left showing.</p>
+    <ul>
+      <li>Drag a piece onto the board. It snaps into place if it fits.</li>
+      <li>Tap a piece to pick it, then use the buttons at the bottom to rotate or flip it.</li>
+      <li>Drag a piece off the board to take it back.</li>
+      <li>Stuck? The light bulb places a piece, or points out one that’s in the way.</li>
+      <li><b>Reset Game</b> puts every piece back. Use it after solving to look for another way.</li>
+    </ul>
+    <div id="example" class="example" aria-hidden="true"></div>
+    <p class="caption">January 1, solved. Every date has at least seven solutions.</p>
+    <p class="caption keyboard"><kbd>1</kbd>–<kbd>8</kbd> pick a piece <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move <kbd>E</kbd><kbd>R</kbd> rotate <kbd>F</kbd><kbd>V</kbd> flip <kbd>Enter</kbd> place <kbd>Esc</kbd> put back</p>
+  </dialog>
+
+  <dialog id="stats" aria-labelledby="stats-title">
+    <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <h2 id="stats-title" tabindex="-1" autofocus>Statistics</h2>
+    <p id="stats-lead" class="lead"></p>
+    <dl id="stats-row" class="stats-row"></dl>
+    <div id="order" class="order" aria-hidden="true"></div>
+    <div id="saving" class="saving">
+      <p id="saving-status" role="status"></p>
+      <button id="saving-sign-in" class="pill">Save with Google</button>
+    </div>
+    <div class="dialog-buttons">
+      <button id="share" class="pill solid">Share</button>
+      <button id="stats-archive" class="pill">Play another date</button>
+    </div>
+    <p id="countdown" class="caption"></p>
+  </dialog>
+
+  <dialog id="profile" aria-labelledby="profile-title">
+    <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <h2 id="profile-title" tabindex="-1" autofocus>Profile</h2>
+    <div class="player">
+      <div>
+        <strong id="player-name"></strong>
+        <p id="player-status" role="status"></p>
+      </div>
+      <button id="sign-in" class="pill solid">Sign in with Google</button>
+      <button id="sign-out" class="pill">Sign out</button>
+    </div>
+    <div id="history">
+      <dl id="history-stats" class="stats-row"></dl>
+      <div class="pager">
+        <button class="icon" id="history-back" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <strong id="history-name" aria-live="polite"></strong>
+        <button class="icon" id="history-next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div id="history-month" class="month"></div>
+      <div id="history-day" class="history-day" aria-live="polite"></div>
+    </div>
+  </dialog>
+
+  <dialog id="archive" aria-labelledby="archive-title">
+    <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <h2 id="archive-title" tabindex="-1" autofocus>Archive</h2>
+    <div class="pager">
+      <button class="icon" id="month-back" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <strong id="month-name" aria-live="polite"></strong>
+      <button class="icon" id="month-next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div id="month" class="month"></div>
+    <p id="archive-progress" class="caption"></p>
+  </dialog>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/puzzle.js"></script>
+  <script src="js/shapes.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/account.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>

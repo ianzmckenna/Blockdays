@@ -1,0 +1,198 @@
+// Google sign-in, and the history saved to a player's account.
+//
+// This uses the same Firebase project and records as the original Blockdays, so
+// history is shared between the two. Its firestore.rules only let records be
+// added, never changed or deleted:
+//   users/{uid}/dailyResults/{2026-12-22} = the first solve of that day's puzzle
+//   users/{uid}/solutionDiscoveries/{12-22}/solutions/{board} = each different solution
+//
+// Solves wait in Store until they're uploaded, so none are lost while signed out
+// or offline.
+const Account = (() => {
+  const SDK = 'https://www.gstatic.com/firebasejs/11.9.0/';
+  const CONFIG = {
+    apiKey: 'AIzaSyD8vf03TFtULQHlWaFl_r8GiRGM0BF4q-s', // Identifies the project. It isn't a secret.
+    authDomain: 'blockdays-iwnl.firebaseapp.com',
+    projectId: 'blockdays-iwnl',
+    storageBucket: 'blockdays-iwnl.firebasestorage.app',
+    messagingSenderId: '820219952354',
+    appId: '1:820219952354:web:4e745073c8a0157ae232bb',
+    measurementId: 'G-D8Z2TWSNTC',
+  };
+
+  // Google sign-in doesn't work on a page opened straight from a file.
+  const supported = location.protocol.startsWith('http');
+  let state = supported ? 'loading' : 'unsupported'; // then 'ready' or 'failed'
+  let auth;
+  let db;
+  let user = null;
+
+  const listeners = [];
+  const changed = () => listeners.forEach((listener) => listener());
+
+  // --- Boards -------------------------------------------------------------------
+  // Saved boards have one character per square, with rows split by "/". Pieces are
+  // numbered as in the original, which has them in a different order.
+  const SAVED_IDS = [0, 4, 2, 1, 3, 5, 6, 7];
+  const toRows = (cells) => {
+    let start = 0;
+    return Puzzle.ROW_LENGTHS.map((length) => cells.slice(start, start += length).join('')).join('/');
+  };
+  // `owner` has the piece on each square, or "." for the two date squares.
+  const toBoard = (owner) => toRows(owner.map((piece) => SAVED_IDS[piece] ?? '.'));
+
+  // The oldest records list where each piece is, like "0@x,y|11/11/11;1@x,y|...".
+  function boardOf(record) {
+    if (record.board) return record.board;
+    const placements = record.canonicalKey ?? record.solution?.canonicalKey;
+    if (!placements) return null;
+    const rows = Puzzle.ROW_LENGTHS.map((length) => Array(length).fill('.'));
+    for (const placement of placements.split(';')) {
+      const match = placement.match(/^([0-7])@(\d),(\d)\|([01/]+)$/);
+      if (!match) return null;
+      const [, piece, left, top, shape] = match;
+      for (const [y, line] of shape.split('/').entries()) {
+        for (const [x, filled] of [...line].entries()) {
+          if (filled !== '1') continue;
+          const row = rows[Number(top) + y];
+          const col = Number(left) + x;
+          if (!row || col >= row.length) return null;
+          row[col] = piece;
+        }
+      }
+    }
+    return toRows(rows.flat());
+  }
+
+  // --- Saving -------------------------------------------------------------------
+  // How saving went for each date: { state, daily }
+  //   state = 'saving', 'saved', 'known' (already in the account), or 'failed'
+  //   daily = whether it was for the day's first solve, or just another solution
+  const statuses = new Map();
+
+  function status(key) {
+    if (!supported) return null;
+    if (statuses.has(key)) return statuses.get(key);
+    const waiting = Store.pending().filter((solve) => solve.key === key);
+    return waiting.length ? { state: 'waiting', daily: waiting.some((solve) => solve.daily) } : null;
+  }
+
+  // `daily` marks the first solve of a puzzle, made on its own day. `time` is in seconds.
+  function record({ key, owner, time, daily }) {
+    if (!supported) return;
+    Store.queue({
+      key, daily,
+      board: toBoard(owner),
+      durationMs: Math.round(time * 1000),
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'local',
+    });
+    if (user) statuses.set(key, { state: 'saving', daily });
+    sync();
+  }
+
+  async function addOnce(ref, data) {
+    if ((await ref.get()).exists) return false;
+    await ref.set({ ...data, completedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    return true;
+  }
+
+  // Resolves to whether this added anything new.
+  async function upload(uid, { key, board, durationMs, timezone, daily }) {
+    const player = db.collection('users').doc(uid);
+    const puzzleDayKey = key.slice(5);
+    const [puzzleMonth, puzzleDay] = puzzleDayKey.split('-').map(Number);
+    const isFirst = daily && await addOnce(player.collection('dailyResults').doc(key),
+      { dateKey: key, durationMs, puzzleMonth, puzzleDay, timezone, board });
+    const isDiscovery = await addOnce(
+      player.collection('solutionDiscoveries').doc(puzzleDayKey).collection('solutions').doc(board.replaceAll('/', '~')),
+      { puzzleDayKey, board, dateKey: key, durationMs });
+    return daily ? isFirst : isDiscovery;
+  }
+
+  async function uploadPending() {
+    const uid = user?.uid;
+    if (!uid) return;
+    for (const solve of Store.pending()) {
+      let result;
+      try {
+        result = await upload(uid, solve) ? 'saved' : 'known';
+        Store.unqueue(solve);
+      } catch (error) {
+        console.warn('Couldn’t save a solve to the account:', error);
+        result = 'failed';
+      }
+      if (user?.uid !== uid) return;
+      // News about the day's first solve matters more than about later ones.
+      if (solve.daily || !statuses.get(solve.key)?.daily) statuses.set(solve.key, { state: result, daily: solve.daily });
+    }
+  }
+  // One upload at a time, so nothing is sent twice.
+  let uploads = Promise.resolve();
+  function sync() {
+    changed();
+    uploads = uploads.then(uploadPending).then(changed);
+  }
+
+  // --- Reading ------------------------------------------------------------------
+  const readAll = async (collection) => (await collection.orderBy('dateKey').get()).docs
+    .map((doc) => ({ ...doc.data(), board: boardOf(doc.data()) }));
+  const results = () => readAll(db.collection('users').doc(user.uid).collection('dailyResults'));
+  const solutions = (puzzleDayKey) => readAll(db.collection('users').doc(user.uid)
+    .collection('solutionDiscoveries').doc(puzzleDayKey).collection('solutions'));
+
+  // --- Signing in ---------------------------------------------------------------
+  // Resolves to a message if it didn't work.
+  async function signIn() {
+    try {
+      await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+      return '';
+    } catch (error) {
+      console.warn('Sign-in failed:', error);
+      return {
+        'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
+        'auth/cancelled-popup-request': '',
+        'auth/popup-blocked': 'The browser blocked the Google sign-in window.',
+        'auth/unauthorized-domain': `Sign-in isn’t set up for ${location.hostname}.`,
+        'auth/network-request-failed': 'Couldn’t reach Google. Check your connection.',
+      }[error.code] ?? 'Google sign-in didn’t work. Try again.';
+    }
+  }
+  const signOut = () => auth.signOut();
+
+  const loadScript = (name) => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = `${SDK}firebase-${name}-compat.js`;
+    script.async = false; // They have to run in order.
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`Couldn’t load ${script.src}`));
+    document.head.append(script);
+  });
+
+  async function connect() {
+    try {
+      await Promise.all(['app', 'auth', 'firestore'].map(loadScript));
+      firebase.initializeApp(CONFIG);
+      auth = firebase.auth();
+      db = firebase.firestore();
+      auth.onAuthStateChanged((nextUser) => {
+        state = 'ready';
+        user = nextUser;
+        statuses.clear();
+        sync();
+      });
+    } catch (error) {
+      console.warn('Accounts are unavailable:', error);
+      state = 'failed';
+      changed();
+    }
+  }
+  // Let the game appear first.
+  if (supported) addEventListener('load', connect);
+
+  return {
+    record, status, results, solutions, signIn, signOut,
+    onChange: (listener) => listeners.push(listener),
+    get state() { return state; },
+    get user() { return user; },
+  };
+})();
