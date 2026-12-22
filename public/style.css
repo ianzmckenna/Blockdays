@@ -163,6 +163,7 @@ footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); p
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+#flip-sideways svg, #flip-over svg { width: 25px; height: 25px; }
 .tool:active:not(:disabled) { transform: scale(0.93); }
 .tool:disabled { border-color: #c4c4c4; color: #a3a3a3; cursor: default; }
 @media (hover: hover) {
