@@ -76,3 +76,6 @@ public/scripts/
 
 # special stuff
 secrets/
+
+# performance stuff
+.prof/
