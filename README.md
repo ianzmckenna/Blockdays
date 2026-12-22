@@ -31,6 +31,7 @@ The person icon opens the profile: Google sign-in, stats, and a calendar of past
 - [public/js/game.js](public/js/game.js) - input, rules, timer, and dialogs.
 - [public/fonts](public/fonts) - the title and label fonts from the original.
 - [public/vendor/three.min.js](public/vendor/three.min.js) - three.js r187, wrapped as a plain script so that no server is needed.
+- [public/preview.png](public/preview.png) - the picture shown when the site is shared as a link.
 - [public/js/firebaseConfig.js](public/js/firebaseConfig.js) - the Firebase config for the solution generator. The game has its own copy in `account.js`.
 
 ## Firebase Account Setup
