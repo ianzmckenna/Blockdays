@@ -28,6 +28,27 @@ const Store = (() => {
     return keyFor(date);
   };
 
+  // The date to play for a day such as '12-22', whatever the year: today if it's today's puzzle,
+  // or else the last one with any progress, or else the last time that day came around.
+  function lastDate(dayKey) {
+    const now = today();
+    if (now.slice(5) === dayKey) return now;
+    const played = Object.keys(data.days)
+      .filter((key) => key.slice(5) === dayKey && key <= now && (data.days[key].first || data.days[key].order.length));
+    if (played.length) return played.sort().at(-1);
+    let year = Number(now.slice(0, 4));
+    // February 29 isn't in every year, so check that the date exists.
+    while (`${year}-${dayKey}` > now || keyFor(dateFor(`${year}-${dayKey}`)) !== `${year}-${dayKey}`) year--;
+    return `${year}-${dayKey}`;
+  }
+
+  // 'solved', 'started', or '' for a day such as '12-22', counting every year.
+  function progress(dayKey) {
+    const games = Object.keys(data.days).filter((key) => key.slice(5) === dayKey).map((key) => data.days[key]);
+    if (games.some((day) => day.first)) return 'solved';
+    return games.some((day) => day.order.length) ? 'started' : '';
+  }
+
   // `onTime` is the set of dates solved on the day itself. Others don't count.
   function streaks(onTime) {
     let longest = 0;
@@ -70,7 +91,7 @@ const Store = (() => {
   }
 
   return {
-    keyFor, dateFor, today, shift, streaks, stats, addSolution, save, queue, unqueue,
+    keyFor, dateFor, today, shift, lastDate, progress, streaks, stats, addSolution, save, queue, unqueue,
     pending: () => [...data.pending],
     day: (key) => data.days[key],
     setDay: (key, day) => { data.days[key] = day; save(); },

@@ -445,6 +445,23 @@
     }
   }
 
+  // --- Calendars ------------------------------------------------------------------------------------
+  // Fills in a month of day buttons, the same in any year. `statusOf` and `onPick` are given days
+  // such as '12-22'. Returns each day's status.
+  function drawMonth(grid, m, statusOf, onPick) {
+    grid.replaceChildren();
+    const days = new Date(2024, m + 1, 0).getDate(); // A leap year, to include February 29.
+    return Array.from({ length: days }, (_, i) => {
+      const dayKey = Store.keyFor(new Date(2024, m, i + 1)).slice(5);
+      const status = statusOf(dayKey);
+      const button = add(grid, 'button', status, i + 1);
+      button.dataset.day = dayKey;
+      button.ariaLabel = `${MONTHS[m]} ${i + 1}${status ? `, ${status}` : ''}`;
+      button.addEventListener('click', () => onPick(dayKey));
+      return status;
+    });
+  }
+
   // --- Account --------------------------------------------------------------------------------------
   let signInProblem = '';
   async function signIn() {
@@ -519,16 +536,9 @@
     }, 'Best time', times.length ? Math.min(...times) : null);
 
     $('history-name').textContent = MONTHS[historyMonth];
-    $('history-month').replaceChildren();
-    const days = new Date(2024, historyMonth + 1, 0).getDate(); // A leap year, to include February 29.
     const solved = new Set(history.map((result) => result.dateKey.slice(5)));
-    for (let d = 1; d <= days; d++) {
-      const dayKey = Store.keyFor(new Date(2024, historyMonth, d)).slice(5);
-      const button = add($('history-month'), 'button', solved.has(dayKey) ? 'solved' : '', d);
-      button.dataset.day = dayKey;
-      button.ariaLabel = `${MONTHS[historyMonth]} ${d}${solved.has(dayKey) ? ', solved' : ''}`;
-      button.addEventListener('click', () => pickDay(historyDay === dayKey ? null : dayKey));
-    }
+    drawMonth($('history-month'), historyMonth, (dayKey) => (solved.has(dayKey) ? 'solved' : ''),
+      (dayKey) => pickDay(historyDay === dayKey ? null : dayKey));
     drawDay();
   }
 
@@ -590,48 +600,24 @@
   });
 
   // --- Archive --------------------------------------------------------------------------------------
-  let page; // first day of the month on show in the archive
+  let archiveMonth = 0;
   function openArchive() {
-    const date = Store.dateFor(key);
-    page = new Date(date.getFullYear(), date.getMonth(), 1);
+    archiveMonth = month;
     drawArchive();
     open('archive');
   }
   function drawArchive() {
-    const today = Store.today();
-    const year = page.getFullYear();
-    const m = page.getMonth();
-    const days = new Date(year, m + 1, 0).getDate();
-    $('month-name').textContent = `${MONTHS[m]} ${year}`;
-    $('month').replaceChildren();
-    for (const name of ['S', 'M', 'T', 'W', 'T', 'F', 'S']) add($('month'), 'span', 'weekday', name).ariaHidden = 'true';
-    let solvedCount = 0;
-    for (let d = 1; d <= days; d++) {
-      const date = new Date(year, m, d);
-      const dateKey = Store.keyFor(date);
-      const saved = Store.day(dateKey);
-      const button = add($('month'), 'button', '', d);
-      if (d === 1) button.style.gridColumnStart = date.getDay() + 1;
-      let status = '';
-      if (saved?.first) { status = 'solved'; solvedCount++; } else if (saved?.order.length) status = 'started';
-      if (status) button.classList.add(status);
-      if (dateKey === key) button.classList.add('current');
-      button.ariaLabel = `${MONTHS[m]} ${d}${status ? `, ${status}` : ''}`;
-      button.disabled = dateKey > today;
-      button.addEventListener('click', () => {
-        $('archive').close();
-        load(dateKey);
-        start();
-      });
-    }
-    const now = Store.dateFor(today);
-    const back = (now.getFullYear() - year) * 12 + now.getMonth() - m;
-    $('month-next').disabled = back <= 0;
-    $('month-back').disabled = back >= 12;
-    $('archive-progress').textContent = `${solvedCount} of ${days} solved`;
+    $('month-name').textContent = MONTHS[archiveMonth];
+    const statuses = drawMonth($('month'), archiveMonth, Store.progress, (dayKey) => {
+      $('archive').close();
+      load(Store.lastDate(dayKey));
+      start();
+    });
+    $('month').querySelector(`[data-day="${key.slice(5)}"]`)?.classList.add('current');
+    $('archive-progress').textContent = `${statuses.filter((status) => status === 'solved').length} of ${statuses.length} solved`;
   }
   const turnPage = (by) => {
-    page = new Date(page.getFullYear(), page.getMonth() + by, 1);
+    archiveMonth = (archiveMonth + by + 12) % 12;
     drawArchive();
   };
 

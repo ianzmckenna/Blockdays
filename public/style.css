@@ -263,7 +263,6 @@ kbd {
 .pager { display: flex; align-items: center; justify-content: space-between; margin: 10px -8px 8px; }
 .pager strong { font-family: var(--label); font-size: 17px; }
 .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.month .weekday { font-size: 12px; text-align: center; color: var(--muted); }
 .month button {
   aspect-ratio: 1;
   padding: 0;
@@ -276,8 +275,7 @@ kbd {
 .month button.started { background: #dfeaf5; border-color: #dfeaf5; }
 .month button.solved { background: var(--yellow); border-color: var(--yellow); }
 .month button.current { box-shadow: 0 0 0 2px var(--ink); }
-.month button:disabled { border-color: transparent; color: #b5b5b5; cursor: default; }
-@media (hover: hover) { .month button:not(:disabled):hover { border-color: var(--ink); } }
+@media (hover: hover) { .month button:hover { border-color: var(--ink); } }
 
 @media (max-width: 480px) { dialog { padding: 26px 22px 24px; } }
 
