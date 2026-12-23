@@ -76,6 +76,16 @@
     return best;
   }
 
+  // Shakes whatever is in the way of a piece.
+  function shakeBlockers(piece, at) {
+    const wanted = new Set(orientedCells(piece, game.pieces[piece].o).map(([x, y]) => `${x + at.x},${y + at.y}`));
+    const inTheWay = (index) => wanted.has(`${squares[index].x},${squares[index].y}`);
+    view.shake({
+      pieces: placedPieces().filter((p) => p.piece !== piece && covered(p.piece, p.o, p.at).some(inTheWay)).map((p) => p.piece),
+      tiles: [0, 1].filter((i) => inTheWay(dateSquares(month, day)[i])),
+    });
+  }
+
   // --- Drawing the state --------------------------------------------------------------
   function show(options = {}) {
     const held = drag?.lifted ? drag.piece : carried ? carried.piece : -1;
@@ -238,7 +248,7 @@
 
   function endDrag(e, cancelled) {
     if (!drag || e.pointerId !== drag.id) return;
-    const { piece, lifted, spot } = drag;
+    const { piece, lifted, spot, at } = drag;
     drag = null;
     canvas.style.cursor = '';
     if (!lifted) {
@@ -250,6 +260,7 @@
     view.showGhost(piece, null, null);
     if (spot && !cancelled) put(piece, spot);
     else {
+      if (at && !cancelled) shakeBlockers(piece, lineUp(piece, game.pieces[piece].o, view.dropPoint(at)));
       save();
       show();
     }
@@ -317,6 +328,8 @@
       if (fits(piece, game.pieces[piece].o, at)) {
         carried = null;
         put(piece, at);
+      } else {
+        shakeBlockers(piece, at);
       }
     } else if (e.key === 'Escape') {
       dropCarried();

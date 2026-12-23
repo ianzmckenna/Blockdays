@@ -136,19 +136,22 @@ function createScene(canvas) {
     wake();
   }
 
+  // Moves a spring forward in time. Returns whether it's still moving.
+  function moveSpring(spring, stiffness, damping, dt) {
+    const steps = Math.ceil(dt / 0.004);
+    for (let i = 0; i < steps; i++) {
+      spring.velocity += ((spring.target - spring.value) * stiffness - spring.velocity * damping) * (dt / steps);
+      spring.value += spring.velocity * (dt / steps);
+    }
+    if (!calm.matches && Math.abs(spring.target - spring.value) + Math.abs(spring.velocity) * 0.05 >= 0.002) return true;
+    spring.value = spring.target;
+    spring.velocity = 0;
+    return false;
+  }
+
   function moveKey(dt) {
     let moving = false;
-    const step = (spring, stiffness, damping) => {
-      const steps = Math.ceil(dt / 0.004);
-      for (let i = 0; i < steps; i++) {
-        spring.velocity += ((spring.target - spring.value) * stiffness - spring.velocity * damping) * (dt / steps);
-        spring.value += spring.velocity * (dt / steps);
-      }
-      if (calm.matches || Math.abs(spring.target - spring.value) + Math.abs(spring.velocity) * 0.05 < 0.002) {
-        spring.value = spring.target;
-        spring.velocity = 0;
-      } else moving = true;
-    };
+    const step = (spring, stiffness, damping) => { if (moveSpring(spring, stiffness, damping, dt)) moving = true; };
     resetKey.size.target = mode === 'play' ? 1 : 0;
     step(resetKey.size, 260, 22);
     step(resetKey.press, 1900, 57);
@@ -187,7 +190,7 @@ function createScene(canvas) {
 
   function makeActor() {
     const group = new THREE.Group(); // position and scale
-    const lean = new THREE.Group(); // tips while being dragged
+    const lean = new THREE.Group(); // tips while being dragged, and shakes when in the way
     const body = new THREE.Group(); // turned and flipped
     scene.add(group);
     group.add(lean);
@@ -196,6 +199,7 @@ function createScene(canvas) {
       group, lean, body,
       velocity: new THREE.Vector3(),
       target: new THREE.Vector3(),
+      shake: { value: 0, velocity: 0, target: 0 },
       scale: 1, targetScale: 1, wait: 0, turning: null, held: false,
     };
   }
@@ -405,6 +409,13 @@ function createScene(canvas) {
     wake();
   }
 
+  // Shakes the pieces and date tiles that are in the way of another piece.
+  function shake({ pieces: pieceIndexes, tiles: tileIndexes }) {
+    if (calm.matches) return;
+    for (const actor of [...pieceIndexes.map((i) => pieces[i]), ...tileIndexes.map((i) => tiles[i])]) actor.shake.velocity = 3.5;
+    wake();
+  }
+
   // A ripple that starts at today's date. Returns how long it takes, in ms.
   function celebrate() {
     if (calm.matches) return 300;
@@ -515,6 +526,8 @@ function createScene(canvas) {
     actor.lean.rotation.y += (leanY - actor.lean.rotation.y) * blend;
     if (Math.abs(actor.lean.rotation.x) + Math.abs(actor.lean.rotation.y) > 0.001) moving = true;
     else actor.lean.rotation.set(0, 0, 0);
+    if (moveSpring(actor.shake, 1900, 17.5, dt)) moving = true;
+    actor.lean.rotation.z = actor.shake.value;
 
     let lift = 0;
     if (actor.turning) {
@@ -589,7 +602,7 @@ function createScene(canvas) {
   }
 
   const api = {
-    setView, setDate, sync, settle, showGhost, nudge, celebrate, touchReset, tapReset, resetArea, pointAt, pieceAt, dropPoint,
+    setView, setDate, sync, settle, showGhost, nudge, shake, celebrate, touchReset, tapReset, resetArea, pointAt, pieceAt, dropPoint,
     piecePosition: (i) => pieces[i].group.position,
     pieceScale: (i) => pieces[i].scale,
     onLayout: null,
