@@ -1,0 +1,69 @@
+#lights {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: min(312px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 6px 30px rgb(0 0 0 / 0.14);
+  font-size: 14px;
+  line-height: 1.3;
+}
+/* Leave the page's own buttons in reach while playing. */
+body:not(.intro) #lights { top: 68px; max-height: calc(100dvh - 80px); }
+
+#lights button { font-family: var(--label); }
+#lights .lights-top { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; }
+#lights h2 { flex: 1; margin: 0; font: 700 22px/1 var(--display); }
+#lights .lights-text { min-height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: none; }
+#lights .lights-text:hover { background: rgb(0 0 0 / 0.07); }
+
+#lights .lights-views { display: flex; margin: 0 16px 12px; padding: 3px; border-radius: 8px; background: #ececec; }
+#lights .lights-views button { flex: 1; min-height: 32px; padding: 0 6px; border: 0; border-radius: 6px; background: none; }
+#lights .lights-views button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+
+#lights .lights-settings { overflow-y: auto; padding: 0 16px 12px; border-top: 1px solid var(--line); }
+#lights h3 { margin: 10px 0 2px; font: 400 15px/1.2 var(--label); }
+#lights .lights-row { display: grid; grid-template-columns: 1fr auto 32px; align-items: center; column-gap: 6px; min-height: 32px; }
+#lights .lights-row input[type="range"] { grid-column: 1 / 3; width: 100%; height: 22px; margin: 0; accent-color: var(--ink); }
+#lights .lights-value { display: flex; align-items: center; gap: 3px; color: var(--muted); }
+#lights .lights-value span { width: 1em; }
+#lights input[type="number"] {
+  width: 62px;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: right;
+}
+#lights input[type="color"] { width: 62px; height: 26px; margin-right: calc(1em + 3px); padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+#lights .lights-reset { grid-column: 3; grid-row: 1; width: 32px; height: 32px; padding: 7px; border: 0; border-radius: 50%; background: none; }
+#lights .lights-reset:hover:not(:disabled) { background: rgb(0 0 0 / 0.07); }
+#lights .lights-reset:disabled { opacity: 0.2; cursor: default; }
+#lights .lights-reset svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+#lights .lights-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+
+#lights .lights-bottom { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+#lights .lights-bottom .pill { flex: 1; min-height: 38px; padding: 0 10px; font-size: 14px; }
+
+#lights.collapsed { width: auto; }
+#lights.collapsed > :not(.lights-top) { display: none; }
+
+body.lights-overview #splash, body.lights-overview header, body.lights-overview footer, body.lights-overview #reset { visibility: hidden; }
+body.lights-overview #scene { pointer-events: auto; cursor: move; }
+body.lights-overview #scene.on-sun { cursor: grab; }
+#lights-tip { position: fixed; bottom: 16px; left: 16px; margin: 0; color: var(--muted); font-size: 14px; pointer-events: none; }
+body:not(.lights-overview) #lights-tip { display: none; }
+@media (max-width: 650px) {
+  #lights { top: auto; bottom: 12px; max-height: 52dvh; }
+  body:not(.intro) #lights { top: auto; max-height: 52dvh; }
+  #lights-tip { top: 16px; bottom: auto; }
+}

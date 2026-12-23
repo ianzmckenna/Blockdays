@@ -12,6 +12,10 @@ npx http-server public -c-1
 
 Add `?date=2026-07-04` to the address to open a past date. Progress is saved in the browser.
 
+## Adjusting the light
+
+Add `?lights` to the address, on your own computer, for controls over the sun, soft light and shadows. **Zoomed out** shows where the sun is, and lets you drag it. Changes are kept in your browser only. To make them real, press **Copy settings** and paste over `LIGHTING` in [public/js/scene.js](public/js/scene.js).
+
 ## Accounts
 
 The person icon opens the profile: Google sign-in, stats, and a calendar of past solves. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
@@ -29,6 +33,7 @@ The person icon opens the profile: Google sign-in, stats, and a calendar of past
 - [public/js/store.js](public/js/store.js) - saved progress, streaks, and found solutions.
 - [public/js/account.js](public/js/account.js) - Google sign-in, and saving to and reading from the account.
 - [public/js/game.js](public/js/game.js) - input, rules, timer, and dialogs.
+- [public/admin](public/admin) - the lighting controls. They aren't deployed.
 - [public/fonts](public/fonts) - the title and label fonts from the original.
 - [public/vendor/three.min.js](public/vendor/three.min.js) - three.js r187, wrapped as a plain script so that no server is needed.
 - [public/preview.png](public/preview.png) - the picture shown when the site is shared as a link.

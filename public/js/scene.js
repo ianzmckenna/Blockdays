@@ -23,6 +23,21 @@ function createScene(canvas) {
   const LABEL_SIZE = 0.288;
   // The key lies on the table, in the notch at the bottom right of the board.
   const KEY = { x: 2.04, y: -3.52, width: 3.4, height: 0.62, thickness: 0.3 };
+  // To try other values, open the page with ?lights (see admin/lights.js).
+  // A surface facing straight up gets sunBrightness + skyBrightness. Those add up to exactly 1,
+  // so the tops of the pieces show their true colors. Other sides are shaded by how far they face away.
+  const LIGHTING = {
+    sunDirection: 325, // where the sun is around the board, in degrees clockwise from the top
+    sunHeight: 58.6, // degrees above the table
+    sunBrightness: 0.26,
+    sunColor: '#ffffff',
+    skyBrightness: 0.74, // soft light from above
+    skyColor: '#ffffff',
+    groundBrightness: 0.56, // soft light from below
+    groundColor: '#ffffff',
+    shadowSoftness: 3,
+    tableShadow: 0.14, // how dark shadows on the table are
+  };
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -32,20 +47,13 @@ function createScene(canvas) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 200);
 
-  // The light on a surface facing straight up adds up to exactly 1, so the tops of the pieces
-  // show their true colors. Other sides are shaded by how far they face away.
-  const SUN_DIRECTION = new THREE.Vector3(-0.35, 0.5, 1).normalize();
-  const SKY_LIGHT = 0.74;
-  const GROUND_LIGHT = 0.56;
-  const sky = new THREE.HemisphereLight(0xffffff, new THREE.Color().setScalar(GROUND_LIGHT / SKY_LIGHT), Math.PI * SKY_LIGHT);
+  const sky = new THREE.HemisphereLight();
   sky.position.set(0, 0, 1);
   scene.add(sky);
-  const sun = new THREE.DirectionalLight(0xffffff, (Math.PI * (1 - SKY_LIGHT)) / SUN_DIRECTION.z);
-  sun.position.copy(SUN_DIRECTION).multiplyScalar(25);
+  const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 5, far: 45 });
-  sun.shadow.radius = 3;
   sun.shadow.bias = -0.0001;
   scene.add(sun);
 
@@ -98,8 +106,23 @@ function createScene(canvas) {
   }, () => { /* Keep the fallback font. */ });
 
   // --- Table and board ----------------------------------------------------------
-  const table = addMesh(scene, new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ color: '#000000', opacity: 0.14 }));
+  const table = addMesh(scene, new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ color: '#000000' }));
   table.position.z = TABLE;
+
+  function setLighting(l) {
+    const around = THREE.MathUtils.degToRad(l.sunDirection);
+    const up = THREE.MathUtils.degToRad(l.sunHeight);
+    // Sunlight is parallel, so only its direction matters. The distance just has to clear the pieces.
+    sun.position.set(Math.sin(around) * Math.cos(up), Math.cos(around) * Math.cos(up), Math.sin(up)).multiplyScalar(25);
+    sun.color.set(l.sunColor);
+    sun.intensity = (Math.PI * l.sunBrightness) / Math.sin(up); // the same on the tops from any height
+    sun.shadow.radius = l.shadowSoftness;
+    sky.color.set(l.skyColor).multiplyScalar(l.skyBrightness);
+    sky.groundColor.set(l.groundColor).multiplyScalar(l.groundBrightness);
+    sky.intensity = Math.PI;
+    table.material.opacity = l.tableShadow;
+  }
+  setLighting(LIGHTING);
 
   addMesh(scene, Shapes.buildBoardGeometry(ROW_LENGTHS), painted(), { cast: true });
   makeLabel(scene, 7, 7, 0.002, (g, unit) => {
@@ -243,6 +266,7 @@ function createScene(canvas) {
   const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0 };
   const goal = { ...view };
   let mode = 'intro';
+  let overview = null; // a camera that replaces the usual one while adjusting the light
   let insets = { top: 0, bottom: 0 };
   let slots = [];
   let trayScale = 0.6;
@@ -312,9 +336,9 @@ function createScene(canvas) {
     const best = choices[0].v.distance <= choices[1].v.distance ? choices[0] : choices[1];
     slots = best.layout.slots;
     trayScale = best.layout.scale;
-    Object.assign(goal, mode === 'intro'
+    Object.assign(goal, overview ?? (mode === 'intro'
       ? frameBox({ left: -4.4, right: 4.4, bottom: -4.7, top: 4.2, height: INTRO_TOP }, 0.92)
-      : best.v);
+      : best.v));
     aim(view);
     wake();
   }
@@ -554,7 +578,7 @@ function createScene(canvas) {
   function moveCamera(dt) {
     let moving = false;
     const blend = 1 - Math.exp(-5.5 * dt);
-    const sway = mode === 'intro' && !calm.matches;
+    const sway = mode === 'intro' && !calm.matches && !overview;
     if (sway) goal.yaw = Math.sin(clock * 0.45) * 0.3;
     for (const key of Object.keys(view)) {
       const gap = goal[key] - view[key];
@@ -605,6 +629,12 @@ function createScene(canvas) {
     setView, setDate, sync, settle, showGhost, nudge, shake, celebrate, touchReset, tapReset, resetArea, pointAt, pieceAt, dropPoint,
     piecePosition: (i) => pieces[i].group.position,
     pieceScale: (i) => pieces[i].scale,
+    // For admin/lights.js.
+    studio: {
+      scene, camera, LIGHTING,
+      setLighting: (l) => { setLighting(l); wake(); },
+      setOverview: (v) => { overview = v; relayout(); },
+    },
     onLayout: null,
     onFrame: null,
   };

@@ -733,4 +733,12 @@
   const asked = new URLSearchParams(location.search).get('date');
   const valid = asked && /^\d{4}-\d\d-\d\d$/.test(asked) && Store.keyFor(Store.dateFor(asked)) === asked && asked <= Store.today();
   load(valid ? asked : Store.today());
+
+  // ?lights opens the lighting controls, only on your own computer. They aren't deployed.
+  if (new URLSearchParams(location.search).has('lights') && ['', 'localhost', '127.0.0.1'].includes(location.hostname)) {
+    const script = document.createElement('script');
+    script.src = 'admin/lights.js';
+    script.onload = () => LightingAdmin(view.studio);
+    document.body.append(script);
+  }
 })();
