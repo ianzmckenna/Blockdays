@@ -31,6 +31,7 @@
   let playing = false;
   let selected = -1;
   let drag = null; // a piece being dragged with a pointer
+  let spin = null; // a drag that turns the opening screen: { id, x, lifted, trail }, trail being where it was lately
   let carried = null; // a piece hovering over the board without a pointer: { piece, at, turned }, turned if it was turned there
   let pivot = null; // what a piece on the board is being turned around: { piece, at, spot }, spot being where that put it
   let lastSpots = []; // where each piece last was on the board, to hold it there again
@@ -241,8 +242,41 @@
     view.showGhost(drag.piece, o, drag.spot);
   }
 
+  // How long before letting go counts toward the speed of a flick, in ms.
+  const FLICK_MS = 80;
+
+  function moveSpin(e) {
+    if (e.pointerId !== spin.id) return;
+    if (!spin.lifted) {
+      if (Math.abs(e.clientX - spin.x) < 6) return;
+      spin.lifted = true;
+      spin.x = e.clientX;
+      canvas.style.cursor = 'grabbing';
+    }
+    view.spinBy(e.clientX - spin.x);
+    spin.x = e.clientX;
+    spin.trail = [...spin.trail.filter(({ time }) => e.timeStamp - time < FLICK_MS), { x: e.clientX, time: e.timeStamp }];
+  }
+
+  function endSpin(e, cancelled) {
+    if (e.pointerId !== spin.id) return;
+    const { lifted, trail } = spin;
+    spin = null;
+    canvas.style.cursor = '';
+    const from = trail.find(({ time }) => e.timeStamp - time < FLICK_MS);
+    if (!lifted || cancelled || !from) return;
+    view.flickSpin(((e.clientX - from.x) / Math.max(e.timeStamp - from.time, 16)) * 1000);
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
-    if (!playing || game.done || drag || e.button !== 0) return;
+    if (!playing) {
+      if (spin || e.button !== 0) return;
+      spin = { id: e.pointerId, x: e.clientX, lifted: false, trail: [] };
+      view.grabSpin();
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (game.done || drag || e.button !== 0) return;
     const piece = view.pieceAt(e.clientX, e.clientY, game.pieces);
     if (carried?.piece !== piece) dropCarried();
     if (piece < 0) {
@@ -263,6 +297,7 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (spin) moveSpin(e);
     if (!playing) return;
     if (!drag) {
       const hovering = !game.done && e.pointerType !== 'touch' && view.pieceAt(e.clientX, e.clientY, game.pieces) >= 0;
@@ -285,6 +320,7 @@
   });
 
   function endDrag(e, cancelled) {
+    if (spin) endSpin(e, cancelled);
     if (!drag || e.pointerId !== drag.id) return;
     const { piece, lifted, spot, at } = drag;
     drag = null;
@@ -788,6 +824,8 @@
 
   function start() {
     playing = true;
+    spin = null;
+    canvas.style.cursor = '';
     lastTick = performance.now();
     document.body.classList.remove('intro');
     frameBoard();

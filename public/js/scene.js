@@ -32,6 +32,13 @@ function createScene(canvas) {
   // When every piece moves at once, seconds until the row makes room, and until the next selected piece steps up.
   const ALL_MOVE = { row: 0.14, stage: 0.24 };
   const CAMERA_SPEED = 5.5;
+  // Spinning the opening screen, in radians and seconds.
+  const SPIN = {
+    friction: 1.3, // how quickly a flick slows down
+    fastest: 12,
+    home: 8, // how quickly it turns back upright to start playing
+    radius: 4.2, // how far from the center of the board the part that follows the pointer is
+  };
   const CENTER_MS = 850; // how long the camera takes to visibly come to rest on a solved board
   // The key lies on the table, in the notch at the bottom right of the board.
   const KEY = { x: 2.04, y: -3.52, width: 3.4, height: 0.62, thickness: 0.3 };
@@ -39,7 +46,7 @@ function createScene(canvas) {
   // A surface facing straight up gets sunBrightness + skyBrightness. Those add up to exactly 1,
   // so the tops of the pieces show their true colors. Other sides are shaded by how far they face away.
   const LIGHTING = {
-    sunDirection: 325, // where the sun is around the board, in degrees clockwise from the top
+    sunDirection: 325, // where the sun is, in degrees clockwise from the top of the screen
     sunHeight: 70, // degrees above the table
     sunBrightness: 0.25,
     sunColor: '#ffffff',
@@ -147,10 +154,7 @@ function createScene(canvas) {
   let lighting;
   function setLighting(l) {
     lighting = l;
-    const around = THREE.MathUtils.degToRad(l.sunDirection);
     const up = THREE.MathUtils.degToRad(l.sunHeight);
-    // Sunlight is parallel, so only its direction matters. The distance just has to clear the pieces.
-    sun.position.set(Math.sin(around) * Math.cos(up), Math.cos(around) * Math.cos(up), Math.sin(up)).multiplyScalar(25);
     sun.color.set(l.sunColor);
     sun.intensity = (Math.PI * l.sunBrightness) / Math.sin(up); // the same on the tops from any height
     sun.shadow.radius = l.shadowSoftness;
@@ -160,6 +164,15 @@ function createScene(canvas) {
     table.material.opacity = Math.min(l.tableShadow * (1 + (DARK_SHADOWS - 1) * darkness), 1);
   }
   setLighting(LIGHTING);
+
+  // The sun goes around with the player's view, so the light and shadows keep their direction on the screen
+  // while the board turns under them.
+  function placeSun(yaw) {
+    const around = THREE.MathUtils.degToRad(lighting.sunDirection) - yaw;
+    const up = THREE.MathUtils.degToRad(lighting.sunHeight);
+    // Sunlight is parallel, so only its direction matters. The distance just has to clear the pieces.
+    sun.position.set(Math.sin(around) * Math.cos(up), Math.cos(around) * Math.cos(up), Math.sin(up)).multiplyScalar(25);
+  }
 
   addMesh(scene, themed((dark) => Shapes.buildBoardGeometry(ROW_LENGTHS, dark ? DARK_COLORS : COLORS)), painted(), { cast: true });
   const boardLabel = makeLabel(scene, 7, 7, 0.002, (g, unit) => {
@@ -328,14 +341,23 @@ function createScene(canvas) {
   const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0 };
   const goal = { ...view };
   let mode = 'intro'; // or 'play', or 'solved'
-  let overview = null; // a camera that replaces the usual one while adjusting the light
+  let overview = null; // a camera that replaces the usual one while adjusting the light, its yaw being from playerYaw
+  let playerYaw = 0; // which way the player looks from, which the sun goes by. The overview leaves it as it was.
+  let astray = 0; // how far the overview has taken the camera around from there
   let insets = { top: 0, bottom: 0 };
+  let spun = false; // whether the player has turned the opening screen, which ends its swaying
+  let spinSpeed = 0;
+  let homing = false; // turning back upright, after leaving the opening screen while it was spun
 
+  // Yaw goes around the middle of the board, so the board turns in place wherever it is on the screen.
   function aim(v) {
+    const [sin, cos] = [Math.sin(v.yaw), Math.cos(v.yaw)];
+    const x = v.x * cos - v.y * sin;
+    const y = v.x * sin + v.y * cos;
     const flat = Math.sin(v.tilt) * v.distance;
-    camera.position.set(v.x + Math.sin(v.yaw) * flat, v.y - Math.cos(v.yaw) * flat, Math.cos(v.tilt) * v.distance);
-    camera.up.set(-Math.sin(v.yaw), Math.cos(v.yaw), 0);
-    camera.lookAt(v.x, v.y, 0);
+    camera.position.set(x + sin * flat, y - cos * flat, Math.cos(v.tilt) * v.distance);
+    camera.up.set(-sin, cos, 0);
+    camera.lookAt(x, y, 0);
     camera.updateMatrixWorld();
   }
 
@@ -384,19 +406,78 @@ function createScene(canvas) {
     camera.updateProjectionMatrix();
 
     Object.assign(goal, overview ?? frameMode());
+    if (overview) goal.yaw += playerYaw;
+    else if (spun) goal.yaw = view.yaw - astray;
     aim(view);
     wake();
   }
 
   // Returns how long the camera takes to get there, in ms.
   function setView(nextMode, nextInsets, { jump = false } = {}) {
+    const instant = jump || Settings.calm;
+    if (spun && nextMode !== 'intro') {
+      // Leave out whole turns, so it goes to the upright position closest to where it's heading.
+      const turn = 2 * Math.PI;
+      view.yaw -= turn * Math.round((view.yaw + spinSpeed / SPIN.home) / turn);
+      spun = false;
+      homing = true;
+    }
+    if (homing && (instant || nextMode === 'intro')) {
+      homing = false;
+      spinSpeed = 0;
+    }
     mode = nextMode;
     insets = nextInsets;
     relayout();
-    const instant = jump || Settings.calm;
     if (instant) Object.assign(view, goal);
     wake();
     return instant ? 0 : CENTER_MS;
+  }
+
+  // --- Spinning the opening screen -------------------------------------------------
+  function grabSpin() {
+    spinSpeed = 0;
+  }
+  // How far to turn for the near edge of the board to move this many pixels to the right.
+  function spinAngle(pixels) {
+    const unitsPerPixel = (2 * Math.tan((camera.fov * Math.PI) / 360) * view.distance) / canvas.clientHeight;
+    return (-pixels * unitsPerPixel) / SPIN.radius;
+  }
+  function spinBy(pixels) {
+    if (mode !== 'intro') return;
+    spun = true;
+    view.yaw += spinAngle(pixels);
+    goal.yaw = view.yaw;
+    wake();
+  }
+  // Lets go of it at this many pixels per second.
+  function flickSpin(speed) {
+    if (!spun || Settings.calm) return;
+    spinSpeed = THREE.MathUtils.clamp(spinAngle(speed), -SPIN.fastest, SPIN.fastest);
+    wake();
+  }
+
+  // Moves the spin forward in time. Returns whether it's still moving.
+  function moveSpin(dt) {
+    if (homing) {
+      // A spring that picks up the speed it already had, and doesn't bounce.
+      const pull = spinSpeed + SPIN.home * view.yaw;
+      const fade = Math.exp(-SPIN.home * dt);
+      const yaw = (view.yaw + pull * dt) * fade;
+      spinSpeed = pull * fade - SPIN.home * yaw;
+      view.yaw = yaw;
+      if (Math.abs(yaw) < 0.0005 && Math.abs(spinSpeed) < 0.005) {
+        view.yaw = spinSpeed = 0;
+        homing = false;
+      }
+      return true;
+    }
+    if (!spinSpeed) return false;
+    const slower = spinSpeed * Math.exp(-SPIN.friction * dt);
+    view.yaw += (spinSpeed - slower) / SPIN.friction;
+    goal.yaw = view.yaw;
+    spinSpeed = Math.abs(slower) < 0.01 ? 0 : slower;
+    return true;
   }
 
   // --- What the game asks for -----------------------------------------------------
@@ -688,11 +769,12 @@ function createScene(canvas) {
   }
 
   function moveCamera(dt) {
-    let moving = false;
+    let moving = !overview && moveSpin(dt);
     const blend = 1 - Math.exp(-CAMERA_SPEED * dt);
-    const sway = mode === 'intro' && !Settings.calm && !overview;
+    const sway = mode === 'intro' && !spun && !Settings.calm && !overview;
     if (sway) goal.yaw = Math.sin(clock * 0.45) * 0.3;
     for (const key of Object.keys(view)) {
+      if (key === 'yaw' && homing && !overview) continue;
       const gap = goal[key] - view[key];
       if (Math.abs(gap) < 0.0005) view[key] = goal[key];
       else {
@@ -701,6 +783,14 @@ function createScene(canvas) {
       }
     }
     aim(view);
+    if (overview) astray = view.yaw - playerYaw;
+    else {
+      // Coming back from the overview, the sun eases into place along with the camera.
+      astray = Math.abs(astray) < 0.0005 ? 0 : astray * (1 - blend);
+      playerYaw = view.yaw - astray;
+      if (astray) moving = true;
+    }
+    placeSun(playerYaw);
     return moving || sway;
   }
 
@@ -739,14 +829,21 @@ function createScene(canvas) {
   }
 
   const api = {
-    setView, setDate, sync, settle, restyle: wake, showGhost, nudge, shake, celebrate, touchReset, tapReset, resetArea, pointAt, pieceAt, dropPoint,
+    setView, setDate, sync, settle, restyle: wake, showGhost, nudge, shake, celebrate, touchReset, tapReset, resetArea, grabSpin, spinBy, flickSpin, pointAt, pieceAt, dropPoint,
     piecePosition: (i) => pieces[i].group.position,
     pieceScale: (i) => pieces[i].scale,
     // For admin/lights.js.
     studio: {
       scene, camera, LIGHTING,
       setLighting: (l) => { setLighting(l); wake(); },
-      setOverview: (v) => { overview = v; relayout(); },
+      // Returns which way the player looks from, for drawing the sun where it is for them.
+      setOverview: (v) => {
+        overview = v;
+        spinSpeed = 0;
+        homing = false;
+        relayout();
+        return playerYaw;
+      },
     },
     onLayout: null,
     onFrame: null,

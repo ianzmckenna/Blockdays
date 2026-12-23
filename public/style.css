@@ -115,7 +115,7 @@ body {
   -webkit-user-select: none;
 }
 #scene.tabbed:focus { box-shadow: inset 0 0 0 3px #4a88c7; }
-body.intro #scene { pointer-events: none; }
+body.intro #scene { cursor: grab; }
 
 /* Buttons */
 button { font: inherit; color: inherit; cursor: pointer; }

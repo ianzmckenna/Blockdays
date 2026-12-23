@@ -12,6 +12,8 @@ npx http-server public -c-1
 
 Add `?date=2026-07-04` to the address to open a past date. Progress is saved in the browser.
 
+Drag or flick the opening screen to spin the board. `SPIN` in [public/js/scene.js](public/js/scene.js) sets how that feels.
+
 ## Settings
 
 The gear icon opens the settings: theme, reduced motion, and whether to show the timer and the hint button. They're kept in the browser, separately from progress, and aren't part of an account. The theme and reduced motion follow the device until they're changed.
@@ -22,7 +24,7 @@ Switching themes fades the colors, over the time set by `--fade` in [public/styl
 
 ## Adjusting the light
 
-Add `?lights` to the address, on your own computer, for controls over the sun, soft light and shadows. **Zoomed out** shows where the sun is, and lets you drag it. Changes are kept in your browser only. To make them real, press **Copy settings** and paste over `LIGHTING` in [public/js/scene.js](public/js/scene.js). The dark theme uses the same light, with shadows on the table made stronger by `DARK_SHADOWS`.
+Add `?lights` to the address, on your own computer, for controls over the sun, soft light and shadows. **Zoomed out** shows where the sun is, and lets you drag it. The sun keeps its place on the player's screen, whichever way the board is turned. Changes are kept in your browser only. To make them real, press **Copy settings** and paste over `LIGHTING` in [public/js/scene.js](public/js/scene.js). The dark theme uses the same light, with shadows on the table made stronger by `DARK_SHADOWS`.
 
 ## Accounts
 

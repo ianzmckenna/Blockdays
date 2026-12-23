@@ -9,7 +9,7 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
   const percent = { min: 0, max: 100, step: 1, unit: '%', scale: 100 };
   const SECTIONS = [
     ['Sun', {
-      sunDirection: { label: 'Direction', min: 0, max: 360, step: 1, unit: '°' },
+      sunDirection: { label: 'Direction', hint: 'Clockwise from the top of the player’s screen, whichever way the board is turned', min: 0, max: 360, step: 1, unit: '°' },
       sunHeight: { label: 'Height', min: LOWEST, max: 90, step: 0.1, unit: '°' },
       sunBrightness: { label: 'Brightness', ...percent },
       sunColor: { label: 'Color' },
@@ -77,11 +77,12 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
   }
   const note = add(settings, 'p', 'lights-note');
 
-  function makeRow(name, { label, min, max, step, unit, scale = 1 }) {
+  function makeRow(name, { label, hint = '', min, max, step, unit, scale = 1 }) {
     const row = add(settings, 'div', 'lights-row');
     const id = `lights-${name}`;
     const caption = add(row, 'label', '', label);
     caption.htmlFor = id;
+    caption.title = hint;
     const inputs = [];
     const input = (parent, type) => {
       const element = add(parent, 'input');
@@ -165,6 +166,7 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
   }
 
   // --- The sun, as an object in the scene --------------------------------------------
+  // The whole guide is turned to the player's view, as the light is.
   const guide = new THREE.Group();
   guide.visible = false;
   scene.add(guide);
@@ -230,8 +232,8 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
     return {
       ...orbit,
       distance: distance + height / Math.cos(orbit.tilt),
-      x: -Math.sin(orbit.yaw) * behind,
-      y: Math.cos(orbit.yaw) * behind,
+      x: 0,
+      y: behind,
     };
   }
 
@@ -241,20 +243,21 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
     document.body.classList.toggle('lights-overview', on);
     zoomedOut.setAttribute('aria-pressed', String(on));
     playerView.setAttribute('aria-pressed', String(!on));
-    setOverview(on ? overviewCamera() : null);
+    guide.rotation.z = setOverview(on ? overviewCamera() : null);
   }
   addEventListener('resize', () => { if (overview) setOverview(overviewCamera()); });
 
   const ray = new THREE.Raycaster();
+  // The line under the pointer, as seen from the guide.
   function rayAt(e) {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
-    return ray.ray;
+    return ray.ray.applyMatrix4(guide.matrixWorld.clone().invert());
   }
   // Sun and pointer, in pixels apart.
   function nearSun(e) {
     const r = canvas.getBoundingClientRect();
-    const p = ball.position.clone().project(camera);
+    const p = ball.getWorldPosition(new THREE.Vector3()).project(camera);
     return Math.hypot(r.left + ((p.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - p.y) / 2) * r.height - e.clientY) < 34;
   }
 
