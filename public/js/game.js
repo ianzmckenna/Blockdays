@@ -178,6 +178,7 @@
     selected = -1;
     selectNext();
     save();
+    frameBoard();
     show({ stagger: 0.03 });
     tick();
   }
@@ -192,12 +193,12 @@
     if (!game.hints) Account.record({ key, owner, time: game.elapsed, daily: !game.first && key === Store.today() });
     game.first ??= { time: game.elapsed, hints: game.hints, on: Store.today() };
     const puzzle = key;
-    // Let the last piece land before the ripple.
+    // Let the last piece land and the board reach the middle of the screen before the ripple.
     setTimeout(() => {
       if (key !== puzzle || !game.done) return;
       const wait = view.celebrate();
       setTimeout(() => { if (key === puzzle && game.done && !document.querySelector('dialog[open]')) openStats(); }, wait);
-    }, 350);
+    }, Math.max(350, frameBoard()));
   }
 
   // --- Pointer ------------------------------------------------------------------------------
@@ -666,7 +667,7 @@
     playing = true;
     lastTick = performance.now();
     document.body.classList.remove('intro');
-    view.setView('play', playInsets());
+    frameBoard();
     show({ stagger: 0.035 });
     if (!Store.seenHelp) {
       Store.seenHelp = true;
@@ -678,6 +679,9 @@
     top: document.querySelector('header').offsetHeight + 6,
     bottom: document.querySelector('footer').offsetHeight + 2,
   });
+
+  // Makes room for the pieces below the board, or centers the board once it's solved.
+  const frameBoard = (options) => view.setView(game.done ? 'solved' : 'play', playInsets(), options);
 
   // The pieces hover over the board on the opening screen, arranged as in the photo.
   // That's a solution for January 1, so show some other day's that day.
@@ -691,7 +695,7 @@
 
   view.onLayout = () => {
     if (playing) {
-      view.setView('play', playInsets(), { jump: true });
+      frameBoard({ jump: true });
       show();
     } else showIntro();
     view.settle();

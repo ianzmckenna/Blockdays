@@ -31,6 +31,8 @@ function createScene(canvas) {
   const STEP_IN = { hop: 10, pull: 0.4 }; // a piece joining the row comes down gently, so the others can make room first
   // When every piece moves at once, seconds until the row makes room, and until the next selected piece steps up.
   const ALL_MOVE = { row: 0.14, stage: 0.24 };
+  const CAMERA_SPEED = 5.5;
+  const CENTER_MS = 850; // how long the camera takes to visibly come to rest on a solved board
   // The key lies on the table, in the notch at the bottom right of the board.
   const KEY = { x: 2.04, y: -3.52, width: 3.4, height: 0.62, thickness: 0.3 };
   // To try other values, open the page with ?lights (see admin/lights.js).
@@ -185,7 +187,7 @@ function createScene(canvas) {
   function moveKey(dt) {
     let moving = false;
     const step = (spring, stiffness, damping) => { if (moveSpring(spring, stiffness, damping, dt)) moving = true; };
-    resetKey.size.target = mode === 'play' ? 1 : 0;
+    resetKey.size.target = mode === 'intro' ? 0 : 1;
     step(resetKey.size, 260, 22);
     step(resetKey.press, 1900, 57);
     step(resetKey.glow, 1400, 75);
@@ -275,7 +277,7 @@ function createScene(canvas) {
   // --- Camera and layout --------------------------------------------------------
   const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0 };
   const goal = { ...view };
-  let mode = 'intro';
+  let mode = 'intro'; // or 'play', or 'solved'
   let overview = null; // a camera that replaces the usual one while adjusting the light
   let insets = { top: 0, bottom: 0 };
 
@@ -287,14 +289,15 @@ function createScene(canvas) {
     camera.updateMatrixWorld();
   }
 
-  // Finds the closest camera that keeps a box inside the free part of the screen.
-  function frameBox({ left, right, bottom, top, height }, tilt) {
+  // Finds the closest camera that keeps a box inside the free part of the screen. Given a camera
+  // to start `from`, only moves it up or down, until the box is in the middle.
+  function frameBox({ left, right, bottom, top, height }, tilt, from = null) {
     const box = [];
     for (const x of [left, right]) for (const y of [bottom, top]) for (const z of [TABLE, height]) box.push(new THREE.Vector3(x, y, z));
     const h = canvas.clientHeight;
     const lowest = -1 + (2 * insets.bottom) / h;
     const highest = 1 - (2 * insets.top) / h;
-    const v = { tilt, yaw: 0, distance: 40, x: 0, y: 0 };
+    const v = { tilt, yaw: 0, distance: 40, x: 0, y: 0, ...from };
     const p = new THREE.Vector3();
     for (let i = 0; i < 30; i++) {
       aim(v);
@@ -305,11 +308,20 @@ function createScene(canvas) {
         b = Math.min(b, p.y); t = Math.max(t, p.y);
       }
       const unit = Math.tan((camera.fov * Math.PI) / 360) * v.distance;
-      v.x += ((l + r) / 2) * unit * camera.aspect;
       v.y += (((b + t) / 2 - (lowest + highest) / 2) * unit) / Math.cos(tilt);
+      if (from) continue;
+      v.x += ((l + r) / 2) * unit * camera.aspect;
       v.distance *= Math.max((r - l) / 1.96, (t - b) / (highest - lowest));
     }
     return v;
+  }
+
+  function frameMode() {
+    if (mode === 'intro') return frameBox({ left: -4.4, right: 4.4, bottom: -4.7, top: 4.2, height: INTRO_TOP }, 0.92);
+    const board = { left: -4.2, right: 4.2, bottom: -4.1, top: 4.1, height: 0.5 };
+    const play = frameBox({ ...board, bottom: ROW.y - 2 * ROW.scale }, 0.3);
+    // Once solved, there's nothing left below the board, so it takes the middle at the same size.
+    return mode === 'solved' ? frameBox(board, play.tilt, play) : play;
   }
 
   function relayout() {
@@ -321,19 +333,20 @@ function createScene(canvas) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
 
-    Object.assign(goal, overview ?? (mode === 'intro'
-      ? frameBox({ left: -4.4, right: 4.4, bottom: -4.7, top: 4.2, height: INTRO_TOP }, 0.92)
-      : frameBox({ left: -4.2, right: 4.2, bottom: ROW.y - 2 * ROW.scale, top: 4.1, height: 0.5 }, 0.3)));
+    Object.assign(goal, overview ?? frameMode());
     aim(view);
     wake();
   }
 
+  // Returns how long the camera takes to get there, in ms.
   function setView(nextMode, nextInsets, { jump = false } = {}) {
     mode = nextMode;
     insets = nextInsets;
     relayout();
-    if (jump || calm.matches) Object.assign(view, goal);
+    const instant = jump || calm.matches;
+    if (instant) Object.assign(view, goal);
     wake();
+    return instant ? 0 : CENTER_MS;
   }
 
   // --- What the game asks for -----------------------------------------------------
@@ -606,7 +619,7 @@ function createScene(canvas) {
 
   function moveCamera(dt) {
     let moving = false;
-    const blend = 1 - Math.exp(-5.5 * dt);
+    const blend = 1 - Math.exp(-CAMERA_SPEED * dt);
     const sway = mode === 'intro' && !calm.matches && !overview;
     if (sway) goal.yaw = Math.sin(clock * 0.45) * 0.3;
     for (const key of Object.keys(view)) {

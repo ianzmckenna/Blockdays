@@ -139,7 +139,7 @@ header {
 nav { justify-self: end; display: flex; gap: 2px; }
 
 footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); pointer-events: none; }
-.tools { display: flex; justify-content: center; gap: 10px; }
+.tools { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; } /* As tall solved as playing, so the board stays the same size. */
 .tool {
   flex: none;
   display: grid;
