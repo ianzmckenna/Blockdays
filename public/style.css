@@ -187,12 +187,23 @@ body.intro #reset { visibility: hidden; }
 .tools .pill.solid { background: var(--ink); }
 body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
 
-@media (max-width: 650px) {
+@media (max-width: 700px) {
   header { padding-left: 14px; padding-right: 6px; }
   .heading { flex-direction: column; align-items: flex-start; gap: 3px; }
   .name { font-size: 22px; }
   .date { top: 0; font-size: 13px; line-height: 1; color: var(--muted); }
   .tools { gap: min(10px, 2vw); }
+  /* Five buttons only leave room for the date if they're narrower. */
+  nav { gap: 0; }
+  nav .icon { width: clamp(30px, 9vw, 40px); padding-inline: 0; }
+  nav .icon svg { margin: auto; }
+}
+@media (max-width: 359.98px) {
+  /* Tighter, so the date and the timer don't collide. */
+  header { padding-left: 10px; padding-right: 4px; }
+  .date { font-size: 11px; }
+  nav .icon { width: 27px; }
+  nav .icon svg { width: 21px; height: 21px; }
 }
 /* Below 311px the row no longer fits with a wide hint button, even with the gaps shrunk. */
 @media (max-width: 310.98px) { .tool.hint { width: 48px; } }
