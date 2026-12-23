@@ -194,6 +194,8 @@ body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
   .date { top: 0; font-size: 13px; line-height: 1; color: var(--muted); }
   .tools { gap: min(10px, 2vw); }
 }
+/* Below 311px the row no longer fits with a wide hint button, even with the gaps shrunk. */
+@media (max-width: 310.98px) { .tool.hint { width: 48px; } }
 
 /* Dialogs */
 dialog {
