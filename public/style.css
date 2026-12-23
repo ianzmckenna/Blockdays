@@ -9,19 +9,78 @@
   font-weight: 100 900;
 }
 
-/* settings.js puts these classes on the page: calm, no-timer, no-hints. */
+/* The colors that differ between the themes. Browsers can only fade a variable if they know its type. */
+@property --page { syntax: '<color>'; inherits: true; initial-value: #fcfcfc; }
+@property --card { syntax: '<color>'; inherits: true; initial-value: #fff; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #121212; }
+@property --on-ink { syntax: '<color>'; inherits: true; initial-value: #fff; }
+@property --ink-hover { syntax: '<color>'; inherits: true; initial-value: #383838; }
+@property --muted { syntax: '<color>'; inherits: true; initial-value: #5f5f5f; }
+@property --line { syntax: '<color>'; inherits: true; initial-value: #dcdcdc; }
+@property --hover { syntax: '<color>'; inherits: true; initial-value: rgb(0 0 0 / 0.07); }
+@property --tool-hover { syntax: '<color>'; inherits: true; initial-value: #ededed; }
+@property --started { syntax: '<color>'; inherits: true; initial-value: #dfeaf5; }
+@property --hint { syntax: '<color>'; inherits: true; initial-value: #ffec9e; }
+@property --hint-hover { syntax: '<color>'; inherits: true; initial-value: #ffe278; }
+@property --pill-off { syntax: '<color>'; inherits: true; initial-value: #8a8a8a; }
+@property --pill-off-line { syntax: '<color>'; inherits: true; initial-value: #b5b5b5; }
+@property --tool-off { syntax: '<color>'; inherits: true; initial-value: #a3a3a3; }
+@property --tool-off-line { syntax: '<color>'; inherits: true; initial-value: #c4c4c4; }
+@property --darkness { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+/* settings.js puts these classes on the page: dark, calm, no-timer, no-hints, and fading (between themes). */
 :root {
+  --fade: 0.4s; /* how long switching themes takes */
+  --darkness: 0; /* 1 in the dark theme. scene.js follows it, to fade along with the page. */
+  transition: var(--fade);
+  transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --hover, --tool-hover, --started,
+    --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line; /* "all" would leave variables out. */
   --page: #fcfcfc;
+  --card: #fff; /* dialogs and buttons */
   --ink: #121212;
   --on-ink: #fff;
+  --ink-hover: #383838;
   --muted: #5f5f5f;
   --line: #dcdcdc;
+  --hover: rgb(0 0 0 / 0.07);
+  --tool-hover: #ededed;
+  --started: #dfeaf5;
   --hint: #ffec9e;
+  --hint-hover: #ffe278;
+  --pill-off: #8a8a8a; /* disabled */
+  --pill-off-line: #b5b5b5;
+  --tool-off: #a3a3a3;
+  --tool-off-line: #c4c4c4;
   --yellow: #f5cd47;
+  --on-yellow: #121212;
   --display: KarnakTitle, "Roboto Slab", Georgia, serif;
   --label: FranklinText, "Libre Franklin", "Franklin Gothic Medium", "Helvetica Neue", Arial, sans-serif;
   --body: "Libre Franklin", "Helvetica Neue", Arial, sans-serif;
 }
+
+:root.dark {
+  color-scheme: dark;
+  --darkness: 1;
+  --page: #1f2023;
+  --card: #2a2b2f;
+  --ink: #f2f2f2;
+  --on-ink: #121212;
+  --ink-hover: #d0d0d0;
+  --muted: #b0b1b5;
+  --line: #45464b;
+  --hover: rgb(255 255 255 / 0.1);
+  --tool-hover: #3b3c41;
+  --started: #34506b;
+  --hint: var(--yellow);
+  --hint-hover: #f9da70;
+  --pill-off: #77787e;
+  --pill-off-line: #505156;
+  --tool-off: #77787e;
+  --tool-off-line: #505156;
+}
+:root.calm { --fade: 0s; }
+/* These ease into colors of their own, and would trail behind the page's. */
+.fading :is(.pill, .tool, .switch), .fading .switch::before { transition: none; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -73,12 +132,12 @@ button:focus-visible { outline: 3px solid #4a88c7; outline-offset: 2px; }
   white-space: nowrap;
   transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 }
-.pill.solid { background: var(--ink); color: #fff; }
-.pill:disabled { border-color: #b5b5b5; color: #8a8a8a; cursor: default; }
+.pill.solid { background: var(--ink); color: var(--on-ink); }
+.pill:disabled { border-color: var(--pill-off-line); color: var(--pill-off); cursor: default; }
 @media (hover: hover) {
-  .pill:not(.solid):not(:disabled):hover { background: rgb(0 0 0 / 0.07); }
-  .pill.solid:hover { background: #383838; }
-  .icon:hover { background: rgb(0 0 0 / 0.07); }
+  .pill:not(.solid):not(:disabled):hover { background: var(--hover); }
+  .pill.solid:hover { background: var(--ink-hover); }
+  .icon:hover { background: var(--hover); }
 }
 
 .icon {
@@ -152,11 +211,11 @@ footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); p
   padding: 0;
   border: 1px solid var(--ink);
   border-radius: 999px;
-  background: #fff;
+  background: var(--card);
   pointer-events: auto;
   transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
 }
-.tool.hint { width: 70px; background: var(--hint); }
+.tool.hint { width: 70px; background: var(--hint); color: var(--on-yellow); }
 .no-hints .hint, .no-hints .about-hints { display: none; }
 .tool svg {
   width: 23px;
@@ -169,10 +228,10 @@ footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); p
 }
 #flip-sideways svg, #flip-over svg { width: 25px; height: 25px; }
 .tool:active:not(:disabled) { transform: scale(0.93); }
-.tool:disabled { border-color: #c4c4c4; color: #a3a3a3; cursor: default; }
+.tool:disabled { border-color: var(--tool-off-line); color: var(--tool-off); cursor: default; }
 @media (hover: hover) {
-  .tool:not(:disabled):hover { background: #ededed; }
-  .tool.hint:not(:disabled):hover { background: #ffe278; }
+  .tool:not(:disabled):hover { background: var(--tool-hover); }
+  .tool.hint:not(:disabled):hover { background: var(--hint-hover); }
 }
 
 /* See-through: the key itself is part of the 3D scene, which also sets where this goes. */
@@ -187,7 +246,7 @@ footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); p
   touch-action: manipulation;
 }
 body.intro #reset { visibility: hidden; }
-.tools .pill { pointer-events: auto; background: #fff; }
+.tools .pill { pointer-events: auto; background: var(--card); }
 .tools .pill.solid { background: var(--ink); }
 body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
 
@@ -219,10 +278,14 @@ dialog {
   padding: 30px 32px 28px;
   border: 0;
   border-radius: 10px;
+  background: var(--card);
   color: inherit;
   box-shadow: 0 6px 30px rgb(0 0 0 / 0.22);
+  transition: box-shadow var(--fade);
 }
-dialog::backdrop { background: rgb(255 255 255 / 0.62); }
+dialog::backdrop { background: rgb(255 255 255 / 0.62); transition: background-color var(--fade); }
+.dark dialog { box-shadow: 0 6px 30px rgb(0 0 0 / 0.6); }
+.dark dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 dialog[open] { animation: rise 0.22s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 dialog .close { position: absolute; top: 12px; right: 12px; }
@@ -251,8 +314,16 @@ kbd {
   border-radius: 6px;
   font: 11px/26px var(--label);
   text-align: center;
+  transition: box-shadow var(--fade);
 }
-.example .today { background: var(--ink); color: #fff; }
+.example .today { background: #1a1a1a; color: #fff; }
+.dark .example .today { box-shadow: inset 0 0 0 1.5px #77787e; }
+.example .swatch, .order .swatch {
+  background: var(--light-color);
+  box-shadow: inset 0 0 0 1.5px var(--light-edge);
+  transition: background-color var(--fade), box-shadow var(--fade);
+}
+.dark :is(.example, .order) .swatch { background: var(--dark-color); box-shadow: inset 0 0 0 1.5px var(--dark-edge); }
 
 .stats-row { display: flex; gap: 8px; margin: 18px 0; }
 .stats-row div { flex: 1; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
@@ -279,13 +350,13 @@ kbd {
 .history-day .caption { margin: 0; }
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 13px 0; border-top: 1px solid var(--line); }
-dialog h2 + .setting { margin-top: 14px; }
+dialog h2 + .setting { flex-wrap: wrap; margin-top: 14px; }
 .setting:last-child { padding-bottom: 0; }
 label.setting { cursor: pointer; }
 .setting strong { display: block; font-family: var(--label); font-size: 17px; line-height: 1.25; }
 .setting small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; line-height: 1.35; }
 .setting input { margin: 0; cursor: pointer; }
-.setting input:focus-visible { outline: 3px solid #4a88c7; outline-offset: 2px; }
+.setting input:focus-visible, .choices label:has(:focus-visible) { outline: 3px solid #4a88c7; outline-offset: 2px; }
 
 .switch {
   appearance: none;
@@ -309,6 +380,13 @@ label.setting { cursor: pointer; }
 .switch:checked { border-color: var(--ink); background: var(--ink); }
 .switch:checked::before { background: var(--on-ink); transform: translateX(20px); }
 
+.choices { display: flex; border: 1px solid var(--ink); border-radius: 999px; }
+.choices label { position: relative; border-radius: 999px; }
+.choices input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.choices span { display: block; padding: 0 15px; border-radius: 999px; font: 15px/34px var(--label); }
+.choices :checked + span { background: var(--ink); color: var(--on-ink); }
+@media (hover: hover) { .choices input:not(:checked):hover + span { background: var(--hover); } }
+
 .pager { display: flex; align-items: center; justify-content: space-between; margin: 10px -8px 8px; }
 .pager strong { font-family: var(--label); font-size: 17px; }
 .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
@@ -317,12 +395,12 @@ label.setting { cursor: pointer; }
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 22%;
-  background: #fff;
+  background: var(--card);
   font-family: var(--label);
   font-size: 15px;
 }
-.month button.started { background: #dfeaf5; border-color: #dfeaf5; }
-.month button.solved { background: var(--yellow); border-color: var(--yellow); }
+.month button.started { background: var(--started); border-color: var(--started); }
+.month button.solved { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
 .month button.current { box-shadow: 0 0 0 2px var(--ink); }
 @media (hover: hover) { .month button:hover { border-color: var(--ink); } }
 

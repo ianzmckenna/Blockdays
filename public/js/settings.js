@@ -1,14 +1,16 @@
 // The player's settings, kept in this browser. This runs before the page is drawn, so that
-// nothing that's turned off flashes up first.
+// it never appears in the wrong colors first.
 //
-// Each one is also a class on the page, for style.css: calm, no-timer, no-hints.
+// Each one is also a class on the page, for style.css: dark, calm, no-timer, no-hints.
 const Settings = (() => {
   const KEY = 'blockdays-settings';
   const DEFAULTS = {
+    theme: 'system', // or 'light', or 'dark'
     calm: null, // reduced motion: true, false, or null to do as the device does
     timer: true,
     hints: true,
   };
+  const darkDevice = matchMedia('(prefers-color-scheme: dark)');
   const calmDevice = matchMedia('(prefers-reduced-motion: reduce)');
   const root = document.documentElement;
 
@@ -17,14 +19,17 @@ const Settings = (() => {
     values = { ...values, ...JSON.parse(localStorage.getItem(KEY)) };
   } catch { /* Nothing saved yet, or storage is off. */ }
 
+  const isDark = () => (values.theme === 'system' ? darkDevice.matches : values.theme === 'dark');
   const isCalm = () => values.calm ?? calmDevice.matches;
 
   const listeners = [];
   function apply() {
     const { classList } = root;
+    classList.toggle('dark', isDark());
     classList.toggle('calm', isCalm());
     classList.toggle('no-timer', !values.timer);
     classList.toggle('no-hints', !values.hints);
+    document.querySelector('meta[name="theme-color"]').content = isDark() ? '#1f2023' : '#fcfcfc'; // --page in style.css
     listeners.forEach((listener) => listener());
   }
 
@@ -35,12 +40,25 @@ const Settings = (() => {
     apply();
   }
 
-  calmDevice.addEventListener('change', apply);
+  for (const device of [darkDevice, calmDevice]) device.addEventListener('change', apply);
   apply();
+
+  // While the colors fade from one theme to the other, the page also has the class "fading".
+  for (const type of ['transitionrun', 'transitionend', 'transitioncancel']) {
+    root.addEventListener(type, (e) => {
+      if (e.target === root) root.classList.toggle('fading', root.getAnimations().length > 0);
+    });
+  }
 
   return {
     set,
+    // The colors to draw a piece in: { color, edge }.
+    colorsOf: (piece, dark) => (dark ? piece.dark : piece),
     onChange: (listener) => listeners.push(listener),
+    get theme() { return values.theme; },
+    get dark() { return isDark(); },
+    // How far the colors have faded, from 0 (light) to 1 (dark). style.css sets the pace.
+    get darkness() { return Number(getComputedStyle(root).getPropertyValue('--darkness')); },
     get calm() { return isCalm(); },
     get timer() { return values.timer; },
     get hints() { return values.hints; },

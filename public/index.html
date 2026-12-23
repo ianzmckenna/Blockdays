@@ -151,6 +151,14 @@
   <dialog id="settings" aria-labelledby="settings-title">
     <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
     <h2 id="settings-title" tabindex="-1" autofocus>Settings</h2>
+    <div class="setting" role="radiogroup" aria-labelledby="theme-name">
+      <strong id="theme-name">Theme</strong>
+      <div class="choices">
+        <label><input type="radio" name="theme" value="system"><span>System</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      </div>
+    </div>
     <label class="setting">
       <span><strong id="calm-name">Reduce motion</strong><small id="calm-note">Pieces go straight to where they belong.</small></span>
       <input type="checkbox" role="switch" class="switch" name="calm" aria-labelledby="calm-name" aria-describedby="calm-note">

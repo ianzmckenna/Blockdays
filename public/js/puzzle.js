@@ -26,17 +26,17 @@ const Puzzle = (() => {
   const squareAt = (x, y) => indexByPosition.get(`${x},${y}`) ?? -1;
 
   // The shapes of the wooden set in inspo.jpg, in the colors of the original Blockdays.
-  // `edge` is the darker outline and sides.
+  // `edge` is the darker outline and sides. `dark` has the colors for the dark theme.
   // `photo` is where each piece sits in that picture (a solution for January 1).
   const PIECES = [
-    { name: 'Red', emoji: '🟥', color: '#ff7878', edge: '#ff3f3f', photo: [[1, -1], [2, -1], [3, -1], [1, -2], [2, -2], [3, -2]] },
-    { name: 'Blue', emoji: '🟦', color: '#a7e4ff', edge: '#1f9dff', photo: [[-3, 2], [-2, 2], [-2, 1], [-2, 0], [-1, 0]] },
-    { name: 'Yellow', emoji: '🟨', color: '#ffec86', edge: '#bfac00', photo: [[-1, 2], [1, 2], [-1, 1], [0, 1], [1, 1]] },
-    { name: 'Orange', emoji: '🟧', color: '#ffa557', edge: '#c97100', photo: [[-3, 0], [-3, -1], [-3, -2], [-3, -3], [-2, -3]] },
-    { name: 'Green', emoji: '🟩', color: '#c8ffc2', edge: '#39b54a', photo: [[0, 0], [1, 0], [2, 0], [0, -1], [0, -2]] },
-    { name: 'Purple', emoji: '🟪', color: '#e98aff', edge: '#953fff', photo: [[2, 3], [2, 2], [2, 1], [3, 1], [3, 0]] },
-    { name: 'Brown', emoji: '🟫', color: '#dd8e00', edge: '#9f5900', photo: [[-2, -1], [-1, -1], [-2, -2], [-1, -2], [-1, -3]] },
-    { name: 'Cream', emoji: '⬜', color: '#fffeea', edge: '#c7b299', photo: [[-2, 3], [-1, 3], [0, 3], [1, 3], [0, 2]] },
+    { name: 'Red', emoji: '🟥', color: '#ff7878', edge: '#ff3f3f', dark: { color: '#b8434a', edge: '#752530' }, photo: [[1, -1], [2, -1], [3, -1], [1, -2], [2, -2], [3, -2]] },
+    { name: 'Blue', emoji: '🟦', color: '#a7e4ff', edge: '#1f9dff', dark: { color: '#3f7fb0', edge: '#22506f' }, photo: [[-3, 2], [-2, 2], [-2, 1], [-2, 0], [-1, 0]] },
+    { name: 'Yellow', emoji: '🟨', color: '#ffec86', edge: '#bfac00', dark: { color: '#c9a52e', edge: '#7d6310' }, photo: [[-1, 2], [1, 2], [-1, 1], [0, 1], [1, 1]] },
+    { name: 'Orange', emoji: '🟧', color: '#ffa557', edge: '#c97100', dark: { color: '#c4692a', edge: '#7a3d12' }, photo: [[-3, 0], [-3, -1], [-3, -2], [-3, -3], [-2, -3]] },
+    { name: 'Green', emoji: '🟩', color: '#c8ffc2', edge: '#39b54a', dark: { color: '#4a9a5c', edge: '#295d37' }, photo: [[0, 0], [1, 0], [2, 0], [0, -1], [0, -2]] },
+    { name: 'Purple', emoji: '🟪', color: '#e98aff', edge: '#953fff', dark: { color: '#8a55b8', edge: '#533078' }, photo: [[2, 3], [2, 2], [2, 1], [3, 1], [3, 0]] },
+    { name: 'Brown', emoji: '🟫', color: '#dd8e00', edge: '#9f5900', dark: { color: '#7d5230', edge: '#4a2e18' }, photo: [[-2, -1], [-1, -1], [-2, -2], [-1, -2], [-1, -3]] },
+    { name: 'Cream', emoji: '⬜', color: '#fffeea', edge: '#c7b299', dark: { color: '#c9c3ae', edge: '#857e69' }, photo: [[-2, 3], [-1, 3], [0, 3], [1, 3], [0, 2]] },
   ];
   for (const piece of PIECES) {
     const xs = piece.photo.map((c) => c[0]);

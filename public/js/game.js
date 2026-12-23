@@ -490,13 +490,18 @@
     return element;
   };
 
-  // A flat square in a piece's colors.
-  const paint = (element, { color, edge }) => {
-    element.style.background = color;
-    element.style.boxShadow = `inset 0 0 0 1.5px ${edge}`;
+  // A flat square in a piece's colors. style.css picks the ones for the theme.
+  const paint = (element, piece) => {
+    element.classList.add('swatch');
+    for (const [name, dark] of [['light', false], ['dark', true]]) {
+      const { color, edge } = Settings.colorsOf(piece, dark);
+      element.style.setProperty(`--${name}-color`, color);
+      element.style.setProperty(`--${name}-edge`, edge);
+    }
   };
 
   function drawExample() {
+    $('example').replaceChildren();
     const colorOf = new Map();
     PIECES.forEach((p, i) => covered(i, upright(), p.photoAt).forEach((c) => colorOf.set(c, p)));
     for (const s of squares) {

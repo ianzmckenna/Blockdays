@@ -2,7 +2,7 @@
 // the scene works out how it gets there. Nothing is drawn while nothing moves.
 function createScene(canvas) {
   const { PIECES, ROW_LENGTHS, squares } = Puzzle;
-  const { COLORS, SIZES } = Shapes;
+  const { COLORS, DARK_COLORS, SIZES } = Shapes;
 
   // Feel and look.
   const PIECE_HEIGHT = SIZES.pieceHeight;
@@ -50,6 +50,7 @@ function createScene(canvas) {
     shadowSoftness: 4,
     tableShadow: 0.14, // how dark shadows on the table are
   };
+  const DARK_SHADOWS = 3; // how much darker those are in the dark theme, where they'd hardly show
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
@@ -76,8 +77,32 @@ function createScene(canvas) {
     return mesh;
   };
 
+  // --- Theme --------------------------------------------------------------------
+  // The colors fade along with the page's: 0 is light, 1 is dark, and in between is a mix.
+  let darkness = Settings.dark ? 1 : 0;
+  const mixed = (name) => new THREE.Color(COLORS[name]).lerp(new THREE.Color(DARK_COLORS[name]), darkness);
+
+  // `build` makes the same shape for either theme, so only the colors of its corners have to change.
+  const skins = [];
+  function themed(build) {
+    const geometry = build(Settings.dark);
+    skins.push({ geometry, build, [Settings.dark ? 'dark' : 'light']: geometry.attributes.color.array.slice() });
+    return geometry;
+  }
+  function paintSkins() {
+    for (const skin of skins) {
+      // The other theme's colors are only worked out once they're needed.
+      skin.light ??= skin.build(false).attributes.color.array;
+      skin.dark ??= skin.build(true).attributes.color.array;
+      const { color } = skin.geometry.attributes;
+      for (let i = 0; i < color.array.length; i++) color.array[i] = skin.light[i] + (skin.dark[i] - skin.light[i]) * darkness;
+      color.needsUpdate = true;
+    }
+  }
+
   // --- Text -------------------------------------------------------------------
   // Text on a see-through plane. `draw` gets the canvas context and the pixels per square.
+  // Text that changes with the theme is drawn in white, and tinted by its material.
   const labels = [];
   function makeLabel(parent, width, height, z, draw) {
     const pixels = 192;
@@ -119,7 +144,9 @@ function createScene(canvas) {
   const table = addMesh(scene, new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ color: '#000000' }));
   table.position.z = TABLE;
 
+  let lighting;
   function setLighting(l) {
+    lighting = l;
     const around = THREE.MathUtils.degToRad(l.sunDirection);
     const up = THREE.MathUtils.degToRad(l.sunHeight);
     // Sunlight is parallel, so only its direction matters. The distance just has to clear the pieces.
@@ -130,13 +157,13 @@ function createScene(canvas) {
     sky.color.set(l.skyColor).multiplyScalar(l.skyBrightness);
     sky.groundColor.set(l.groundColor).multiplyScalar(l.groundBrightness);
     sky.intensity = Math.PI;
-    table.material.opacity = l.tableShadow;
+    table.material.opacity = Math.min(l.tableShadow * (1 + (DARK_SHADOWS - 1) * darkness), 1);
   }
   setLighting(LIGHTING);
 
-  addMesh(scene, Shapes.buildBoardGeometry(ROW_LENGTHS), painted(), { cast: true });
-  makeLabel(scene, 7, 7, 0.002, (g, unit) => {
-    for (const s of squares) drawText(g, s.label.toUpperCase(), (s.x + 3.5) * unit, (3.5 - s.y) * unit, LABEL_SIZE * unit, COLORS.cellLabel);
+  addMesh(scene, themed((dark) => Shapes.buildBoardGeometry(ROW_LENGTHS, dark ? DARK_COLORS : COLORS)), painted(), { cast: true });
+  const boardLabel = makeLabel(scene, 7, 7, 0.002, (g, unit) => {
+    for (const s of squares) drawText(g, s.label.toUpperCase(), (s.x + 3.5) * unit, (3.5 - s.y) * unit, LABEL_SIZE * unit, '#ffffff');
   });
 
   // --- Reset Game key -------------------------------------------------------------
@@ -149,14 +176,22 @@ function createScene(canvas) {
   };
   resetKey.group.position.set(KEY.x, KEY.y, TABLE);
   scene.add(resetKey.group);
-  resetKey.mesh = addMesh(resetKey.group, Shapes.buildKeyGeometry(KEY.width, KEY.height, KEY.thickness, { face: COLORS.reset, edge: COLORS.resetEdge }),
-    painted(), { cast: true });
-  makeLabel(resetKey.group, 3, 0.6, KEY.thickness + 0.002, (g, unit) => {
-    drawText(g, 'Reset Game', 1.5 * unit, 0.3 * unit, 0.31 * unit, COLORS.resetLabel);
+  resetKey.mesh = addMesh(resetKey.group, themed((dark) => {
+    const { reset, resetEdge } = dark ? DARK_COLORS : COLORS;
+    return Shapes.buildKeyGeometry(KEY.width, KEY.height, KEY.thickness, { face: reset, edge: resetEdge });
+  }), painted(), { cast: true });
+  resetKey.label = makeLabel(resetKey.group, 3, 0.6, KEY.thickness + 0.002, (g, unit) => {
+    drawText(g, 'Reset Game', 1.5 * unit, 0.3 * unit, 0.31 * unit, '#ffffff');
   });
   // Vertex colors are multiplied by the material's, so a tint is the ratio of two colors.
-  const [resetFace, resetDark] = [new THREE.Color(COLORS.reset), new THREE.Color(COLORS.resetEdge)];
-  const resetTint = new THREE.Color(resetDark.r / resetFace.r, resetDark.g / resetFace.g, resetDark.b / resetFace.b);
+  const resetTint = new THREE.Color();
+  function tint() {
+    boardLabel.material.color.copy(mixed('cellLabel'));
+    resetKey.label.material.color.copy(mixed('resetLabel'));
+    const [face, edge] = [mixed('reset'), mixed('resetEdge')];
+    resetTint.setRGB(edge.r / face.r, edge.g / face.g, edge.b / face.b, THREE.ColorManagement.workingColorSpace);
+  }
+  tint();
 
   function touchReset({ hover, press }) {
     if (hover !== undefined) resetKey.glow.target = hover ? 1 : 0;
@@ -239,10 +274,13 @@ function createScene(canvas) {
 
   const pieceHalf = PIECE_HEIGHT / 2;
   const shapes = PIECES.map((piece) => {
-    const colors = { fill: piece.color, outline: piece.edge };
+    const colors = (dark) => {
+      const { color, edge } = Settings.colorsOf(piece, dark);
+      return { fill: color, outline: edge };
+    };
     return {
-      body: Shapes.buildPieceGeometry(piece.rows, colors),
-      footprint: Shapes.buildFootprintGeometry(piece.rows, colors),
+      body: themed((dark) => Shapes.buildPieceGeometry(piece.rows, colors(dark))),
+      footprint: themed((dark) => Shapes.buildFootprintGeometry(piece.rows, colors(dark))),
     };
   });
 
@@ -271,6 +309,20 @@ function createScene(canvas) {
   ghost.visible = false;
   ghost.renderOrder = 1;
   ghost.position.z = 0.006;
+
+  // Follows the page as it fades to the other theme. Returns whether it's still fading.
+  function fade() {
+    const end = Settings.dark ? 1 : 0;
+    if (darkness === end) return false;
+    const now = Settings.darkness;
+    if (now !== darkness) {
+      darkness = now;
+      setLighting(lighting);
+      paintSkins();
+      tint();
+    }
+    return darkness !== end;
+  }
 
   // --- Camera and layout --------------------------------------------------------
   const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0 };
@@ -662,6 +714,7 @@ function createScene(canvas) {
       if (moveActor(actor, dt)) moving = true;
     });
     for (const tile of tiles) if (moveActor(tile, dt)) moving = true;
+    if (fade()) moving = true;
     if (moveKey(dt)) moving = true;
     api.onFrame?.();
     renderer.render(scene, camera);

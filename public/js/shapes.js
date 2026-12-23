@@ -17,6 +17,18 @@ const Shapes = (() => {
     resetEdge: '#c0392b',
     resetLabel: '#ffffff'
   };
+  // The date tiles are the same in both themes, so the board has to stay light enough for them to stand out.
+  const DARK_COLORS = {
+    ...COLORS,
+    cell: '#4c4e56',
+    cellLabel: '#9496a0',
+    groove: '#303238',
+    frame: '#62646d',
+    frameEdge: '#3f4147',
+    reset: '#a63a30',
+    resetEdge: '#6e231c',
+    resetLabel: '#f5e9e7'
+  };
   const SIZES = {
     cellRadius: 0.2,     // corner radius of a single cell
     pieceHeight: 0.9,    // about as tall as a cell is wide, so pieces look like they're made of cubes
@@ -380,7 +392,7 @@ const Shapes = (() => {
   }
 
   // The calendar board. The origin is at the center of the calendar, level with the cells.
-  function buildBoardGeometry(rowLengths) {
+  function buildBoardGeometry(rowLengths, colors) {
     const builder = new MeshBuilder();
     const cells = rowLengths.map(length => Array(length).fill(1));
 
@@ -395,7 +407,7 @@ const Shapes = (() => {
       floor: 0,
       bevel: 0.06,
       stroke: SIZES.frameStroke
-    }, { edge: COLORS.frameEdge, frame: COLORS.frame, groove: COLORS.groove, floor: COLORS.cell });
+    }, { edge: colors.frameEdge, frame: colors.frame, groove: colors.groove, floor: colors.cell });
 
     // Add a sparkle wherever four cells meet
     for (let row = 1; row < rowLengths.length; row++) {
@@ -405,8 +417,8 @@ const Shapes = (() => {
           { inset: 0, z: 0, tilt: 0 },
           { inset: 0, z: SIZES.sparkleHeight - 0.02, tilt: 0 },
           { inset: 0.008, z: SIZES.sparkleHeight, tilt: FACING_UP }
-        ], COLORS.groove);
-        builder.addFace(sparkle, { inset: 0.008, z: SIZES.sparkleHeight }, COLORS.groove);
+        ], colors.groove);
+        builder.addFace(sparkle, { inset: 0.008, z: SIZES.sparkleHeight }, colors.groove);
       }
     }
 
@@ -425,7 +437,7 @@ const Shapes = (() => {
   }
 
   return {
-    COLORS, SIZES, buildPieceGeometry, buildFootprintGeometry, buildBlockedGeometry,
+    COLORS, DARK_COLORS, SIZES, buildPieceGeometry, buildFootprintGeometry, buildBlockedGeometry,
     buildBoardGeometry, buildKeyGeometry
   };
 })();
