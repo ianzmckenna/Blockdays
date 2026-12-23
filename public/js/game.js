@@ -120,15 +120,17 @@
     show();
   }
 
-  // Each button's change, and what that does to where a piece is being held.
+  // Each button's change, and what that does to where a piece is being held. Flips also have the axis
+  // they roll around: to the right, or forward (away from the player).
   const TURNS = {
     'turn-left': { change: turnLeft, grip: ({ x, y }) => ({ x: -y, y: x }) },
     'turn-right': { change: turnRight, grip: ({ x, y }) => ({ x: y, y: -x }) },
-    'flip-sideways': { change: flipSideways, grip: ({ x, y }) => ({ x: -x, y }) },
-    'flip-over': { change: flipOver, grip: ({ x, y }) => ({ x, y: -y }) },
+    'flip-sideways': { change: flipSideways, grip: ({ x, y }) => ({ x: -x, y }), axis: [0, 1, 0] },
+    'flip-over': { change: flipOver, grip: ({ x, y }) => ({ x, y: -y }), axis: [-1, 0, 0] },
   };
 
-  function reorient(name, piece = activePiece()) {
+  // Flipping backward ends up the same as forward, but rolls the other way.
+  function reorient(name, { piece = activePiece(), backward = false } = {}) {
     if (piece < 0 || game.done || !playing) return;
     const state = game.pieces[piece];
     state.o = TURNS[name].change(state.o);
@@ -144,7 +146,8 @@
       selected = piece;
       save();
     }
-    show();
+    const { axis } = TURNS[name];
+    show({ flip: axis && { piece, axis, angle: backward ? -Math.PI : Math.PI } });
   }
 
   function hint() {
@@ -279,7 +282,7 @@
     e.preventDefault();
     if (!playing || game.done) return;
     const piece = drag?.lifted ? drag.piece : view.pieceAt(e.clientX, e.clientY, game.pieces);
-    if (piece >= 0 && !(drag && !drag.lifted)) reorient('flip-sideways', piece);
+    if (piece >= 0 && !(drag && !drag.lifted)) reorient('flip-sideways', { piece });
   });
 
   // --- Keyboard -------------------------------------------------------------------------------
@@ -297,9 +300,9 @@
     show();
   }
 
+  // Holds the selected piece over the board, and moves it by whole squares.
   function carry(dx, dy) {
     if (!carried) {
-      if (selected < 0) return;
       const state = game.pieces[selected];
       carried = { piece: selected, at: state.at ?? lineUp(selected, state.o, { x: 0, y: 0 }) };
       takeOff(selected);
@@ -311,36 +314,99 @@
     show();
   }
 
-  const KEYS = { e: 'turn-left', r: 'turn-right', f: 'flip-sideways', v: 'flip-over' };
+  function pick(piece) {
+    dropCarried();
+    selected = piece;
+    show();
+  }
+
+  // Goes to the next piece that isn't on the board, in the order they're lined up, and around at the ends.
+  function pickBeside(by) {
+    const waiting = game.pieces.flatMap((p, i) => (p.at ? [] : [i]));
+    if (waiting.length > 1) pick(waiting[(waiting.indexOf(selected) + by + waiting.length) % waiting.length]);
+  }
+
+  // A selected piece on the board floats above its place, so it counts as hovering too.
+  const overBoard = () => Boolean(carried || game.pieces[selected].at);
+
+  // Sends a hovering piece back to the stage, still selected.
+  function backToStage() {
+    if (carried) dropCarried();
+    else if (game.pieces[selected].at) {
+      takeOff(selected);
+      save();
+      show();
+    }
+  }
+
+  // Puts a hovering piece down. If it doesn't fit, it stays where it is.
+  function place() {
+    if (!overBoard()) return;
+    if (!carried) {
+      selectNext();
+      show();
+      return;
+    }
+    const { piece, at } = carried;
+    if (fits(piece, game.pieces[piece].o, at)) {
+      carried = null;
+      put(piece, at);
+    } else {
+      shakeBlockers(piece, at);
+    }
+  }
+
+  function toggleHover() {
+    if (overBoard()) backToStage();
+    else carry(0, 0);
+  }
+
+  const KEYS = {
+    q: ['turn-left'], e: ['turn-right'],
+    w: ['flip-over'], s: ['flip-over', { backward: true }],
+    d: ['flip-sideways'], a: ['flip-sideways', { backward: true }],
+  };
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
   // Outline the board only when it was reached with Tab, not on every key press.
   document.addEventListener('keyup', (e) => { if (e.key === 'Tab') canvas.classList.add('tabbed'); });
   canvas.addEventListener('blur', () => canvas.classList.remove('tabbed'));
+  // Space and Enter press a button reached with Tab. One that was clicked also keeps the focus, but then they're for the piece.
+  let tabbing = false;
+  let spaceTaken = false;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabbing = true; }, true);
+  document.addEventListener('pointerdown', () => { tabbing = false; }, true);
+  document.addEventListener('keyup', (e) => {
+    if (e.key !== ' ' || !spaceTaken) return;
+    e.preventDefault(); // Some browsers press the focused button now, not on the way down.
+    spaceTaken = false;
+  });
   document.addEventListener('keydown', (e) => {
-    if (!playing || game.done || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    if (!playing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     const pressed = e.key.toLowerCase();
-    if (KEYS[pressed]) reorient(KEYS[pressed]);
+    if (pressed === 'r') {
+      if (!e.repeat) $('reset').click(); // Also works once solved.
+      return;
+    }
+    if (game.done) return;
+    const onButton = tabbing && e.target.closest('button');
+    if (KEYS[pressed]) reorient(...KEYS[pressed]);
     else if (drag) return;
     else if (ARROWS[e.key]) {
       e.preventDefault();
-      carry(...ARROWS[e.key]);
+      const [dx, dy] = ARROWS[e.key];
+      if (overBoard()) carry(dx, dy);
+      else if (dx) pickBeside(dx);
     } else if (/^[1-8]$/.test(e.key)) {
-      dropCarried();
-      selected = Number(e.key) - 1;
-      show();
-    } else if (e.key === 'Enter' && carried) {
+      pick(Number(e.key) - 1);
+    } else if (e.key === ' ' && !onButton) {
       e.preventDefault();
-      const { piece, at } = carried;
-      if (fits(piece, game.pieces[piece].o, at)) {
-        carried = null;
-        put(piece, at);
-      } else {
-        shakeBlockers(piece, at);
-      }
+      spaceTaken = true;
+      if (!e.repeat) toggleHover();
+    } else if (e.key === 'Enter' && !onButton) {
+      e.preventDefault();
+      if (!e.repeat) place();
     } else if (e.key === 'Escape') {
-      dropCarried();
-      selectNext();
-      show();
+      backToStage();
     }
   });
 

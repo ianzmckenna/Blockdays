@@ -235,7 +235,7 @@ function createScene(canvas) {
       velocity: new THREE.Vector3(),
       target: new THREE.Vector3(),
       shake: { value: 0, velocity: 0, target: 0 },
-      scale: 1, targetScale: 1, wait: 0, turning: null, held: false, inRow: false, joining: false,
+      scale: 1, targetScale: 1, wait: 0, turning: [], held: false, inRow: false, joining: false,
     };
   }
 
@@ -376,25 +376,40 @@ function createScene(canvas) {
     }
   }
 
-  function setOrientation(i, o, animate = true) {
+  // Each turn plays out in full on top of the ones before it, so quick presses all go the right way.
+  // A flip says which way to roll: { axis, angle }. Anything else goes the shortest way.
+  function setOrientation(i, o, flip = null) {
     const actor = pieces[i];
     if (o.turns === actor.orientation.turns && o.flipped === actor.orientation.flipped) return;
     const flipping = o.flipped !== actor.orientation.flipped;
-    actor.orientation = { ...o };
+    const from = rotationFor(actor.orientation);
     const to = rotationFor(o);
-    if (!animate || calm.matches) {
+    actor.orientation = { ...o };
+    if (calm.matches) {
       actor.body.quaternion.copy(to);
-      actor.turning = null;
+      actor.turning = [];
     } else {
+      if (!actor.turning.length) actor.turnedFrom = from;
+      const axis = new THREE.Vector3();
+      let angle;
+      if (flip) {
+        axis.fromArray(flip.axis);
+        angle = flip.angle;
+      } else {
+        const change = to.clone().multiply(from.clone().invert());
+        if (change.w < 0) change.set(-change.x, -change.y, -change.z, -change.w);
+        axis.set(change.x, change.y, change.z).normalize();
+        angle = 2 * Math.acos(Math.min(change.w, 1));
+      }
       // Flipping needs room for the longest side to swing through.
       const { rows } = PIECES[i];
-      actor.turning = { from: actor.body.quaternion.clone(), to, time: 0, flipping, hop: flipping ? Math.max(rows.length, rows[0].length) / 2 : 0.25 };
+      actor.turning.push({ axis, angle, time: 0, flipping, hop: flipping ? Math.max(rows.length, rows[0].length) / 2 : 0.25 });
     }
     wake();
   }
 
   // pieceStates: [{ o, at }]; heldAt is where the held piece hovers.
-  function sync(pieceStates, { held = -1, heldAt = null, selected = -1, stagger = 0 } = {}) {
+  function sync(pieceStates, { held = -1, heldAt = null, selected = -1, stagger = 0, flip = null } = {}) {
     const isWaiting = (i) => mode !== 'intro' && !pieceStates[i].at && i !== held && i !== selected;
     const before = pieces.map((actor) => actor.target.clone());
     lineUpRow(pieces.flatMap((_, i) => (isWaiting(i) ? [i] : [])));
@@ -405,7 +420,7 @@ function createScene(canvas) {
       .sort((a, b) => wasSelected(b) - wasSelected(a) || pieces[a].group.position.y - pieces[b].group.position.y);
     pieceStates.forEach((state, i) => {
       const actor = pieces[i];
-      setOrientation(i, state.o);
+      setOrientation(i, state.o, flip?.piece === i ? flip : null);
       actor.held = i === held;
       if (isWaiting(i)) {
         // It's in the row.
@@ -596,13 +611,18 @@ function createScene(canvas) {
     actor.lean.rotation.z = actor.shake.value;
 
     let lift = 0;
-    if (actor.turning) {
-      const turning = actor.turning;
-      turning.time += dt / (turning.flipping ? TURN_SECONDS * 1.4 : TURN_SECONDS);
-      const t = Math.min(turning.time, 1);
-      actor.body.quaternion.slerpQuaternions(turning.from, turning.to, ease(t));
-      lift = Math.sin(Math.PI * (turning.flipping ? ease(t) : t)) * turning.hop;
-      if (t === 1) actor.turning = null;
+    if (actor.turning.length) {
+      actor.body.quaternion.copy(actor.turnedFrom);
+      for (const turning of actor.turning) {
+        turning.time = Math.min(turning.time + dt / (turning.flipping ? TURN_SECONDS * 1.4 : TURN_SECONDS), 1);
+        const t = turning.time;
+        actor.body.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(turning.axis, turning.angle * ease(t)));
+        lift = Math.max(lift, Math.sin(Math.PI * (turning.flipping ? ease(t) : t)) * turning.hop);
+      }
+      if (actor.turning.every((turning) => turning.time === 1)) {
+        actor.turning = [];
+        actor.body.quaternion.copy(rotationFor(actor.orientation));
+      }
       moving = true;
     }
     if (actor.spin) {

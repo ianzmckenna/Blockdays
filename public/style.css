@@ -227,6 +227,7 @@ kbd {
   text-align: center;
 }
 .keyboard { line-height: 1.9; }
+.keyboard span { white-space: nowrap; }
 @media (hover: none) { .keyboard { display: none; } }
 
 .example { display: grid; grid-template-columns: repeat(7, 26px); gap: 2px; }
