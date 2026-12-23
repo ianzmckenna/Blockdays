@@ -31,7 +31,8 @@
   let playing = false;
   let selected = -1;
   let drag = null; // a piece being dragged with a pointer
-  let carried = null; // a piece being moved with the keyboard: { piece, at }
+  let carried = null; // a piece hovering over the board without a pointer: { piece, at, turned }, turned if it was turned there
+  let pivot = null; // what a piece on the board is being turned around: { piece, at, spot }, spot being where that put it
 
   const blank = () => ({
     // Wide pieces start on end so they stand neatly in the row.
@@ -129,20 +130,43 @@
     'flip-over': { change: flipOver, grip: ({ x, y }) => ({ x, y: -y }), axis: [-1, 0, 0] },
   };
 
+  // Turns a piece where it is on the board. Lining up with the squares can shift it by half a square, so
+  // it keeps turning around the place it started from, or it would creep away.
+  function turnOnBoard(piece) {
+    const { o, at } = game.pieces[piece];
+    const from = at ?? carried.at;
+    if (pivot?.piece !== piece || pivot.spot.x !== from.x || pivot.spot.y !== from.y) pivot = { piece, at: from };
+    const turned = Boolean(at || carried.turned);
+    const free = closestFit(piece, o, pivot.at);
+    const spot = free ?? keepOnBoard(piece, lineUp(piece, o, pivot.at));
+    pivot.spot = spot;
+    selected = piece;
+    takeOff(piece);
+    if (free && turned) {
+      // It was already on the board, so it still is.
+      carried = null;
+      game.pieces[piece].at = spot;
+      game.order.push(piece);
+    } else {
+      carried = { piece, at: spot, turned };
+    }
+    view.showGhost(piece, o, carried && free);
+    save();
+  }
+
   // Flipping backward ends up the same as forward, but rolls the other way.
   function reorient(name, { piece = activePiece(), backward = false } = {}) {
     if (piece < 0 || game.done || !playing) return;
+    if (carried && carried.piece !== piece) dropCarried();
     const state = game.pieces[piece];
     state.o = TURNS[name].change(state.o);
     if (drag?.lifted) {
       // Keep the same part of the piece under the pointer.
       drag.grip = TURNS[name].grip(drag.grip);
       moveDrag();
-    } else if (carried) {
-      carried.at = keepOnBoard(piece, lineUp(piece, state.o, carried.at));
-      view.showGhost(piece, state.o, fits(piece, state.o, carried.at) ? carried.at : null);
+    } else if (carried || state.at) {
+      turnOnBoard(piece);
     } else {
-      if (state.at) takeOff(piece); // It may not fit the new way around.
       selected = piece;
       save();
     }
@@ -216,8 +240,8 @@
 
   canvas.addEventListener('pointerdown', (e) => {
     if (!playing || game.done || drag || e.button !== 0) return;
-    dropCarried();
     const piece = view.pieceAt(e.clientX, e.clientY, game.pieces);
+    if (carried?.piece !== piece) dropCarried();
     if (piece < 0) {
       selectNext();
       show();
@@ -248,6 +272,7 @@
     if (!drag.lifted) {
       if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 6) return;
       drag.lifted = true;
+      carried = null;
       takeOff(drag.piece);
       canvas.style.cursor = 'grabbing';
     }
@@ -262,6 +287,10 @@
     canvas.style.cursor = '';
     if (!lifted) {
       if (cancelled) return;
+      if (carried) {
+        place();
+        return;
+      }
       if (selected === piece) selectNext();
       else selected = piece;
       show();
