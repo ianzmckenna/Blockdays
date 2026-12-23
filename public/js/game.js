@@ -33,6 +33,7 @@
   let drag = null; // a piece being dragged with a pointer
   let carried = null; // a piece hovering over the board without a pointer: { piece, at, turned }, turned if it was turned there
   let pivot = null; // what a piece on the board is being turned around: { piece, at, spot }, spot being where that put it
+  let lastSpots = []; // where each piece last was on the board, to hold it there again
 
   const blank = () => ({
     // Wide pieces start on end so they stand neatly in the row.
@@ -106,6 +107,7 @@
   }
 
   function takeOff(piece) {
+    lastSpots[piece] = game.pieces[piece].at ?? lastSpots[piece];
     game.pieces[piece].at = null;
     game.order = game.order.filter((p) => p !== piece);
   }
@@ -200,6 +202,7 @@
   function resetGame() {
     if (!playing || drag) return;
     dropCarried();
+    lastSpots = [];
     const { pieces, order } = blank();
     game = game.done ? { ...blank(), first: game.first } : { ...game, pieces, order };
     selected = -1;
@@ -272,6 +275,7 @@
     if (!drag.lifted) {
       if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 6) return;
       drag.lifted = true;
+      if (carried) lastSpots[carried.piece] = carried.at;
       carried = null;
       takeOff(drag.piece);
       canvas.style.cursor = 'grabbing';
@@ -324,16 +328,17 @@
   function dropCarried() {
     if (!carried) return;
     view.showGhost(carried.piece, null, null);
+    lastSpots[carried.piece] = carried.at;
     carried = null;
     save();
     show();
   }
 
-  // Holds the selected piece over the board, and moves it by whole squares.
+  // Holds the selected piece over the board, where it last was or else in the middle, and moves it by whole squares.
   function carry(dx, dy) {
     if (!carried) {
       const state = game.pieces[selected];
-      carried = { piece: selected, at: state.at ?? lineUp(selected, state.o, { x: 0, y: 0 }) };
+      carried = { piece: selected, at: state.at ?? lineUp(selected, state.o, lastSpots[selected] ?? { x: 0, y: 0 }) };
       takeOff(selected);
     }
     const { piece } = carried;
@@ -746,6 +751,7 @@
     selected = -1;
     selectNext();
     drag = carried = null;
+    lastSpots = [];
     view.showGhost(0, null, null);
 
     const dayOfYear = Math.round((date - new Date(date.getFullYear(), 0, 1)) / 864e5) + 1;
