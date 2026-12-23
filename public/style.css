@@ -9,9 +9,11 @@
   font-weight: 100 900;
 }
 
+/* settings.js puts these classes on the page: calm, no-timer, no-hints. */
 :root {
   --page: #fcfcfc;
   --ink: #121212;
+  --on-ink: #fff;
   --muted: #5f5f5f;
   --line: #dcdcdc;
   --hint: #ffec9e;
@@ -136,6 +138,7 @@ header {
 .name { font: 700 28px/1 var(--display); }
 .date { position: relative; top: 1px; font-size: 17px; color: var(--ink); } /* Nudged to sit level with the timer. */
 #timer { font-family: var(--label); font-size: 20px; font-variant-numeric: tabular-nums; }
+.no-timer #timer { visibility: hidden; } /* Keeps its place, so the buttons stay on the right. */
 nav { justify-self: end; display: flex; gap: 2px; }
 
 footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); pointer-events: none; }
@@ -154,6 +157,7 @@ footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); p
   transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
 }
 .tool.hint { width: 70px; background: var(--hint); }
+.no-hints .hint, .no-hints .about-hints { display: none; }
 .tool svg {
   width: 23px;
   height: 23px;
@@ -274,6 +278,37 @@ kbd {
 .history-day strong { font-family: var(--label); font-size: 17px; }
 .history-day .caption { margin: 0; }
 
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 13px 0; border-top: 1px solid var(--line); }
+dialog h2 + .setting { margin-top: 14px; }
+.setting:last-child { padding-bottom: 0; }
+label.setting { cursor: pointer; }
+.setting strong { display: block; font-family: var(--label); font-size: 17px; line-height: 1.25; }
+.setting small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; line-height: 1.35; }
+.setting input { margin: 0; cursor: pointer; }
+.setting input:focus-visible { outline: 3px solid #4a88c7; outline-offset: 2px; }
+
+.switch {
+  appearance: none;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border: 2px solid var(--muted);
+  border-radius: 999px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.switch::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 4px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s, background-color 0.15s;
+}
+.switch:checked { border-color: var(--ink); background: var(--ink); }
+.switch:checked::before { background: var(--on-ink); transform: translateX(20px); }
+
 .pager { display: flex; align-items: center; justify-content: space-between; margin: 10px -8px 8px; }
 .pager strong { font-family: var(--label); font-size: 17px; }
 .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
@@ -293,6 +328,4 @@ kbd {
 
 @media (max-width: 480px) { dialog { padding: 26px 22px 24px; } }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
-}
+.calm *, .calm *::before, .calm *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

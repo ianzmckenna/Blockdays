@@ -4,7 +4,7 @@
     document.querySelector('.tagline').textContent = message;
     document.querySelector('.splash-buttons').remove();
   };
-  if ([typeof THREE, typeof Puzzle, typeof Shapes, typeof createScene, typeof Store, typeof Account].includes('undefined')) {
+  if ([typeof THREE, typeof Puzzle, typeof Shapes, typeof createScene, typeof Settings, typeof Store, typeof Account].includes('undefined')) {
     giveUp('Part of the game didn’t load. Refresh to try again.');
     return;
   }
@@ -740,6 +740,23 @@
     drawArchive();
   };
 
+  // --- Settings -------------------------------------------------------------------------------------
+  const settingInputs = document.querySelectorAll('#settings input');
+  function drawSettings() {
+    for (const input of settingInputs) {
+      if (input.type === 'radio') input.checked = Settings[input.name] === input.value;
+      else input.checked = Settings[input.name];
+    }
+  }
+  for (const input of settingInputs) {
+    input.addEventListener('change', () => Settings.set(input.name, input.type === 'radio' ? input.value : input.checked));
+  }
+  // Also when the device changes, for the settings that follow it.
+  Settings.onChange(() => {
+    drawSettings();
+    view.restyle();
+  });
+
   // --- Starting up ----------------------------------------------------------------------------------
   function load(nextKey) {
     if (playing) save();
@@ -846,6 +863,7 @@
   $('open-help').addEventListener('click', () => open('help'));
   $('open-stats').addEventListener('click', openStats);
   $('open-profile').addEventListener('click', openProfile);
+  $('open-settings').addEventListener('click', () => open('settings'));
   for (const id of ['sign-in', 'saving-sign-in']) $(id).addEventListener('click', signIn);
   $('sign-out').addEventListener('click', () => Account.signOut());
   $('history-back').addEventListener('click', () => turnHistory(-1));
@@ -855,6 +873,7 @@
   $('month-next').addEventListener('click', () => turnPage(1));
 
   drawExample();
+  drawSettings();
   // ?date=2026-07-04 opens a past puzzle.
   const asked = new URLSearchParams(location.search).get('date');
   const valid = asked && /^\d{4}-\d\d-\d\d$/.test(asked) && Store.keyFor(Store.dateFor(asked)) === asked && asked <= Store.today();

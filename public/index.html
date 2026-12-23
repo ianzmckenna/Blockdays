@@ -24,6 +24,7 @@
   <meta property="twitter:image" content="https://www.blockdays.net/preview.png">
   <meta name="theme-color" content="#fcfcfc">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23999999'/%3E%3Crect x='4' y='4' width='11' height='11' rx='3' fill='%23a7e4ff'/%3E%3Crect x='17' y='4' width='11' height='11' rx='3' fill='%23ffec86'/%3E%3Crect x='4' y='17' width='11' height='11' rx='3' fill='%23ff7878'/%3E%3Crect x='17' y='17' width='11' height='11' rx='3' fill='%231a1a1a'/%3E%3C/svg%3E">
+  <script src="js/settings.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="intro">
@@ -53,7 +54,6 @@
       <button class="icon" id="open-profile" aria-label="Profile" title="Profile">
         <svg viewBox="0 0 24 24"><path d="M12 2.25a5.14 5.14 0 1 1 0 10.28 5.14 5.14 0 0 1 0-10.28zM10.78 13.67h2.44a7.35 7.35 0 0 1 7.35 7.35c0 .41-.33.73-.73.73H4.16c-.4 0-.73-.32-.73-.73a7.35 7.35 0 0 1 7.35-7.35z" fill="currentColor" stroke="none"/></svg>
       </button>
-      <!-- Doesn't do anything yet. -->
       <button class="icon" id="open-settings" aria-label="Settings" title="Settings">
         <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z" fill="currentColor" stroke="none"/></svg>
       </button>
@@ -100,7 +100,7 @@
       <li>Drag a piece onto the board. It snaps into place if it fits.</li>
       <li>Tap a piece to pick it, then use the buttons at the bottom to rotate or flip it.</li>
       <li>Drag a piece off the board to take it back.</li>
-      <li>Stuck? The light bulb places a piece, or points out one that’s in the way.</li>
+      <li class="about-hints">Stuck? The light bulb places a piece, or points out one that’s in the way.</li>
       <li><b>Reset Game</b> puts every piece back. Use it after solving to look for another way.</li>
     </ul>
     <div id="example" class="example" aria-hidden="true"></div>
@@ -146,6 +146,23 @@
       <div id="history-month" class="month"></div>
       <div id="history-day" class="history-day" aria-live="polite"></div>
     </div>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <h2 id="settings-title" tabindex="-1" autofocus>Settings</h2>
+    <label class="setting">
+      <span><strong id="calm-name">Reduce motion</strong><small id="calm-note">Pieces go straight to where they belong.</small></span>
+      <input type="checkbox" role="switch" class="switch" name="calm" aria-labelledby="calm-name" aria-describedby="calm-note">
+    </label>
+    <label class="setting">
+      <span><strong id="timer-name">Show timer</strong><small id="timer-note">Your time still counts while it’s hidden.</small></span>
+      <input type="checkbox" role="switch" class="switch" name="timer" aria-labelledby="timer-name" aria-describedby="timer-note">
+    </label>
+    <label class="setting">
+      <span><strong id="hints-name">Show hint button</strong><small id="hints-note">Solves with hints aren’t saved to your account.</small></span>
+      <input type="checkbox" role="switch" class="switch" name="hints" aria-labelledby="hints-name" aria-describedby="hints-note">
+    </label>
   </dialog>
 
   <dialog id="archive" aria-labelledby="archive-title">

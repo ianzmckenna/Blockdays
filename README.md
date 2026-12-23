@@ -12,6 +12,10 @@ npx http-server public -c-1
 
 Add `?date=2026-07-04` to the address to open a past date. Progress is saved in the browser.
 
+## Settings
+
+The gear icon opens the settings: reduced motion, and whether to show the timer and the hint button. They're kept in the browser, separately from progress, and aren't part of an account. Reduced motion follows the device until it's changed.
+
 ## Adjusting the light
 
 Add `?lights` to the address, on your own computer, for controls over the sun, soft light and shadows. **Zoomed out** shows where the sun is, and lets you drag it. Changes are kept in your browser only. To make them real, press **Copy settings** and paste over `LIGHTING` in [public/js/scene.js](public/js/scene.js).
@@ -30,6 +34,7 @@ The person icon opens the profile: Google sign-in, stats, and a calendar of past
 - [public/js/puzzle.js](public/js/puzzle.js) - the calendar, the pieces, and the solver behind hints and solution counts.
 - [public/js/shapes.js](public/js/shapes.js) - the 3D models from the original Blockdays: board, pieces, date tiles, and Reset Game key. They are built in code, so there are no model files.
 - [public/js/scene.js](public/js/scene.js) - camera, light, and motion. The constants at the top change the feel.
+- [public/js/settings.js](public/js/settings.js) - the player's settings. It loads first, so nothing that's turned off flashes up.
 - [public/js/store.js](public/js/store.js) - saved progress, streaks, and found solutions.
 - [public/js/account.js](public/js/account.js) - Google sign-in, and saving to and reading from the account.
 - [public/js/game.js](public/js/game.js) - input, rules, timer, and dialogs.

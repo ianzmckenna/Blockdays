@@ -51,8 +51,6 @@ function createScene(canvas) {
     tableShadow: 0.14, // how dark shadows on the table are
   };
 
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -178,7 +176,7 @@ function createScene(canvas) {
       spring.velocity += ((spring.target - spring.value) * stiffness - spring.velocity * damping) * (dt / steps);
       spring.value += spring.velocity * (dt / steps);
     }
-    if (!calm.matches && Math.abs(spring.target - spring.value) + Math.abs(spring.velocity) * 0.05 >= 0.002) return true;
+    if (!Settings.calm && Math.abs(spring.target - spring.value) + Math.abs(spring.velocity) * 0.05 >= 0.002) return true;
     spring.value = spring.target;
     spring.velocity = 0;
     return false;
@@ -343,7 +341,7 @@ function createScene(canvas) {
     mode = nextMode;
     insets = nextInsets;
     relayout();
-    const instant = jump || calm.matches;
+    const instant = jump || Settings.calm;
     if (instant) Object.assign(view, goal);
     wake();
     return instant ? 0 : CENTER_MS;
@@ -364,7 +362,7 @@ function createScene(canvas) {
       for (const { actor, x } of line) {
         if (!actor.inRow || (x - actor.target.x) * direction <= 0.001) continue;
         const still = actor.velocity.lengthSq() === 0 && actor.scale === actor.targetScale;
-        if (still && !calm.matches) actor.wait = ahead * SHUFFLE_STEP;
+        if (still && !Settings.calm) actor.wait = ahead * SHUFFLE_STEP;
         ahead++;
       }
     };
@@ -385,7 +383,7 @@ function createScene(canvas) {
     const from = rotationFor(actor.orientation);
     const to = rotationFor(o);
     actor.orientation = { ...o };
-    if (calm.matches) {
+    if (Settings.calm) {
       actor.body.quaternion.copy(to);
       actor.turning = [];
     } else {
@@ -443,7 +441,7 @@ function createScene(canvas) {
       const distance = Math.hypot(before[i].x - actor.target.x, before[i].y - actor.target.y);
       actor.inRow = isWaiting(i);
       actor.joining = actor.inRow && (joins || actor.joining);
-      if (calm.matches) {
+      if (Settings.calm) {
         actor.group.position.copy(actor.target);
         actor.scale = actor.targetScale;
         return;
@@ -484,20 +482,20 @@ function createScene(canvas) {
   }
 
   function nudge(i) {
-    if (!calm.matches) pieces[i].velocity.set(9, 0, 2);
+    if (!Settings.calm) pieces[i].velocity.set(9, 0, 2);
     wake();
   }
 
   // Shakes the pieces and date tiles that are in the way of another piece.
   function shake({ pieces: pieceIndexes, tiles: tileIndexes }) {
-    if (calm.matches) return;
+    if (Settings.calm) return;
     for (const actor of [...pieceIndexes.map((i) => pieces[i]), ...tileIndexes.map((i) => tiles[i])]) actor.shake.velocity = 3.5;
     wake();
   }
 
   // A ripple that starts at today's date. Returns how long it takes, in ms.
   function celebrate() {
-    if (calm.matches) return 300;
+    if (Settings.calm) return 300;
     const [a, b] = tiles.map((t) => t.target);
     for (const actor of pieces) {
       const d = Math.min(actor.target.distanceTo(a), actor.target.distanceTo(b));
@@ -601,8 +599,8 @@ function createScene(canvas) {
     actor.group.scale.setScalar(actor.scale);
 
     const limit = (v) => Math.max(-0.28, Math.min(0.28, v));
-    const leanX = actor.held && !calm.matches ? limit(-actor.velocity.y * 0.016) : 0;
-    const leanY = actor.held && !calm.matches ? limit(actor.velocity.x * 0.016) : 0;
+    const leanX = actor.held && !Settings.calm ? limit(-actor.velocity.y * 0.016) : 0;
+    const leanY = actor.held && !Settings.calm ? limit(actor.velocity.x * 0.016) : 0;
     actor.lean.rotation.x += (leanX - actor.lean.rotation.x) * blend;
     actor.lean.rotation.y += (leanY - actor.lean.rotation.y) * blend;
     if (Math.abs(actor.lean.rotation.x) + Math.abs(actor.lean.rotation.y) > 0.001) moving = true;
@@ -640,7 +638,7 @@ function createScene(canvas) {
   function moveCamera(dt) {
     let moving = false;
     const blend = 1 - Math.exp(-CAMERA_SPEED * dt);
-    const sway = mode === 'intro' && !calm.matches && !overview;
+    const sway = mode === 'intro' && !Settings.calm && !overview;
     if (sway) goal.yaw = Math.sin(clock * 0.45) * 0.3;
     for (const key of Object.keys(view)) {
       const gap = goal[key] - view[key];
@@ -660,7 +658,7 @@ function createScene(canvas) {
     clock += dt;
     let moving = moveCamera(dt);
     pieces.forEach((actor, i) => {
-      if (mode === 'intro' && !calm.matches) actor.target.z = introHeight(i) + Math.sin(clock * 1.2 + BOB_ORDER[i] * (Math.PI / 4)) * INTRO_BOB;
+      if (mode === 'intro' && !Settings.calm) actor.target.z = introHeight(i) + Math.sin(clock * 1.2 + BOB_ORDER[i] * (Math.PI / 4)) * INTRO_BOB;
       if (moveActor(actor, dt)) moving = true;
     });
     for (const tile of tiles) if (moveActor(tile, dt)) moving = true;
@@ -688,7 +686,7 @@ function createScene(canvas) {
   }
 
   const api = {
-    setView, setDate, sync, settle, showGhost, nudge, shake, celebrate, touchReset, tapReset, resetArea, pointAt, pieceAt, dropPoint,
+    setView, setDate, sync, settle, restyle: wake, showGhost, nudge, shake, celebrate, touchReset, tapReset, resetArea, pointAt, pieceAt, dropPoint,
     piecePosition: (i) => pieces[i].group.position,
     pieceScale: (i) => pieces[i].scale,
     // For admin/lights.js.
