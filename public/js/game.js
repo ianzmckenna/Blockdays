@@ -30,13 +30,12 @@
   let game; // { pieces: [{ o, at }], order, elapsed, hints, done, first }
   let playing = false;
   let selected = -1;
-  let hovered = -1;
   let drag = null; // a piece being dragged with a pointer
   let carried = null; // a piece being moved with the keyboard: { piece, at }
 
   const blank = () => ({
-    // Tall pieces start on their side so they sit neatly in the tray.
-    pieces: PIECES.map((p) => ({ o: { turns: p.tall ? 1 : 0, flipped: false }, at: null })),
+    // Wide pieces start on end so they stand neatly in the row.
+    pieces: PIECES.map((p) => ({ o: { turns: p.wide ? 1 : 0, flipped: false }, at: null })),
     order: [], elapsed: 0, hints: 0, done: false,
   });
   const save = () => Store.setDay(key, game);
@@ -99,6 +98,12 @@
   // --- Moves ----------------------------------------------------------------------------
   const activePiece = () => (drag?.lifted ? drag.piece : carried ? carried.piece : selected);
 
+  // There's always a piece out of the row to play next. When it's placed, or a piece on the board
+  // is let go of, the first one in the row takes over.
+  function selectNext() {
+    if (selected < 0 || game.pieces[selected].at) selected = game.pieces.findIndex((p) => !p.at);
+  }
+
   function takeOff(piece) {
     game.pieces[piece].at = null;
     game.order = game.order.filter((p) => p !== piece);
@@ -108,7 +113,7 @@
     takeOff(piece);
     game.pieces[piece].at = at;
     game.order.push(piece);
-    selected = -1;
+    selectNext();
     view.showGhost(piece, null, null);
     if (game.order.length === PIECES.length) finish();
     save();
@@ -171,6 +176,7 @@
     const { pieces, order } = blank();
     game = game.done ? { ...blank(), first: game.first } : { ...game, pieces, order };
     selected = -1;
+    selectNext();
     save();
     show({ stagger: 0.03 });
     tick();
@@ -209,7 +215,7 @@
     dropCarried();
     const piece = view.pieceAt(e.clientX, e.clientY, game.pieces);
     if (piece < 0) {
-      selected = -1;
+      selectNext();
       show();
       return;
     }
@@ -228,8 +234,8 @@
   canvas.addEventListener('pointermove', (e) => {
     if (!playing) return;
     if (!drag) {
-      hovered = game.done || e.pointerType === 'touch' ? -1 : view.pieceAt(e.clientX, e.clientY, game.pieces);
-      canvas.style.cursor = hovered >= 0 ? 'grab' : '';
+      const hovering = !game.done && e.pointerType !== 'touch' && view.pieceAt(e.clientX, e.clientY, game.pieces) >= 0;
+      canvas.style.cursor = hovering ? 'grab' : '';
       return;
     }
     if (e.pointerId !== drag.id) return;
@@ -238,7 +244,6 @@
     if (!drag.lifted) {
       if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 6) return;
       drag.lifted = true;
-      selected = drag.piece;
       takeOff(drag.piece);
       canvas.style.cursor = 'grabbing';
     }
@@ -253,7 +258,8 @@
     canvas.style.cursor = '';
     if (!lifted) {
       if (cancelled) return;
-      selected = selected === piece ? -1 : piece;
+      if (selected === piece) selectNext();
+      else selected = piece;
       show();
       return;
     }
@@ -261,13 +267,13 @@
     if (spot && !cancelled) put(piece, spot);
     else {
       if (at && !cancelled) shakeBlockers(piece, lineUp(piece, game.pieces[piece].o, view.dropPoint(at)));
+      selected = piece;
       save();
       show();
     }
   }
   canvas.addEventListener('pointerup', (e) => endDrag(e, false));
   canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
-  canvas.addEventListener('pointerleave', () => { hovered = -1; });
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     if (!playing || game.done) return;
@@ -311,9 +317,8 @@
   canvas.addEventListener('blur', () => canvas.classList.remove('tabbed'));
   document.addEventListener('keydown', (e) => {
     if (!playing || game.done || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    const pointed = drag?.lifted || carried || hovered < 0 ? undefined : hovered;
     const pressed = e.key.toLowerCase();
-    if (KEYS[pressed]) reorient(KEYS[pressed], pointed);
+    if (KEYS[pressed]) reorient(KEYS[pressed]);
     else if (drag) return;
     else if (ARROWS[e.key]) {
       e.preventDefault();
@@ -333,7 +338,7 @@
       }
     } else if (e.key === 'Escape') {
       dropCarried();
-      selected = -1;
+      selectNext();
       show();
     }
   });
@@ -642,7 +647,8 @@
     month = date.getMonth();
     day = date.getDate();
     game = structuredClone(Store.day(key) ?? blank());
-    selected = hovered = -1;
+    selected = -1;
+    selectNext();
     drag = carried = null;
     view.showGhost(0, null, null);
 

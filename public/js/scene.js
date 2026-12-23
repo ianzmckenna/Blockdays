@@ -21,6 +21,16 @@ function createScene(canvas) {
   const BOB_ORDER = [0, 1, 4, 5, 6, 2, 3, 7];
   const LABEL_FONT = 'FranklinText';
   const LABEL_SIZE = 0.288;
+  // Below the board, the selected piece lies at full size, with room for four squares either way.
+  // The other pieces wait in a row under it, small enough to fit whichever way they're turned.
+  const STAGE_Y = -6.3;
+  const ROW = { y: -9.15, scale: 0.28, spacing: 1.16 };
+  const SHUFFLE_STEP = 0.03; // seconds between one piece in the row moving along and the next
+  const HOP = 24; // how fast a piece jumps when it has others to cross
+  const STEP_OUT = { hop: 44, wait: 0.08 }; // a piece leaving the row clears the one it trades places with
+  const STEP_IN = { hop: 10, pull: 0.4 }; // a piece joining the row comes down gently, so the others can make room first
+  // When every piece moves at once, seconds until the row makes room, and until the next selected piece steps up.
+  const ALL_MOVE = { row: 0.14, stage: 0.24 };
   // The key lies on the table, in the notch at the bottom right of the board.
   const KEY = { x: 2.04, y: -3.52, width: 3.4, height: 0.62, thickness: 0.3 };
   // To try other values, open the page with ?lights (see admin/lights.js).
@@ -223,7 +233,7 @@ function createScene(canvas) {
       velocity: new THREE.Vector3(),
       target: new THREE.Vector3(),
       shake: { value: 0, velocity: 0, target: 0 },
-      scale: 1, targetScale: 1, wait: 0, turning: null, held: false,
+      scale: 1, targetScale: 1, wait: 0, turning: null, held: false, inRow: false, joining: false,
     };
   }
 
@@ -268,8 +278,6 @@ function createScene(canvas) {
   let mode = 'intro';
   let overview = null; // a camera that replaces the usual one while adjusting the light
   let insets = { top: 0, bottom: 0 };
-  let slots = [];
-  let trayScale = 0.6;
 
   function aim(v) {
     const flat = Math.sin(v.tilt) * v.distance;
@@ -304,25 +312,6 @@ function createScene(canvas) {
     return v;
   }
 
-  // Pieces wait beside the board on wide screens and below it on tall ones.
-  function layouts() {
-    const besideX = 5.85;
-    const beside = {
-      scale: 0.6,
-      tilt: 0.4,
-      slots: PIECES.map((_, i) => [i % 2 ? besideX : -besideX, 3.75 - 2.5 * Math.floor(i / 2)]),
-      // Tall enough that a selected piece in the top row stays clear of the header.
-      box: { left: -7.25, right: 7.25, bottom: -4.85, top: 4.75, height: TABLE + PIECE_HEIGHT * 0.6 + SELECTED_LIFT },
-    };
-    const below = {
-      scale: 0.5,
-      tilt: 0.3,
-      slots: PIECES.map((_, i) => [-3.2 + 2.133 * (i % 4), -5.35 - 2.1 * Math.floor(i / 4)]),
-      box: { left: -4.2, right: 4.2, bottom: -8.55, top: 4.1, height: 0.5 },
-    };
-    return [beside, below];
-  }
-
   function relayout() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
@@ -332,13 +321,9 @@ function createScene(canvas) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
 
-    const choices = layouts().map((layout) => ({ layout, v: frameBox(layout.box, layout.tilt) }));
-    const best = choices[0].v.distance <= choices[1].v.distance ? choices[0] : choices[1];
-    slots = best.layout.slots;
-    trayScale = best.layout.scale;
     Object.assign(goal, overview ?? (mode === 'intro'
       ? frameBox({ left: -4.4, right: 4.4, bottom: -4.7, top: 4.2, height: INTRO_TOP }, 0.92)
-      : best.v));
+      : frameBox({ left: -4.2, right: 4.2, bottom: ROW.y - 2 * ROW.scale, top: 4.1, height: 0.5 }, 0.3)));
     aim(view);
     wake();
   }
@@ -353,7 +338,30 @@ function createScene(canvas) {
 
   // --- What the game asks for -----------------------------------------------------
   const introHeight = (i) => INTRO_Z + ((i * 3) % PIECES.length) * INTRO_STEP;
-  const slotPosition = (i) => new THREE.Vector3(slots[i][0], slots[i][1], TABLE + pieceHalf * trayScale + 0.005);
+
+  // Lines up the waiting pieces, centered, in the order they're numbered. Each one sets off after
+  // the one ahead of it, so they file along without bumping into each other.
+  function lineUpRow(waiting) {
+    const places = waiting.map((i, place) => ({
+      actor: pieces[i],
+      x: (place - (waiting.length - 1) / 2) * ROW.spacing,
+    }));
+    const file = (line, direction) => {
+      let ahead = 0;
+      for (const { actor, x } of line) {
+        if (!actor.inRow || (x - actor.target.x) * direction <= 0.001) continue;
+        const still = actor.velocity.lengthSq() === 0 && actor.scale === actor.targetScale;
+        if (still && !calm.matches) actor.wait = ahead * SHUFFLE_STEP;
+        ahead++;
+      }
+    };
+    file(places, -1);
+    file([...places].reverse(), 1);
+    for (const { actor, x } of places) {
+      actor.target.set(x, ROW.y, TABLE + pieceHalf * ROW.scale + 0.005);
+      actor.targetScale = ROW.scale;
+    }
+  }
 
   function setOrientation(i, o, animate = true) {
     const actor = pieces[i];
@@ -374,12 +382,21 @@ function createScene(canvas) {
 
   // pieceStates: [{ o, at }]; heldAt is where the held piece hovers.
   function sync(pieceStates, { held = -1, heldAt = null, selected = -1, stagger = 0 } = {}) {
+    const isWaiting = (i) => mode !== 'intro' && !pieceStates[i].at && i !== held && i !== selected;
+    const before = pieces.map((actor) => actor.target.clone());
+    lineUpRow(pieces.flatMap((_, i) => (isWaiting(i) ? [i] : [])));
+    // When they all move at once, the selected piece goes back first, and the one taking its place waits
+    // until it's clear. The pieces on the board follow, nearest the row first, so none passes through another.
+    const wasSelected = (i) => before[i].y === STAGE_Y;
+    const turns = pieces.map((_, i) => i).filter((i) => isWaiting(i) && !pieces[i].inRow)
+      .sort((a, b) => wasSelected(b) - wasSelected(a) || pieces[a].group.position.y - pieces[b].group.position.y);
     pieceStates.forEach((state, i) => {
       const actor = pieces[i];
       setOrientation(i, state.o);
       actor.held = i === held;
-      const before = actor.target.clone();
-      if (mode === 'intro') {
+      if (isWaiting(i)) {
+        // It's in the row.
+      } else if (mode === 'intro') {
         const { photoAt } = PIECES[i];
         actor.target.set(photoAt.x, photoAt.y, introHeight(i));
         actor.targetScale = 1;
@@ -390,18 +407,28 @@ function createScene(canvas) {
         actor.target.set(state.at.x, state.at.y, pieceHalf + (i === selected ? SELECTED_LIFT : 0));
         actor.targetScale = 1;
       } else {
-        actor.target.copy(slotPosition(i));
-        if (i === selected) actor.target.z += SELECTED_LIFT;
-        actor.targetScale = trayScale;
+        actor.target.set(0, STAGE_Y, TABLE + pieceHalf + 0.005);
+        actor.targetScale = 1;
       }
-      const distance = Math.hypot(before.x - actor.target.x, before.y - actor.target.y);
-      if (stagger) actor.wait = i * stagger;
-      // Hop over the other pieces on the way back to the tray.
-      if (!actor.held && distance > 1.5 && !calm.matches) actor.velocity.z = Math.max(actor.velocity.z, 24);
+      const joins = isWaiting(i) && !actor.inRow;
+      const leaves = actor.inRow && !isWaiting(i);
+      const distance = Math.hypot(before[i].x - actor.target.x, before[i].y - actor.target.y);
+      actor.inRow = isWaiting(i);
+      actor.joining = actor.inRow && (joins || actor.joining);
       if (calm.matches) {
         actor.group.position.copy(actor.target);
         actor.scale = actor.targetScale;
+        return;
       }
+      if (stagger) {
+        if (turns.includes(i)) actor.wait = turns.indexOf(i) * stagger;
+        else if (actor.inRow) actor.wait += ALL_MOVE.row;
+        else actor.wait = wasSelected(i) ? 0 : ALL_MOVE.stage;
+      } else if (leaves) actor.wait = actor.held ? 0 : STEP_OUT.wait;
+      // Hop over the other pieces on the way. In the row, they slide.
+      const slides = actor.inRow && !joins;
+      const hop = leaves ? STEP_OUT.hop : joins && (!stagger || wasSelected(i)) ? STEP_IN.hop : HOP;
+      if (!actor.held && !slides && distance > 1.5) actor.velocity.z = Math.max(actor.velocity.z, hop);
     });
     wake();
   }
@@ -469,13 +496,13 @@ function createScene(canvas) {
     castFrom(clientX, clientY);
     const [hit] = ray.intersectObjects(pieces.map((p) => p.mesh), false);
     if (hit) return hit.object.userData.piece;
-    // Waiting pieces are small, so a near miss counts.
+    // Waiting pieces are small, and the selected one may have a hole in the middle, so a near miss counts.
     const p = pointAt(clientX, clientY, TABLE);
     let best = -1;
-    let nearest = 1.9 * trayScale;
+    let nearest = 1;
     if (p) {
-      slots.forEach(([x, y], i) => {
-        const d = Math.hypot(p.x - x, p.y - y);
+      pieces.forEach(({ target, inRow }, i) => {
+        const d = Math.hypot(p.x - target.x, p.y - target.y) / (inRow ? 0.85 : 1.9);
         if (!pieceStates[i].at && d < nearest) { nearest = d; best = i; }
       });
     }
@@ -514,14 +541,15 @@ function createScene(canvas) {
     }
 
     const position = actor.group.position;
-    const stiffness = actor.held ? 700 : SPRING;
-    const damping = actor.held ? 50 : DAMPING;
+    const pull = actor.joining ? STEP_IN.pull : 1;
+    const stiffness = actor.held ? 700 : SPRING * pull;
+    const damping = actor.held ? 50 : DAMPING * Math.sqrt(pull);
     const steps = Math.ceil(dt / 0.004);
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
       for (const axis of ['x', 'y', 'z']) {
-        const pull = (actor.target[axis] - position[axis]) * stiffness - actor.velocity[axis] * damping;
-        actor.velocity[axis] += pull * h;
+        const force = (actor.target[axis] - position[axis]) * stiffness - actor.velocity[axis] * damping;
+        actor.velocity[axis] += force * h;
         position[axis] += actor.velocity[axis] * h;
       }
       // Land with a small knock rather than sinking into the board.
@@ -533,6 +561,7 @@ function createScene(canvas) {
     if (position.distanceTo(actor.target) < 0.002 && actor.velocity.length() < 0.03) {
       position.copy(actor.target);
       actor.velocity.set(0, 0, 0);
+      actor.joining = false;
     } else {
       moving = true;
     }

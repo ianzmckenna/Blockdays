@@ -46,7 +46,7 @@ const Puzzle = (() => {
       x: (Math.min(...xs) + Math.max(...xs)) / 2,
       y: (Math.min(...ys) + Math.max(...ys)) / 2,
     };
-    piece.tall = Math.max(...ys) - Math.min(...ys) > 2;
+    piece.wide = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
     piece.cells = piece.photo.map(([x, y]) => [x - piece.photoAt.x, y - piece.photoAt.y]);
     // The same cells as rows of 1s and 0s from the top down, for building the model.
     piece.rows = Array.from({ length: Math.max(...ys) - Math.min(...ys) + 1 }, (_, row) => (
