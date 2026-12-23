@@ -225,9 +225,9 @@
     const puzzle = key;
     // Let the last piece land and the board reach the middle of the screen before the ripple.
     setTimeout(() => {
-      if (key !== puzzle || !game.done) return;
+      if (!playing || key !== puzzle || !game.done) return;
       const wait = view.celebrate();
-      setTimeout(() => { if (key === puzzle && game.done && !document.querySelector('dialog[open]')) openStats(); }, wait);
+      setTimeout(() => { if (playing && key === puzzle && game.done && !document.querySelector('dialog[open]')) openStats(); }, wait);
     }, Math.max(350, frameBoard()));
   }
 
@@ -771,9 +771,23 @@
     frameBoard();
     show({ stagger: 0.035 });
     if (!Store.seenHelp) {
-      Store.seenHelp = true;
-      setTimeout(() => open('help'), 900);
+      setTimeout(() => {
+        if (!playing) return;
+        Store.seenHelp = true;
+        open('help');
+      }, 900);
     }
+  }
+
+  // Returns to the opening screen. The puzzle is saved, to continue from there.
+  function goBack() {
+    tick();
+    load(key);
+    playing = false;
+    canvas.style.cursor = '';
+    document.body.classList.add('intro');
+    showIntro();
+    $('play').focus({ preventScroll: true });
   }
 
   const playInsets = () => ({
@@ -804,6 +818,7 @@
   };
 
   $('play').addEventListener('click', start);
+  $('go-back').addEventListener('click', goBack);
   for (const id of Object.keys(TURNS)) $(id).addEventListener('click', () => reorient(id));
   $('hint').addEventListener('click', hint);
 
