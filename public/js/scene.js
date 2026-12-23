@@ -28,14 +28,14 @@ function createScene(canvas) {
   // so the tops of the pieces show their true colors. Other sides are shaded by how far they face away.
   const LIGHTING = {
     sunDirection: 325, // where the sun is around the board, in degrees clockwise from the top
-    sunHeight: 58.6, // degrees above the table
-    sunBrightness: 0.26,
+    sunHeight: 70, // degrees above the table
+    sunBrightness: 0.25,
     sunColor: '#ffffff',
-    skyBrightness: 0.74, // soft light from above
+    skyBrightness: 0.75, // soft light from above
     skyColor: '#ffffff',
-    groundBrightness: 0.56, // soft light from below
+    groundBrightness: 0.7, // soft light from below
     groundColor: '#ffffff',
-    shadowSoftness: 3,
+    shadowSoftness: 4,
     tableShadow: 0.14, // how dark shadows on the table are
   };
 
