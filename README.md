@@ -37,7 +37,7 @@ The person icon opens the profile: Google sign-in, stats, and a calendar of past
 
 ## Tests
 
-The tests cover the puzzle, the rules, and saved progress. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
+The tests cover the puzzle, the rules, saved progress, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
 
 ```sh
 npm test

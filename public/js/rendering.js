@@ -1,4 +1,26 @@
 // Draws the scene: the light and shadows, the colors of both themes, text, the table and the board.
+
+// Soft shadow edges are most of the cost of a frame. For every pixel, three.js looks at the shadow map in five
+// spots, turned by a different angle, and averages them. This looks at the outer three first, and only takes the
+// other two if those disagree, which is to say near an edge. It also turns all the spots at once.
+// If a new three.js no longer has the code this replaces, shadows look the same but are slower,
+// and test/shadows.test.js fails. `chunks` is THREE.ShaderChunk.
+function softenShadowsFaster(chunks) {
+  const spots = [0, 1, 2, 3, 4].map((i) => {
+    const distance = Math.sqrt((i + 0.5) / 5);
+    const angle = i * Math.PI * (3 - Math.sqrt(5));
+    const [x, y] = [Math.cos(angle), Math.sin(angle)].map((n) => (n * distance).toFixed(6));
+    return `texture( shadowMap, vec3( shadowCoord.xy + turn * vec2( ${x}, ${y} ) * radius, shadowCoord.z ) )`;
+  });
+  chunks.shadowmap_pars_fragment = chunks.shadowmap_pars_fragment.replace(
+    /shadow = \(\s*texture\([^;]*vogelDiskSample\( 4, 5, phi \)[^;]*\* 0\.2;/,
+    `mat2 turn = mat2( cos( phi ), sin( phi ), - sin( phi ), cos( phi ) );
+    shadow = ${spots[2]} + ${spots[3]} + ${spots[4]};
+    if ( shadow > 0.0 && shadow < 3.0 ) shadow = ( shadow + ${spots[0]} + ${spots[1]} ) * 0.2;
+    else shadow /= 3.0;`,
+  );
+}
+
 // `wake` starts drawing again after everything was still.
 function createRendering(canvas, layout, wake) {
   const { ROW_LENGTHS, squares } = Puzzle;
@@ -27,7 +49,7 @@ function createRendering(canvas, layout, wake) {
   // Pixels drawn per CSS pixel, each way. It starts at the first, and moves along if the device can't keep up.
   const SHARPNESS = [2, 1.5, 1.2];
 
-  softenShadowsFaster();
+  softenShadowsFaster(THREE.ShaderChunk);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -42,27 +64,6 @@ function createRendering(canvas, layout, wake) {
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 5, far: 45 });
   sun.shadow.bias = -0.0001;
   scene.add(sun);
-
-  // Soft shadow edges are most of the cost of a frame. For every pixel, three.js looks at the shadow map in five
-  // spots, turned by a different angle, and averages them. This looks at the outer three first, and only takes the
-  // other two if those disagree, which is to say near an edge. It also turns all the spots at once.
-  // If a new three.js no longer has the code this replaces, shadows look the same but are slower.
-  function softenShadowsFaster() {
-    const chunks = THREE.ShaderChunk;
-    const spots = [0, 1, 2, 3, 4].map((i) => {
-      const distance = Math.sqrt((i + 0.5) / 5);
-      const angle = i * Math.PI * (3 - Math.sqrt(5));
-      const [x, y] = [Math.cos(angle), Math.sin(angle)].map((n) => (n * distance).toFixed(6));
-      return `texture( shadowMap, vec3( shadowCoord.xy + turn * vec2( ${x}, ${y} ) * radius, shadowCoord.z ) )`;
-    });
-    chunks.shadowmap_pars_fragment = chunks.shadowmap_pars_fragment.replace(
-      /shadow = \(\s*texture\([^;]*vogelDiskSample\( 4, 5, phi \)[^;]*\* 0\.2;/,
-      `mat2 turn = mat2( cos( phi ), sin( phi ), - sin( phi ), cos( phi ) );
-      shadow = ${spots[2]} + ${spots[3]} + ${spots[4]};
-      if ( shadow > 0.0 && shadow < 3.0 ) shadow = ( shadow + ${spots[0]} + ${spots[1]} ) * 0.2;
-      else shadow /= 3.0;`,
-    );
-  }
 
   const painted = () => new THREE.MeshLambertMaterial({ vertexColors: true });
   const addMesh = (parent, geometry, material, { cast = false, receive = true } = {}) => {
@@ -267,3 +268,5 @@ function createRendering(canvas, layout, wake) {
     setLighting, placeSun, fade, keepPace, resize, draw,
   };
 }
+
+if (typeof module !== 'undefined') module.exports = { softenShadowsFaster };
