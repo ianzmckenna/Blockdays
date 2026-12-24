@@ -1,16 +1,21 @@
 // Starts the game and connects its parts: the state they share, the timer, and going between the
-// opening screen and a puzzle. The parts are in the files listed in `loaded` below.
+// opening screen and a puzzle. The parts are in the files listed in `parts` below.
 (() => {
   const giveUp = (message) => {
     document.querySelector('.tagline').textContent = message;
     document.querySelector('.splash-buttons').remove();
   };
-  const loaded = [
-    typeof THREE, typeof Puzzle, typeof Shapes, typeof createLayout, typeof createRendering, typeof createCamera,
-    typeof createResetKey, typeof createMotion, typeof createScene, typeof Settings, typeof Store, typeof Account, typeof Rules,
-    typeof Page, typeof createDialogs, typeof createStats, typeof createArchive, typeof createProfile, typeof createMoves, typeof createInput,
+  // Reading a part throws an error if its file is missing, or if the file stopped partway because it needs one that is.
+  const parts = [
+    () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
+    () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Store, () => Account,
+    () => Rules, () => Page, () => createDialogs, () => createStats, () => createArchive,
+    () => createProfile, () => createMoves, () => createInput,
   ];
-  if (loaded.includes('undefined')) {
+  try {
+    parts.forEach((part) => part());
+  } catch (error) {
+    console.error(error);
     giveUp('Part of the game didn’t load. Refresh to try again.');
     return;
   }
