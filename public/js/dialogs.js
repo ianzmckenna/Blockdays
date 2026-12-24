@@ -6,9 +6,12 @@ function createDialogs(timer) {
   const { PIECES, squares, covered } = Puzzle;
   const { $, add, paint } = Page;
 
+  function close() {
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  }
   function open(id) {
     timer.tick();
-    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    close();
     $(id).showModal();
   }
   document.querySelectorAll('dialog').forEach((dialog) => {
@@ -50,7 +53,7 @@ function createDialogs(timer) {
   drawExample();
   drawSettings();
 
-  return { open };
+  return { open, close };
 }
 
 // The statistics, which also show the result of a solved puzzle.
