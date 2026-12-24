@@ -67,6 +67,7 @@
     // Count up to the moment of leaving, and nothing while away.
     timer.restart();
     if (document.hidden && state.playing) moves.save();
+    if (!document.hidden) catchUp();
   });
   addEventListener('pagehide', () => { if (state.playing) moves.save(); });
 
@@ -83,9 +84,13 @@
   Settings.onChange(view.restyle);
 
   // --- Opening a puzzle -----------------------------------------------------------------------------
+  let isDaily = false; // whether the puzzle was today's when it was opened
+  const isOutdated = () => isDaily && state.key !== Store.today();
+
   function load(nextKey) {
     if (state.playing) moves.save();
     state.key = nextKey;
+    isDaily = state.key === Store.today();
     const date = Store.dateFor(state.key);
     state.month = date.getMonth();
     state.day = date.getDate();
@@ -102,6 +107,7 @@
   }
 
   function start() {
+    if (isOutdated()) load(Store.today());
     state.playing = true;
     state.spin = null;
     canvas.style.cursor = '';
@@ -118,15 +124,23 @@
     }
   }
 
-  // Returns to the opening screen. The puzzle is saved, to continue from there.
+  // Returns to the opening screen. The puzzle is saved, to continue from there, or from the archive once it's a new day.
   function goBack() {
     timer.tick();
-    load(state.key);
+    load(isOutdated() ? Store.today() : state.key);
     state.playing = false;
     canvas.style.cursor = '';
     document.body.classList.add('intro');
     showIntro();
     $('play').focus({ preventScroll: true });
+  }
+
+  // Goes to today's puzzle when the player comes back on a new day, unless they're in the middle of one.
+  function catchUp() {
+    const isBusy = state.playing && !state.game.done && (state.game.order.length || state.drag || state.carried);
+    if (!isOutdated() || isBusy) return;
+    dialogs.close();
+    goBack();
   }
 
   // The pieces hover over the board on the opening screen, arranged as in the photo.

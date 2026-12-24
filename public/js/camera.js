@@ -157,7 +157,8 @@ function createCamera(canvas, layout, rendering, wake) {
   }
 
   // --- Moving -----------------------------------------------------------------------
-  // Moves the camera forward in time. Returns whether it's still moving.
+  // Moves the camera forward in time. Returns whether it's still moving. The swaying of the opening screen
+  // goes by `clock`, and doesn't count, since it never ends by itself.
   function move(dt, clock) {
     const from = { ...view };
     let moving = !overview && moveSpin(dt);
@@ -184,7 +185,7 @@ function createCamera(canvas, layout, rendering, wake) {
     rendering.placeSun(playerYaw);
     // Swaying is slower than this, in squares and radians a second. Everything else is quicker.
     slow = Object.keys(view).every((key) => Math.abs(view[key] - from[key]) < 0.3 * dt);
-    return moving || sway;
+    return moving;
   }
 
   // Fits the view to the page's new size, without the trip there.

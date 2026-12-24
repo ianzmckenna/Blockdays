@@ -9,6 +9,8 @@
 function createScene(canvas) {
   const SMOOTH = 1 / 60; // seconds between frames when the device keeps up
   const RESTFUL = 1 / 30; // the same for the opening screen while it's only swaying, to save the battery
+  const REST_AFTER = 60; // seconds without a touch until the opening screen stops swaying, to save the battery
+  const EASE_SECONDS = 1; // how long the swaying takes to stop or start again
   const LONGEST_FRAME = 0.25; // seconds; a longer gap is most likely a pause, such as a switch to another tab
 
   const layout = createLayout();
@@ -22,7 +24,9 @@ function createScene(canvas) {
   let starting = false; // no time between frames to go by yet
   let resting = false; // on the opening screen, with nothing but its slow swaying
   let last = 0;
-  let clock = 0;
+  let clock = 0; // for the opening screen's swaying, which slows down and stops along with it
+  let liveliness = 1; // how fast that clock goes, from 0 to 1
+  let touched = performance.now(); // when the player last did something
   function wake() {
     if (resting) starting = true;
     resting = false;
@@ -31,6 +35,17 @@ function createScene(canvas) {
     last = performance.now();
     requestAnimationFrame(frame);
   }
+
+  // Whether anyone is likely to be looking at the opening screen, rather than at a dialog over it or away.
+  const isWatched = (now) => now - touched < REST_AFTER * 1000 && !document.querySelector('dialog[open]');
+  function stir() {
+    touched = performance.now();
+    if (!running && view.mode === 'intro' && !Settings.calm) wake();
+  }
+  for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'close']) { // 'close' is for dialogs
+    document.addEventListener(type, stir, { capture: true, passive: true });
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) stir(); });
 
   // How many seconds to move things forward. This is the real time since the last frame, so
   // animations take as long on a slow phone as on a fast one. A pause only counts as one long frame,
@@ -48,12 +63,14 @@ function createScene(canvas) {
     starting = false;
     const dt = secondsSince(last, now);
     last = now;
-    clock += dt;
+    liveliness = Math.min(Math.max(liveliness + (isWatched(now) ? dt : -dt) / EASE_SECONDS, 0), 1);
+    clock += dt * liveliness;
     const cameraMoving = view.move(dt, clock);
     const piecesMoving = motion.move(dt, clock);
     const fading = rendering.fade();
     const keyMoving = resetKey.move(dt);
-    const moving = cameraMoving || piecesMoving || fading || keyMoving;
+    const swaying = view.mode === 'intro' && !Settings.calm && liveliness > 0;
+    const moving = swaying || cameraMoving || piecesMoving || fading || keyMoving;
     resting = view.mode === 'intro' && view.slow && motion.slow && !fading;
     api.onFrame?.();
     rendering.draw(view.camera, motion.pieces, !moving);
