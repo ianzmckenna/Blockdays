@@ -7,6 +7,8 @@ function createScene(canvas) {
   // Feel and look.
   const PIECE_HEIGHT = SIZES.pieceHeight;
   const TABLE = -SIZES.frameBase;
+  const BOARD_REACH = 5.5; // from the middle of the board to past its edges and their shadows
+  const PIECE_REACH = 2.6; // the same from the middle of the longest piece
   const HELD_Z = PIECE_HEIGHT * 1.5 + 0.45; // carried pieces clear the ones on the board
   const SELECTED_LIFT = PIECE_HEIGHT + 0.6; // how a selected piece stands out: it floats clear of its neighbors
   const SPRING = 260;
@@ -58,7 +60,13 @@ function createScene(canvas) {
     tableShadow: 0.14, // how dark shadows on the table are
   };
   const DARK_SHADOWS = 3; // how much darker those are in the dark theme, where they'd hardly show
+  const SHADOW_PIXELS = 1024; // each way, over the whole table
+  // Pixels drawn per CSS pixel, each way. It starts at the first, and moves along if the device can't keep up.
+  const SHARPNESS = [2, 1.5, 1.2];
+  const SMOOTH = 1 / 60; // seconds between frames when it does keep up
+  const RESTFUL = 1 / 30; // the same for the opening screen while it's only swaying, to save the battery
 
+  softenShadowsFaster();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -70,10 +78,31 @@ function createScene(canvas) {
   scene.add(sky);
   const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 5, far: 45 });
   sun.shadow.bias = -0.0001;
   scene.add(sun);
+
+  // Soft shadow edges are most of the cost of a frame. For every pixel, three.js looks at the shadow map in five
+  // spots, turned by a different angle, and averages them. This looks at the outer three first, and only takes the
+  // other two if those disagree, which is to say near an edge. It also turns all the spots at once.
+  // If a new three.js no longer has the code this replaces, shadows look the same but are slower.
+  function softenShadowsFaster() {
+    const chunks = THREE.ShaderChunk;
+    const spots = [0, 1, 2, 3, 4].map((i) => {
+      const distance = Math.sqrt((i + 0.5) / 5);
+      const angle = i * Math.PI * (3 - Math.sqrt(5));
+      const [x, y] = [Math.cos(angle), Math.sin(angle)].map((n) => (n * distance).toFixed(6));
+      return `texture( shadowMap, vec3( shadowCoord.xy + turn * vec2( ${x}, ${y} ) * radius, shadowCoord.z ) )`;
+    });
+    chunks.shadowmap_pars_fragment = chunks.shadowmap_pars_fragment.replace(
+      /shadow = \(\s*texture\([^;]*vogelDiskSample\( 4, 5, phi \)[^;]*\* 0\.2;/,
+      `mat2 turn = mat2( cos( phi ), sin( phi ), - sin( phi ), cos( phi ) );
+      shadow = ${spots[2]} + ${spots[3]} + ${spots[4]};
+      if ( shadow > 0.0 && shadow < 3.0 ) shadow = ( shadow + ${spots[0]} + ${spots[1]} ) * 0.2;
+      else shadow /= 3.0;`,
+    );
+  }
 
   const painted = () => new THREE.MeshLambertMaterial({ vertexColors: true });
   const addMesh = (parent, geometry, material, { cast = false, receive = true } = {}) => {
@@ -120,7 +149,8 @@ function createScene(canvas) {
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     const mesh = addMesh(parent, new THREE.PlaneGeometry(width, height), new THREE.MeshLambertMaterial({
-      map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      map, transparent: true, alphaTest: 0.004, // skips the empty parts, which cost as much to draw as the letters
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     }));
     mesh.position.z = z;
     mesh.redraw = () => {
@@ -148,8 +178,23 @@ function createScene(canvas) {
   }, () => { /* Keep the fallback font. */ });
 
   // --- Table and board ----------------------------------------------------------
-  const table = addMesh(scene, new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ color: '#000000' }));
-  table.position.z = TABLE;
+  const table = addMesh(scene, new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: '#000000' }));
+  // It only shows where there are shadows, so it's kept just big enough for them. Empty table costs as much to draw.
+  function fitTable() {
+    const spread = 1 / Math.tan(THREE.MathUtils.degToRad(lighting.sunHeight)); // how far a shadow falls for each unit of height
+    let [left, right, bottom, top] = [-BOARD_REACH, BOARD_REACH, -BOARD_REACH, BOARD_REACH];
+    for (const { group, lean, scale } of pieces) {
+      const { x, y, z } = group.position;
+      const reach = (PIECE_REACH + lean.position.z) * scale;
+      const edge = reach + (z + reach - TABLE) * spread;
+      left = Math.min(left, x - edge);
+      right = Math.max(right, x + edge);
+      bottom = Math.min(bottom, y - edge);
+      top = Math.max(top, y + edge);
+    }
+    table.position.set((left + right) / 2, (bottom + top) / 2, TABLE);
+    table.scale.set(right - left, top - bottom, 1);
+  }
 
   let lighting;
   function setLighting(l) {
@@ -157,7 +202,7 @@ function createScene(canvas) {
     const up = THREE.MathUtils.degToRad(l.sunHeight);
     sun.color.set(l.sunColor);
     sun.intensity = (Math.PI * l.sunBrightness) / Math.sin(up); // the same on the tops from any height
-    sun.shadow.radius = l.shadowSoftness;
+    sun.shadow.radius = (l.shadowSoftness * SHADOW_PIXELS) / 2048; // the same width at any number of pixels
     sky.color.set(l.skyColor).multiplyScalar(l.skyBrightness);
     sky.groundColor.set(l.groundColor).multiplyScalar(l.groundBrightness);
     sky.intensity = Math.PI;
@@ -400,7 +445,7 @@ function createScene(canvas) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(pixelRatio(true));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -677,11 +722,15 @@ function createScene(canvas) {
   // --- Animation ----------------------------------------------------------------------
   const LONGEST_FRAME = 0.25; // seconds; a longer gap is a pause, such as a switch to another tab
   let running = false;
+  let starting = false; // no time between frames to go by yet
+  let resting = false; // on the opening screen, with nothing but its slow swaying
   let last = 0;
   let clock = 0;
   function wake() {
+    if (resting) starting = true;
+    resting = false;
     if (running) return;
-    running = true;
+    running = starting = true;
     last = performance.now();
     requestAnimationFrame(frame);
   }
@@ -796,6 +845,45 @@ function createScene(canvas) {
     return moving || sway;
   }
 
+  // Draws less sharply for as long as the device can't keep up. Once everything is still, it's sharp again.
+  const pace = {
+    sharpness: 0, // which of SHARPNESS
+    gaps: [], total: 0, wanted: SMOOTH, // the latest frames
+    before: Infinity, // how long a frame took at full sharpness, while finding out whether less helps
+    settled: false,
+  };
+  function pixelRatio(still) {
+    return Math.min(devicePixelRatio, SHARPNESS[still ? 0 : pace.sharpness]);
+  }
+  function setSharp(still) {
+    if (renderer.getPixelRatio() !== pixelRatio(still)) renderer.setPixelRatio(pixelRatio(still));
+  }
+  // Takes the seconds between two frames, and how many it should have been. Decides on the sharpness every so often.
+  function keepPace(seconds, wanted) {
+    if (pace.settled || seconds > LONGEST_FRAME) return;
+    if (wanted !== pace.wanted) {
+      if (pace.before < Infinity) pace.sharpness = 0; // hadn't found out yet whether being less sharp helps
+      Object.assign(pace, { gaps: [], total: 0, wanted, before: Infinity });
+    }
+    pace.gaps.push(seconds);
+    pace.total += seconds;
+    if (pace.gaps.length < 10 || pace.total < 0.4) return;
+    const usual = pace.gaps.sort((a, b) => a - b)[Math.floor(pace.gaps.length / 2)]; // so a hiccup doesn't count
+    Object.assign(pace, { gaps: [], total: 0 });
+    const late = usual > wanted * 1.4;
+    if (late && pace.sharpness < SHARPNESS.length - 1) {
+      if (!pace.sharpness) pace.before = usual;
+      pace.sharpness++;
+    } else {
+      if (late && usual > pace.before * 0.9) {
+        // Being less sharp hardly helped, so go back for good. Some phones limit every page to 30 frames a second.
+        pace.sharpness = 0;
+        pace.settled = true;
+      }
+      pace.before = Infinity;
+    }
+  }
+
   // How many seconds to move things forward. This is the real time since the last frame, so
   // animations take as long on a slow phone as on a fast one. After a pause they pick up where they were.
   function secondsSince(last, now) {
@@ -804,18 +892,33 @@ function createScene(canvas) {
   }
 
   function frame(now) {
+    // Slightly early is close enough, since frames never come exactly on time.
+    if (resting && (now - last) / 1000 < RESTFUL - SMOOTH / 4) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (!starting) keepPace((now - last) / 1000, resting ? RESTFUL : SMOOTH);
+    starting = false;
     const dt = secondsSince(last, now);
     last = now;
     clock += dt;
+    const from = { ...view };
     let moving = moveCamera(dt);
     pieces.forEach((actor, i) => {
       if (mode === 'intro' && !Settings.calm) actor.target.z = introHeight(i) + Math.sin(clock * 1.2 + BOB_ORDER[i] * (Math.PI / 4)) * INTRO_BOB;
       if (moveActor(actor, dt)) moving = true;
     });
     for (const tile of tiles) if (moveActor(tile, dt)) moving = true;
-    if (fade()) moving = true;
+    const fading = fade();
+    if (fading) moving = true;
     if (moveKey(dt)) moving = true;
+    // Swaying is slower than this, in squares and radians a second. Everything else is quicker.
+    const slow = Object.keys(view).every((key) => Math.abs(view[key] - from[key]) < 0.3 * dt)
+      && pieces.every((actor) => actor.velocity.length() < 0.5 && !actor.turning.length);
+    resting = mode === 'intro' && slow && !fading;
     api.onFrame?.();
+    fitTable();
+    setSharp(!moving);
     renderer.render(scene, camera);
     if (moving) requestAnimationFrame(frame);
     else running = false;
