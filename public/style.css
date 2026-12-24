@@ -31,7 +31,7 @@
 /* settings.js puts these classes on the page: dark, calm, no-timer, no-hints, and fading (between themes). */
 :root {
   --fade: 0.4s; /* how long switching themes takes */
-  --darkness: 0; /* 1 in the dark theme. scene.js follows it, to fade along with the page. */
+  --darkness: 0; /* 1 in the dark theme. rendering.js follows it, to fade along with the page. */
   transition: var(--fade);
   transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --hover, --tool-hover, --started,
     --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line; /* "all" would leave variables out. */
