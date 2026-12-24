@@ -9,7 +9,7 @@
 function createScene(canvas) {
   const SMOOTH = 1 / 60; // seconds between frames when the device keeps up
   const RESTFUL = 1 / 30; // the same for the opening screen while it's only swaying, to save the battery
-  const LONGEST_FRAME = 0.25; // seconds; a longer gap is a pause, such as a switch to another tab
+  const LONGEST_FRAME = 0.25; // seconds; a longer gap is most likely a pause, such as a switch to another tab
 
   const layout = createLayout();
   const rendering = createRendering(canvas, layout, wake);
@@ -33,11 +33,9 @@ function createScene(canvas) {
   }
 
   // How many seconds to move things forward. This is the real time since the last frame, so
-  // animations take as long on a slow phone as on a fast one. After a pause they pick up where they were.
-  function secondsSince(last, now) {
-    const seconds = (now - last) / 1000;
-    return seconds > LONGEST_FRAME ? 1 / 60 : Math.max(seconds, 0.001);
-  }
+  // animations take as long on a slow phone as on a fast one. A pause only counts as one long frame,
+  // so they pick up about where they were.
+  const secondsSince = (last, now) => Math.min(Math.max((now - last) / 1000, 0.001), LONGEST_FRAME);
 
   function frame(now) {
     // Slightly early is close enough, since frames never come exactly on time.
