@@ -201,13 +201,13 @@ header {
 nav { justify-self: end; display: flex; gap: 2px; }
 
 footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); pointer-events: none; }
-.tools { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; } /* As tall solved as playing, so the board stays the same size. */
+.tools { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 52px; } /* As tall solved as playing, so the board stays the same size. */
 .tool {
   flex: none;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 1px solid var(--ink);
   border-radius: 999px;
@@ -215,7 +215,7 @@ footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); p
   pointer-events: auto;
   transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
 }
-.tool.hint { width: 70px; background: var(--hint); color: var(--on-yellow); }
+.tool.hint { width: 62px; background: var(--hint); color: var(--on-yellow); }
 .no-hints .hint, .no-hints .about-hints { display: none; }
 .tool svg {
   width: 23px;
@@ -255,7 +255,7 @@ body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
   .heading { flex-direction: column; align-items: flex-start; gap: 3px; }
   .name { font-size: 22px; }
   .date { top: 0; font-size: 13px; line-height: 1; color: var(--muted); }
-  .tools { gap: min(10px, 2vw); }
+  .tools { gap: calc(8px + min(10px, 2vw)); }
   /* Five buttons only leave room for the date if they're narrower. */
   nav { gap: 0; }
   nav .icon { width: clamp(30px, 9vw, 40px); padding-inline: 0; }
@@ -269,7 +269,7 @@ body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
   nav .icon svg { width: 21px; height: 21px; }
 }
 /* Below 311px the row no longer fits with a wide hint button, even with the gaps shrunk. */
-@media (max-width: 310.98px) { .tool.hint { width: 48px; } }
+@media (max-width: 310.98px) { .tool.hint { width: 40px; } }
 
 /* Dialogs */
 dialog {
