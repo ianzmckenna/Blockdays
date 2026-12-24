@@ -43,7 +43,7 @@ function createLayout() {
         const x = (waiting.indexOf(i) - (waiting.length - 1) / 2) * ROW.spacing;
         return { spot: 'row', x, y: ROW.y, z: TABLE + PIECE_HALF * ROW.scale + 0.005, scale: ROW.scale };
       }
-      if (mode === 'intro') return { spot: 'intro', ...PIECES[i].photoAt, z: introHeight(i), scale: 1 };
+      if (mode === 'intro') return { spot: 'intro', x: at.x, y: at.y, z: introHeight(i), scale: 1 };
       if (i === held && heldAt) return { spot: 'held', x: heldAt.x, y: heldAt.y, z: HELD_Z, scale: 1 };
       if (at) return { spot: 'board', x: at.x, y: at.y, z: PIECE_HALF + (i === selected ? SELECTED_LIFT : 0), scale: 1 };
       return { spot: 'stage', x: 0, y: STAGE_Y, z: TABLE + PIECE_HALF + 0.005, scale: 1 };
