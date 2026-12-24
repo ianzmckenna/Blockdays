@@ -35,6 +35,14 @@ The person icon opens the profile: Google sign-in, stats, and a calendar of past
 - Solves made while signed out are kept in the browser, and saved at the next sign-in.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
+## Tests
+
+The tests cover the puzzle, the rules, and saved progress. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
+
+```sh
+npm test
+```
+
 ## Files
 
 - [public/js/puzzle.js](public/js/puzzle.js) - the calendar, the pieces, and the solver behind hints and solution counts.
@@ -43,7 +51,15 @@ The person icon opens the profile: Google sign-in, stats, and a calendar of past
 - [public/js/settings.js](public/js/settings.js) - the player's settings. It loads first, so the page never appears in the wrong colors.
 - [public/js/store.js](public/js/store.js) - saved progress, streaks, and found solutions.
 - [public/js/account.js](public/js/account.js) - Google sign-in, and saving to and reading from the account.
-- [public/js/game.js](public/js/game.js) - input, rules, timer, and dialogs.
+- [public/js/game.js](public/js/game.js) - starts the game and connects its parts. It has the state they share, the timer, and going between the opening screen and a puzzle.
+- [public/js/rules.js](public/js/rules.js) - where pieces can go, and what a hint does.
+- [public/js/moves.js](public/js/moves.js) - everything a player can do to the pieces.
+- [public/js/input.js](public/js/input.js) - turns the pointer, the keyboard, and the buttons around the board into moves.
+- [public/js/dialogs.js](public/js/dialogs.js) - opening and closing dialogs, the help, the settings, and the statistics.
+- [public/js/calendars.js](public/js/calendars.js) - the month of days, and the archive.
+- [public/js/profile.js](public/js/profile.js) - the account screens: signing in, and the history of past solves.
+- [public/js/page.js](public/js/page.js) - small helpers for adding to the page and wording times.
+- [test](test) - the automated tests.
 - [public/admin](public/admin) - the lighting controls. They aren't deployed.
 - [public/fonts](public/fonts) - the title and label fonts from the original.
 - [public/vendor/three.min.js](public/vendor/three.min.js) - three.js r187, wrapped as a plain script so that no server is needed.
