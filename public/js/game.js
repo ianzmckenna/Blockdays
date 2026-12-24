@@ -4,7 +4,7 @@
     document.querySelector('.tagline').textContent = message;
     document.querySelector('.splash-buttons').remove();
   };
-  if ([typeof THREE, typeof Puzzle, typeof Shapes, typeof createScene, typeof Settings, typeof Store, typeof Account].includes('undefined')) {
+  if ([typeof THREE, typeof Puzzle, typeof Shapes, typeof createLayout, typeof createRendering, typeof createCamera, typeof createResetKey, typeof createMotion, typeof createScene, typeof Settings, typeof Store, typeof Account].includes('undefined')) {
     giveUp('Part of the game didn’t load. Refresh to try again.');
     return;
   }
