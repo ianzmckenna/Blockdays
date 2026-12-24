@@ -675,6 +675,7 @@ function createScene(canvas) {
   }
 
   // --- Animation ----------------------------------------------------------------------
+  const LONGEST_FRAME = 0.25; // seconds; a longer gap is a pause, such as a switch to another tab
   let running = false;
   let last = 0;
   let clock = 0;
@@ -691,7 +692,8 @@ function createScene(canvas) {
     let moving = false;
     if (actor.wait > 0) {
       actor.wait -= dt;
-      return true;
+      if (actor.wait >= 0) return true;
+      dt = -actor.wait; // the wait ended partway through this frame, so move for the rest of it
     }
     if (actor.kick > 0) {
       actor.kick -= dt;
@@ -794,8 +796,15 @@ function createScene(canvas) {
     return moving || sway;
   }
 
+  // How many seconds to move things forward. This is the real time since the last frame, so
+  // animations take as long on a slow phone as on a fast one. After a pause they pick up where they were.
+  function secondsSince(last, now) {
+    const seconds = (now - last) / 1000;
+    return seconds > LONGEST_FRAME ? 1 / 60 : Math.max(seconds, 0.001);
+  }
+
   function frame(now) {
-    const dt = Math.min((now - last) / 1000, 0.05) || 0.001;
+    const dt = secondsSince(last, now);
     last = now;
     clock += dt;
     let moving = moveCamera(dt);
