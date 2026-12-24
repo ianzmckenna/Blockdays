@@ -100,3 +100,5 @@ const Store = (() => {
     set seenHelp(value) { data.seenHelp = value; save(); },
   };
 })();
+
+if (typeof module !== 'undefined') module.exports = Store;
