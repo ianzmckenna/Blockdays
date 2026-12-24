@@ -53,6 +53,9 @@ function createRendering(canvas, layout, wake) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Phones can take back a page's graphics memory while it's in the background, which clears the picture.
+  // three.js loads everything again, but doesn't draw it.
+  canvas.addEventListener('webglcontextrestored', wake);
   const scene = new THREE.Scene();
 
   const sky = new THREE.HemisphereLight();
