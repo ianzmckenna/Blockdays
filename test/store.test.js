@@ -33,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   mock.timers.reset();
   delete globalThis.localStorage;
+  delete globalThis.sessionStorage;
 });
 
 test('dates turn into keys and back', () => {
@@ -177,4 +178,75 @@ test('pending gives out a copy, so solves can be removed while going through it'
   Store.queue({ key: '2026-12-22', board: 'a' });
   Store.pending().pop();
   assert.equal(Store.pending().length, 1);
+});
+
+// Closes the tab, which drops what the browser kept for it, and opens the game in a new one.
+function reopenInNewTab() {
+  delete globalThis.sessionStorage;
+  return reopenStore();
+}
+function useSessionStorage() {
+  const items = new Map();
+  globalThis.sessionStorage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, String(value)) };
+}
+const solveToday = (Store) => {
+  Store.addSolution('2026-12-22', 'a');
+  Store.queue({ key: '2026-12-22', board: 'a', daily: true });
+  Store.setDay('2026-12-22', solvedOn('2026-12-22'));
+};
+const everything = (Store) => [Boolean(Store.day('2026-12-22')?.first), Store.foundCount('2026-12-22'), Store.pending().length, Store.progress('12-22')];
+
+test('a solve made while signed out lasts until the tab is closed', () => {
+  const Store = openStore();
+  useSessionStorage();
+  Store.setSignedOut(true);
+  Store.setDay('2026-12-22', started);
+  solveToday(Store);
+  assert.deepEqual(everything(Store), [true, 1, 1, 'solved']);
+  assert.deepEqual(everything(reopenStore()), [true, 1, 1, 'solved'], 'after a refresh');
+  const reopened = reopenInNewTab();
+  assert.deepEqual(everything(reopened), [false, 0, 0, '']);
+  assert.equal(reopened.day('2026-12-22'), undefined);
+});
+
+test('signing in before the tab is closed keeps the solve', () => {
+  const Store = openStore();
+  useSessionStorage();
+  Store.setSignedOut(true);
+  solveToday(Store);
+  Store.setSignedOut(false);
+  assert.deepEqual(everything(Store), [true, 1, 1, 'solved']);
+  assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1, 'solved']);
+});
+
+test('signed-in solves, and unfinished puzzles, outlast the tab', () => {
+  const Store = openStore();
+  useSessionStorage();
+  Store.setSignedOut(false);
+  solveToday(Store);
+  Store.setSignedOut(true);
+  Store.setDay('2026-12-21', started);
+  const reopened = reopenInNewTab();
+  assert.deepEqual(everything(reopened), [true, 1, 1, 'solved']);
+  assert.deepEqual(reopened.day('2026-12-21'), started);
+});
+
+test('solves saved before signed-out ones were dropped are still there', () => {
+  const Store = openStore({ days: { '2026-12-20': solvedOn('2026-12-20') }, found: { '12-20': ['a'] }, pending: [{ key: '2026-12-20', board: 'a' }] });
+  useSessionStorage();
+  Store.setSignedOut(true);
+  Store.setDay('2026-12-20', solvedOn('2026-12-20'));
+  const reopened = reopenInNewTab();
+  assert.equal(reopened.progress('12-20'), 'solved');
+  assert.equal(reopened.foundCount('2026-12-20'), 1);
+  assert.equal(reopened.pending().length, 1);
+});
+
+test('uploading takes a signed-out solve out of the queue too', () => {
+  const Store = openStore();
+  useSessionStorage();
+  Store.setSignedOut(true);
+  solveToday(Store);
+  Store.unqueue({ key: '2026-12-22', board: 'a' });
+  assert.deepEqual(Store.pending(), []);
 });

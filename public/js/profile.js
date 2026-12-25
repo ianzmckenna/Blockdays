@@ -16,17 +16,17 @@ function createProfile(state, dialogs) {
   // Whether the solve on show in the statistics made it to the player's account.
   function drawSaving() {
     const status = state.game.done ? Account.status(state.key) : null;
-    const usedHints = state.game.done && state.game.hints > 0 && Account.user;
-    $('saving').hidden = !status && !usedHints;
+    $('saving').hidden = !status;
     const what = status?.daily ? 'time' : 'solution';
-    $('saving-status').textContent = signInProblem || (usedHints ? 'Solves with hints aren’t saved to your account.' : {
+    $('saving-status').textContent = signInProblem || ({
       saving: 'Saving…',
       saved: status?.daily ? 'Saved to your history.' : 'Solution saved to your account.',
       known: status?.daily ? 'Your first time today is already saved.' : 'This solution is already in your account.',
       failed: `Your ${what} is saved on this device. It’ll be sent to your account next time you open the game.`,
-      waiting: Account.state === 'ready' ? `Sign in to save this ${what} to your account.` : `Your ${what} is saved on this device.`,
+      waiting: Account.state === 'ready' ? 'Sign in to keep this solve.'
+        : `Your ${what} is saved ${Store.signedOut ? 'until you close this tab' : 'on this device'}.`,
     }[status?.state] ?? '');
-    $('saving-sign-in').hidden = usedHints || status?.state !== 'waiting' || Account.state !== 'ready';
+    $('saving-sign-in').hidden = status?.state !== 'waiting' || Account.state !== 'ready';
   }
 
   // --- Profile ------------------------------------------------------------------------

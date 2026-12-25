@@ -265,8 +265,9 @@ function createMoves(state, view, timer, onSolved) {
     state.game.done = true;
     const owner = Rules.owners(state);
     state.game.isNew = Store.addSolution(state.key, owner.join('')).isNew;
-    // Accounts have no way to mark a hint, and can't be corrected, so they only get solves without any.
-    if (!state.game.hints) Account.record({ key: state.key, owner, time: state.game.elapsed, daily: !state.game.first && state.key === Store.today() });
+    const { elapsed: time, hints, first } = state.game;
+    // With hints, it only counts as a solution found.
+    Account.record({ key: state.key, owner, time, hints, daily: !hints && !first && state.key === Store.today() });
     state.game.first ??= { time: state.game.elapsed, hints: state.game.hints, on: Store.today() };
     const puzzle = state.key;
     // Let the last piece land and the board reach the middle of the screen before the ripple.
