@@ -517,48 +517,48 @@ label.setting { cursor: pointer; }
 #key-open { position: absolute; top: 50%; left: 100%; translate: 0 -50%; }
 #key-open svg { width: 22px; height: 22px; margin: auto; stroke: var(--card); fill: var(--card); }
 #key-open path { fill: none; }
-.month-area { position: relative; }
+/* As wide as the month's name, so that the arrow can point at the question mark. The shadow goes around the bubble
+   and its arrow as one shape. */
 .month-key {
   position: absolute;
   z-index: 1;
-  top: -6px; /* covers the tabs of the days behind it */
+  inset: 50% 0 auto;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.22)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.22));
+}
+.dark .month-key { --card: var(--soft); }
+.month-key::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: calc(100% + 20px); /* the middle of the question mark */
+  width: 20px;
+  height: 11px;
+  translate: -50%;
+  background: var(--card);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.month-key ul {
+  position: absolute;
+  top: 23px;
   left: 50%;
   translate: -50%;
   display: grid;
   gap: 14px;
-  width: min(340px, 100% + 16px);
+  width: min(340px, 100vw - 52px);
   margin: 0;
   padding: 18px;
-  border: 1px solid var(--ink);
   border-radius: 10px;
   background: var(--card);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
   color: var(--muted);
   font-size: 14px;
   line-height: 1.35;
   list-style: none;
 }
-/* Its point, which covers the line above it. */
-#key-open[aria-expanded="true"]::after {
-  content: '';
-  position: absolute;
-  z-index: 2;
-  top: calc(100% - 5px);
-  left: 50%;
-  width: 14px;
-  height: 14px;
-  translate: -50%;
-  rotate: 45deg;
-  border: solid var(--ink);
-  border-width: 1px 0 0 1px;
-  background: var(--card);
-  clip-path: polygon(0 0, 100% 0, 0 100%);
-}
 .month-key li { display: flex; align-items: center; gap: 12px; margin: 0; }
 .month-key span { flex: none; width: 34px; height: 34px; border-radius: 22%; }
 .month-key strong { display: block; color: var(--ink); font-family: var(--label); font-size: 15px; }
 .month-key .starred { background-position: -17px -32px; background-size: 200% 200%; }
-@media (max-width: 350px) { .month-key { gap: 10px; padding: 14px; font-size: 13px; line-height: 1.3; } }
+@media (max-width: 350px) { .month-key ul { gap: 10px; padding: 14px; font-size: 13px; line-height: 1.3; } }
 @media (hover: hover) { .month button:hover { border-color: var(--ink); } }
 
 @media (max-width: 480px) {

@@ -87,6 +87,7 @@ function createProfile(state, dialogs) {
   }
 
   // What the looks of the days in the calendar mean. It closes once the player goes on to something else.
+  // It can have the focus itself, or else pressing on it would move the focus out of it.
   function showKey(value) {
     $('month-key').hidden = !value;
     $('key-open').ariaExpanded = value;
