@@ -82,8 +82,9 @@ function createInput(state, view, moves, canvas) {
   function endDrag(e, cancelled) {
     if (state.spin) endSpin(e, cancelled);
     if (!state.drag || e.pointerId !== state.drag.id) return;
-    const { piece, lifted, spot, at } = state.drag;
+    const { piece, lifted, spot, at, before } = state.drag;
     state.drag = null;
+    document.body.classList.remove('dragging');
     canvas.style.cursor = '';
     if (!lifted) {
       if (cancelled) return;
@@ -98,7 +99,7 @@ function createInput(state, view, moves, canvas) {
     }
     view.showGhost(piece, null, null);
     if (spot && !cancelled) moves.put(piece, spot);
-    else {
+    else if (!cancelled || !moves.undoLift(piece, before)) {
       if (at && !cancelled) moves.shakeBlockers(piece, Rules.lineUp(piece, state.game.pieces[piece].o, view.dropPoint(at)));
       state.selected = piece;
       moves.save();
@@ -107,6 +108,8 @@ function createInput(state, view, moves, canvas) {
   }
   canvas.addEventListener('pointerup', (e) => endDrag(e, false));
   canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
+  // Keeps Safari from zooming on a double tap, which it does wherever pinching is allowed.
+  canvas.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); });
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     if (!state.playing || state.game.done) return;
@@ -170,8 +173,16 @@ function createInput(state, view, moves, canvas) {
 
   // The real button follows the red key in the scene, and tells it when it's pressed.
   const reset = $('reset');
+  // So do the buttons around the board, which grow and shrink along with it.
+  const [tools, results] = ['.tools.playing', '.tools.solved'].map((name) => document.querySelector(name));
+  function follow(element, { left, top, square }) {
+    element.style.transform = `translate(${left}px, ${top}px)`;
+    element.style.setProperty('--square', `${square}px`);
+  }
   view.onFrame = () => {
     if (!state.playing) return;
+    follow(tools, view.toolsSpot());
+    follow(results, view.resultsSpot());
     const { left, top, width, height } = view.resetArea();
     const tall = Math.max(height, 40); // big enough for a finger
     reset.style.transform = `translate(${left}px, ${top - (tall - height) / 2}px)`;

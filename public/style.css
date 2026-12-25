@@ -26,6 +26,7 @@
 @property --pill-off-line { syntax: '<color>'; inherits: true; initial-value: #b5b5b5; }
 @property --tool-off { syntax: '<color>'; inherits: true; initial-value: #a3a3a3; }
 @property --tool-off-line { syntax: '<color>'; inherits: true; initial-value: #c4c4c4; }
+@property --hint-shown { syntax: '<number>'; inherits: true; initial-value: 1; }
 @property --darkness { syntax: '<number>'; inherits: true; initial-value: 0; }
 
 /* settings.js puts these classes on the page: dark, calm, no-timer, no-hints, and fading (between themes). */
@@ -87,6 +88,11 @@
 
 html, body { height: 100%; margin: 0; }
 
+/* Double-tapping never zooms, so quick taps on the buttons can't. Pinching zooms from anywhere, so there's
+   always a way back out, except while a piece is being dragged: a second finger may be turning it. */
+html, dialog { touch-action: manipulation; }
+body.dragging { touch-action: none; }
+
 body {
   overflow: hidden;
   background: var(--page);
@@ -110,7 +116,7 @@ body {
   height: 100%;
   display: block;
   outline: none;
-  touch-action: none;
+  touch-action: pinch-zoom; /* One finger is for the game. */
   user-select: none;
   -webkit-user-select: none;
 }
@@ -200,14 +206,25 @@ header {
 .no-timer #timer { visibility: hidden; } /* Keeps its place, so the buttons stay on the right. */
 nav { justify-self: end; display: flex; gap: 2px; }
 
-footer { bottom: 0; padding: 10px 12px max(14px, calc(env(safe-area-inset-bottom) - 4px)); pointer-events: none; }
-.tools { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 52px; } /* As tall solved as playing, so the board stays the same size. */
+/* Only keeps the scene off the edge of the screen. The buttons in it are placed in the scene, by input.js. */
+footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); pointer-events: none; }
+.tools {
+  --tool: calc(0.92 * var(--square)); /* A square is as big as one on the board. */
+  --gap: calc(0.24 * var(--square)); /* Together, these are as far apart as the pieces in the row. */
+  position: fixed;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  display: flex;
+  gap: var(--gap);
+}
+.tools.solved { translate: -50%; }
 .tool {
   flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--tool);
+  height: var(--tool);
   padding: 0;
   border: 1px solid var(--ink);
   border-radius: 999px;
@@ -215,23 +232,35 @@ footer { bottom: 0; padding: 10px 12px max(14px, calc(env(safe-area-inset-bottom
   pointer-events: auto;
   transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
 }
-.tool.hint { width: 62px; background: var(--hint); color: var(--on-yellow); }
-.no-hints .hint, .no-hints .about-hints { display: none; }
+.tools button { position: relative; z-index: 1; }
+/* Small buttons still take taps from a finger-sized area, which reaches halfway to the next one. */
+.tools button::after { content: ''; position: absolute; inset: min(0px, (100% - 46px) / 2) calc(var(--gap) / -2); }
+/* Fades in and out as it's turned on and off, while the others slide apart and back together over it. */
+.tools .hint {
+  z-index: 0;
+  margin-inline: calc((var(--hint-shown) - 1) * (var(--tool) + var(--gap)) / 2);
+  background: var(--hint);
+  color: var(--on-yellow);
+  opacity: var(--hint-shown);
+  transition: --hint-shown 0.35s, visibility 0.35s, background-color 0.15s, transform 0.1s;
+}
+.no-hints .hint { --hint-shown: 0; visibility: hidden; }
+.no-hints .about-hints { display: none; }
 .tool svg {
-  width: 23px;
-  height: 23px;
+  width: 57.5%;
+  height: 57.5%;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#flip-sideways svg, #flip-over svg { width: 25px; height: 25px; }
+#flip-sideways svg, #flip-over svg { width: 62.5%; height: 62.5%; }
 .tool:active:not(:disabled) { transform: scale(0.93); }
-.tool:disabled { border-color: var(--tool-off-line); color: var(--tool-off); cursor: default; }
+.tool:disabled { border-color: var(--tool-off-line); color: var(--tool-off); pointer-events: none; } /* Safari could still zoom on a disabled button. */
 @media (hover: hover) {
   .tool:not(:disabled):hover { background: var(--tool-hover); }
-  .tool.hint:not(:disabled):hover { background: var(--hint-hover); }
+  .tools .hint:not(:disabled):hover { background: var(--hint-hover); }
 }
 
 /* See-through: the key itself is part of the 3D scene, which also sets where this goes. */
@@ -243,10 +272,15 @@ footer { bottom: 0; padding: 10px 12px max(14px, calc(env(safe-area-inset-bottom
   border: 0;
   border-radius: 10px;
   background: none;
-  touch-action: manipulation;
 }
 body.intro #reset { visibility: hidden; }
-.tools .pill { pointer-events: auto; background: var(--card); }
+.tools .pill {
+  min-height: min(46px, 1.05 * var(--square));
+  padding: 0 min(22px, 0.5 * var(--square));
+  font-size: min(16px, 0.37 * var(--square));
+  pointer-events: auto;
+  background: var(--card);
+}
 .tools .pill.solid { background: var(--ink); }
 body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
 
@@ -255,7 +289,6 @@ body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
   .heading { flex-direction: column; align-items: flex-start; gap: 3px; }
   .name { font-size: 22px; }
   .date { top: 0; font-size: 13px; line-height: 1; color: var(--muted); }
-  .tools { gap: calc(8px + min(10px, 2vw)); }
   /* Five buttons only leave room for the date if they're narrower. */
   nav { gap: 0; }
   nav .icon { width: clamp(30px, 9vw, 40px); padding-inline: 0; }
@@ -268,8 +301,6 @@ body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
   nav .icon { width: 27px; }
   nav .icon svg { width: 21px; height: 21px; }
 }
-/* Below 311px the row no longer fits with a wide hint button, even with the gaps shrunk. */
-@media (max-width: 310.98px) { .tool.hint { width: 40px; } }
 
 /* Dialogs */
 dialog {

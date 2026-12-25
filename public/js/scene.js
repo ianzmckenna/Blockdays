@@ -93,6 +93,8 @@ function createScene(canvas) {
     touchReset: resetKey.touch,
     tapReset: resetKey.tap,
     resetArea: resetKey.area,
+    toolsSpot: () => view.spotOf(layout.toolsAt()),
+    resultsSpot: () => view.spotOf(layout.resultsAt()),
     restyle: wake,
     // For admin/lights.js.
     studio: {

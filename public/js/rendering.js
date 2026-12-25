@@ -66,7 +66,7 @@ function createRendering(canvas, layout, wake) {
   sun.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 5, far: 45 });
   sun.shadow.bias = -0.0001;
-  scene.add(sun);
+  scene.add(sun, sun.target);
 
   const painted = () => new THREE.MeshLambertMaterial({ vertexColors: true });
   const addMesh = (parent, geometry, material, { cast = false, receive = true } = {}) => {
@@ -191,6 +191,9 @@ function createRendering(canvas, layout, wake) {
     const up = THREE.MathUtils.degToRad(lighting.sunHeight);
     // Sunlight is parallel, so only its direction matters. The distance just has to clear the pieces.
     sun.position.set(Math.sin(around) * Math.cos(up), Math.cos(around) * Math.cos(up), Math.sin(up)).multiplyScalar(25);
+    // Shadows only reach so far from where it points.
+    sun.target.position.x = layout.middle();
+    sun.position.x += layout.middle();
   }
 
   addMesh(scene, themed((dark) => Shapes.buildBoardGeometry(ROW_LENGTHS, dark ? DARK_COLORS : COLORS)), painted(), { cast: true });
