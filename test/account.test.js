@@ -1,0 +1,200 @@
+const { test, beforeEach, afterEach, mock } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { openPage, settle } = require('../testing/fakePage.js');
+
+const TODAY = '2026-12-22';
+const setNow = (...date) => mock.timers.setTime(new Date(...date).getTime());
+beforeEach(() => {
+  mock.timers.enable({ apis: ['Date'] });
+  setNow(2026, 11, 22, 12);
+});
+afterEach(() => mock.timers.reset());
+
+async function openSignedIn(date = TODAY) {
+  const page = await openPage({ date });
+  await page.server.signIn('ann');
+  return page;
+}
+const saved = ({ server }, part) => [...server.records].filter(([key]) => key.includes(`/${part}/`)).map(([, data]) => data);
+const results = (page) => saved(page, 'dailyResults');
+const solutions = (page) => saved(page, 'solutions');
+
+async function openDay(page, dayKey = TODAY.slice(5)) {
+  page.profile.open();
+  await settle();
+  page.$('history-month').children.find((button) => button.dataset.day === dayKey).click();
+  await settle();
+}
+const figures = ({ $ }) => Object.fromEntries($('history-stats').children.map(({ children: [name, value] }) => [name.textContent, value.textContent]));
+
+// --- What's saved ---------------------------------------------------------------------
+
+test('only fields that firestore.rules allows are sent', async () => {
+  const page = await openSignedIn();
+  await page.play(0, { hints: 2000 });
+  await page.play(1);
+  const rules = fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8');
+  const [forResults, forSolutions] = [...rules.matchAll(/hasOnly\(\[([^\]]+)\]/g)].map(([, list]) => list.match(/\w+/g));
+  assert.equal(results(page).length, 1);
+  assert.equal(solutions(page).length, 2);
+  for (const record of results(page)) assert.deepEqual(Object.keys(record).filter((name) => !forResults.includes(name)), []);
+  for (const record of solutions(page)) assert.deepEqual(Object.keys(record).filter((name) => !forSolutions.includes(name)), []);
+  assert.equal(solutions(page)[0].hints, 999);
+  assert.ok(!('hints' in solutions(page)[1]));
+});
+
+test('a solve without hints is the day’s result, even after one with hints', async () => {
+  const page = await openSignedIn();
+  await page.play(0, { hints: 2, time: 100 });
+  assert.equal(results(page).length, 0);
+  await page.play(1, { time: 50 });
+  await page.play(2, { time: 20 });
+  assert.deepEqual(results(page).map(({ durationMs }) => durationMs), [50000]);
+  await openDay(page);
+  assert.equal(figures(page).Solved, '1');
+  assert.equal(figures(page)['Current streak'], '1');
+});
+
+for (const when of ['signed in', 'signed out']) {
+  test(`the same board without hints counts for the streak, but stays marked with hints: ${when}`, async () => {
+    const page = await openPage({ date: TODAY });
+    if (when === 'signed in') await page.server.signIn('ann');
+    await page.play(0, { hints: 2, time: 100 });
+    setNow(2026, 11, 22, 13);
+    await page.play(0, { time: 50 });
+    if (when === 'signed out') await page.server.signIn('ann');
+    assert.equal(results(page).length, 1);
+    assert.deepEqual(solutions(page).map(({ hints }) => hints), [2]);
+    await openDay(page);
+    assert.equal(figures(page)['Current streak'], '1');
+    assert.equal(page.$('day-time').textContent, '1:40 (2 hints)');
+    assert.equal(page.$('day-badge').classList.contains('earned'), false);
+    assert.equal(page.$('day-best').textContent, '0:50');
+  });
+}
+
+test('archive solves are never the day’s result', async () => {
+  const page = await openSignedIn('2026-12-20');
+  await page.play(0);
+  assert.equal(results(page).length, 0);
+  assert.deepEqual(solutions(page).map(({ dateKey, solvedOn }) => [dateKey, solvedOn]), [['2026-12-20', TODAY]]);
+  await openDay(page, '12-20');
+  assert.equal(page.$('day-badge').classList.contains('earned'), false);
+  assert.equal(page.$('day-best').textContent, '1:00');
+});
+
+test('the badge goes by when a puzzle was solved, not when it was sent', async () => {
+  const page = await openPage({ date: TODAY });
+  await page.play(0);
+  await page.play(1);
+  setNow(2026, 11, 23, 0, 10);
+  await page.server.signIn('ann');
+  assert.deepEqual(solutions(page).map(({ solvedOn }) => solvedOn), [TODAY, TODAY]);
+  await openDay(page);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(page.$('day-badge').classList.contains('earned'), true);
+    page.$('solution-next').click();
+  }
+});
+
+// --- Reading it back ------------------------------------------------------------------
+
+const addResult = ({ server }, dateKey, data) => server.records.set(`users/ann/dailyResults/${dateKey}`, { dateKey, durationMs: 90000, ...data });
+
+test('an old result without a solution still has its time', async () => {
+  const page = await openPage({ date: TODAY });
+  addResult(page, '2026-08-20');
+  await page.server.signIn('ann');
+  page.state.month = 7;
+  await openDay(page, '08-20');
+  assert.equal(page.$('day-best').textContent, '1:30');
+  assert.match(page.$('day-empty').textContent, /solution wasn’t saved/);
+});
+
+test('a result without a time doesn’t stop the day from loading', async () => {
+  const page = await openSignedIn();
+  await page.play(0, { time: 0 });
+  for (const key of page.server.records.keys()) if (key.includes('/solutions/')) page.server.records.delete(key);
+  await openDay(page);
+  assert.equal(page.$('day-time').textContent, '0:00 (no hints)');
+});
+
+test('the day stays on the same solution when the history loads late', async () => {
+  const page = await openSignedIn();
+  for (const index of [0, 1, 2]) await page.play(index);
+  page.profile.open();
+  await settle();
+  let release;
+  page.server.hold = new Promise((resolve) => { release = resolve; });
+  page.profile.open();
+  page.server.hold = null;
+  page.$('history-month').children[21].click();
+  await settle();
+  page.$('solution-next').click();
+  page.$('solution-next').click();
+  const before = page.$('day-number').textContent;
+  assert.match(page.$('day-news').textContent, /^3 of 3\. Solution #/);
+  release();
+  await settle();
+  assert.equal(page.$('day-number').textContent, before);
+  assert.match(page.$('day-news').textContent, /^3 of 3\./);
+});
+
+test('without a connection, the profile keeps its history and says so', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  page.profile.open();
+  await settle();
+  page.server.online = false;
+  await openDay(page);
+  assert.equal(figures(page).Solved, '1');
+  assert.match(page.$('player-status').textContent, /couldn’t be loaded/);
+  assert.match(page.$('day-empty').textContent, /couldn’t be loaded/);
+  assert.equal(page.$('day-empty').hidden, false);
+});
+
+test('signing in from the profile shows the solve that was just sent', async () => {
+  const page = await openPage({ date: TODAY });
+  await page.play(0);
+  page.profile.open();
+  await page.server.signIn('ann');
+  assert.equal(figures(page).Solved, '1');
+});
+
+test('drawing the calendar again keeps the focus on the same day', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  page.profile.open();
+  await settle();
+  page.profile.open();
+  page.$('history-month').children[4].focus();
+  await settle();
+  assert.equal(page.document.activeElement, page.$('history-month').children[4]);
+});
+
+test('results and the profile count the same solutions', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  await page.play(1);
+  // As if they had been found on another device.
+  page.server.hold = null;
+  const other = await openPage({ date: TODAY });
+  for (const [key, record] of page.server.records) other.server.records.set(key, record);
+  await other.server.signIn('ann');
+  await other.play(2);
+  other.results.open();
+  await settle();
+  assert.match(other.$('results-found').textContent, /^3 of /);
+  await openDay(other);
+  assert.equal(other.$('day-found').textContent, other.$('results-found').textContent);
+});
+
+test('results count this browser’s solutions while signed out', async () => {
+  const page = await openPage({ date: TODAY });
+  await page.play(0);
+  page.results.open();
+  assert.match(page.$('results-found').textContent, /^1 of /);
+  assert.equal(page.$('results-number').textContent, '#001');
+});

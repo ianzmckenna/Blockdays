@@ -159,10 +159,15 @@ const Puzzle = (() => {
     return found;
   }
 
+  const counts = new Map(); // The profile asks for the same ones again and again.
   function countSolutions(month, day) {
-    let count = 0;
-    search(dateSquares(month, day), 0, () => { count++; return false; });
-    return count;
+    const date = `${month}/${day}`;
+    if (!counts.has(date)) {
+      let count = 0;
+      search(dateSquares(month, day), 0, () => { count++; return false; });
+      counts.set(date, count);
+    }
+    return counts.get(date);
   }
 
   // Every solution for a date, as the piece on each square, "." being the date's (the same as Rules.owners).

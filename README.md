@@ -10,7 +10,7 @@ Signing in doesn't work from a file, so to use accounts, serve the `public` fold
 npx http-server public -c-1
 ```
 
-Add `?date=2026-07-04` to the address to open a past date. Progress is saved in the browser.
+Add `?date=2026-07-04` to the address to open a past date. Unfinished puzzles are saved in the browser, and so are solves, except [while signed out](#accounts).
 
 Every solution for a date has a number, such as #047, which the results and the shared text show. The numbers come from the order of `listSolutions` in [public/js/puzzle.js](public/js/puzzle.js), so changing that order, or the order of the pieces, would change numbers that players have already shared. A test checks for that.
 
@@ -32,14 +32,17 @@ Add `?lights` to the address, on your own computer, for controls over the sun, s
 
 The person icon opens the profile: Google sign-in, stats, and a calendar of past solves, with the solutions found for each day. A solution has a yellow badge if it was found on the day itself, without hints. The bars icon opens the statistics, which are only a placeholder for now. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
 
-- The first solve of a puzzle on its own day is saved with its time. Solves of past dates and repeat solves only count as solutions found.
-- Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or times. This needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`.
+- The first solve without hints of a puzzle on its own day is saved with its time, even after one with hints. Solves of past dates and repeat solves only count as solutions found.
+- A solution first found with hints stays marked that way, even if it's found again without any.
+- Each solution has the date it was solved on the player's device, which decides the badge.
+- Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or times.
+- Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`.
 - Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account. Unfinished puzzles stay in the browser.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
 ## Tests
 
-The tests cover the puzzle, the rules, saved progress, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
+The tests cover the puzzle, the rules, saved progress, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
 
 ```sh
 npm test
@@ -62,13 +65,14 @@ npm test
 - [public/js/rules.js](public/js/rules.js) - where pieces can go, and what a hint does.
 - [public/js/moves.js](public/js/moves.js) - everything a player can do to the pieces.
 - [public/js/input.js](public/js/input.js) - turns the pointer, the keyboard, and the buttons around the board into moves.
-- [public/js/board.js](public/js/board.js) - flat pictures of a solved board, for the results and the help.
+- [public/js/board.js](public/js/board.js) - flat pictures of a solved board, for the results, the profile, and the help.
 - [public/js/dialogs.js](public/js/dialogs.js) - opening and closing dialogs, the help, and the settings.
 - [public/js/results.js](public/js/results.js) - the results of a solved puzzle, and sharing them.
 - [public/js/calendars.js](public/js/calendars.js) - the month of days, and the archive.
 - [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the history of past solves, and the statistics.
 - [public/js/page.js](public/js/page.js) - small helpers for adding to the page and wording times.
 - [test](test) - the automated tests.
+- [testing](testing) - the stand-ins for the page and the account that the tests use, so they never reach a real one.
 - [public/admin](public/admin) - the lighting controls. They aren't deployed.
 - [public/pieces](public/pieces) - the piece images from the original, turned to match `PIECES` in puzzle.js, with a copy in the dark theme's colors.
 - [public/fonts](public/fonts) - the title and label fonts from the original.

@@ -1,50 +1,77 @@
 // Progress, results, and streaks, kept in this browser.
 //
 // days['2026-12-22'] = { pieces, order, elapsed, hints, done, first }
-//   first = { time, hints, on } for the first time that date was solved
+//   first = { time, hints, on } for the first time that date was solved, or the first without hints once there's one
 // found['12-22'] = the different solutions found for that date, in any year
 // pending = solves that still have to be saved to an account (see account.js)
 // signedOut = whether the player was signed out when that was last known
 //
 // While the player is signed out, new solves are kept apart in `visit`, which has the same days, found, and
 // pending. The browser drops it when the tab is closed. Signing in before then moves it in with the rest.
+//
+// Other tabs save to the same place, so every change starts from what's saved there now.
 const Store = (() => {
   const KEY = 'save-the-date';
   const read = (storage, blank) => {
     try { return { ...blank, ...JSON.parse(globalThis[storage].getItem(KEY)) }; } catch { return blank; } // Nothing saved yet, or storage is off.
   };
   const write = (storage, value) => {
-    try { globalThis[storage].setItem(KEY, JSON.stringify(value)); } catch { /* Play on without saving. */ }
+    try { globalThis[storage].setItem(KEY, JSON.stringify(value)); return true; } catch { return false; } // Play on without saving.
   };
   const noSolves = () => ({ days: {}, found: {}, pending: [] });
-  const data = read('localStorage', { ...noSolves(), seenHelp: false, signedOut: false });
+  let data = read('localStorage', { ...noSolves(), seenHelp: false, signedOut: false });
   let visit = read('sessionStorage', noSolves());
 
-  const save = () => {
-    write('localStorage', data);
+  let isSaved = true; // whether the last change could be saved. If not, this tab knows more than the browser does.
+  function change(edit) {
+    if (isSaved) data = read('localStorage', data);
+    const result = edit();
+    isSaved = write('localStorage', data);
     write('sessionStorage', visit);
-  };
+    return result;
+  }
   const allDays = () => ({ ...data.days, ...visit.days });
   const allFound = (dayKey) => [...new Set([...(data.found[dayKey] ?? []), ...(visit.found[dayKey] ?? [])])];
 
+  const withFirst = ({ first: _, ...day }, first) => (first ? { ...day, first } : day);
+  const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // The first solve without hints, or else the first one.
+  const earliest = (a, b) => (a && (!a.hints || !b || b.hints) ? a : b);
+
   // Unfinished puzzles are always kept. A solve is too, unless it was made while signed out.
+  // The game goes on changing `day`, so this keeps a copy.
   function setDay(key, day) {
-    const isKept = !data.signedOut || !day.first || data.days[key]?.first;
-    const [to, from] = isKept ? [data, visit] : [visit, data];
-    to.days[key] = day;
-    delete from.days[key];
-    save();
+    change(() => {
+      const copy = structuredClone(day);
+      const kept = data.days[key];
+      delete visit.days[key];
+      if (!data.signedOut) data.days[key] = withFirst(copy, earliest(kept?.first, copy.first));
+      else if (!copy.done) {
+        // Without what's left of an earlier solve that goes when the tab is closed.
+        data.days[key] = withFirst(copy, kept?.first);
+        if (copy.first && !isSame(copy.first, kept?.first)) visit.days[key] = copy;
+      } else if (!kept?.done) {
+        visit.days[key] = copy;
+        if (kept?.first) data.days[key] = cleared(kept);
+        else delete data.days[key];
+      }
+    });
   }
+  // The same day before any moves, still marked as solved before.
+  const cleared = (day) => ({ ...day, pieces: day.pieces.map((piece) => ({ ...piece, at: null })), order: [], elapsed: 0, hints: 0, done: false });
 
   function setSignedOut(value) {
-    data.signedOut = value;
-    if (!value) {
-      Object.assign(data.days, visit.days);
+    change(() => {
+      data.signedOut = value;
+      if (value) return;
+      for (const [key, day] of Object.entries(visit.days)) data.days[key] = withFirst(day, earliest(data.days[key]?.first, day.first));
       for (const dayKey of Object.keys(visit.found)) data.found[dayKey] = allFound(dayKey);
-      data.pending.push(...visit.pending);
-      visit = noSolves();
-    }
-    save();
+      visit.pending.forEach((solve) => addTo(data.pending, solve));
+    });
+    // If that couldn't be saved, the tab still has them after a refresh.
+    if (value || !isSaved) return;
+    visit = noSolves();
+    write('sessionStorage', visit);
   }
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -100,30 +127,45 @@ const Store = (() => {
 
   function addSolution(key, solution) {
     const dayKey = key.slice(5);
-    const isNew = !allFound(dayKey).includes(solution);
-    if (isNew) ((data.signedOut ? visit : data).found[dayKey] ??= []).push(solution);
-    return { isNew, count: allFound(dayKey).length };
+    return change(() => {
+      const isNew = !allFound(dayKey).includes(solution);
+      if (isNew) ((data.signedOut ? visit : data).found[dayKey] ??= []).push(solution);
+      return { isNew, count: allFound(dayKey).length };
+    });
   }
 
-  const sameSolve = (a, b) => a.key === b.key && a.board === b.board;
-  const pending = () => [...data.pending, ...visit.pending];
+  // The day's result is a solve of its own, even if the same board was already found with hints.
+  const sameSolve = (a, b) => a.key === b.key && a.board === b.board && Boolean(a.daily) === Boolean(b.daily);
+  function addTo(solves, solve) {
+    const isCovered = (other) => sameSolve(other, solve) || sameSolve(other, { ...solve, daily: true });
+    if (!solves.some(isCovered)) solves.push(solve);
+  }
+  function pending() {
+    const all = [...data.pending];
+    visit.pending.forEach((solve) => addTo(all, solve));
+    return all;
+  }
   function queue(solve) {
-    if (pending().some((other) => sameSolve(other, solve))) return;
-    (data.signedOut ? visit : data).pending.push(solve);
-    save();
+    change(() => {
+      const all = pending();
+      const { length } = all;
+      addTo(all, solve);
+      if (all.length > length) (data.signedOut ? visit : data).pending.push(solve);
+    });
   }
   function unqueue(solve) {
-    for (const kept of [data, visit]) kept.pending = kept.pending.filter((other) => !sameSolve(other, solve));
-    save();
+    change(() => {
+      for (const kept of [data, visit]) kept.pending = kept.pending.filter((other) => !sameSolve(other, solve));
+    });
   }
 
   return {
-    keyFor, dateFor, today, shift, lastDate, progress, streaks, addSolution, save, queue, unqueue, pending, setDay, setSignedOut,
+    keyFor, dateFor, today, shift, lastDate, progress, streaks, addSolution, queue, unqueue, pending, setDay, setSignedOut,
     day: (key) => visit.days[key] ?? data.days[key],
     foundCount: (key) => allFound(key.slice(5)).length,
     get signedOut() { return data.signedOut; },
     get seenHelp() { return data.seenHelp; },
-    set seenHelp(value) { data.seenHelp = value; save(); },
+    set seenHelp(value) { change(() => { data.seenHelp = value; }); },
   };
 })();
 

@@ -232,6 +232,103 @@ test('uploading takes a signed-out solve out of the queue too', () => {
   useSessionStorage();
   Store.setSignedOut(true);
   solveToday(Store);
-  Store.unqueue({ key: '2026-12-22', board: 'a' });
+  Store.unqueue({ key: '2026-12-22', board: 'a', daily: true });
   assert.deepEqual(Store.pending(), []);
+});
+
+test('a solve made while signed out is dropped even if earlier moves were saved', () => {
+  const Store = openStore();
+  useSessionStorage();
+  Store.setSignedOut(true);
+  const game = structuredClone(started); // The game goes on changing the same object.
+  Store.setDay('2026-12-22', game);
+  Object.assign(game, solvedOn('2026-12-22'));
+  solveToday(Store);
+  Store.setDay('2026-12-22', game);
+  assert.deepEqual(everything(Store), [true, 1, 1, 'solved']);
+  assert.deepEqual(everything(reopenInNewTab()), [false, 0, 0, '']);
+});
+
+test('an unfinished replay outlasts the signed-out solve before it', () => {
+  const Store = openStore();
+  useSessionStorage();
+  Store.setSignedOut(true);
+  solveToday(Store);
+  Store.setDay('2026-12-22', { ...started, first: solvedOn('2026-12-22').first });
+  assert.equal(reopenStore().progress('12-22'), 'solved', 'after a refresh');
+  const reopened = reopenInNewTab();
+  assert.deepEqual(reopened.day('2026-12-22'), started);
+  assert.equal(reopened.progress('12-22'), 'started');
+});
+
+test('a signed-out replay of a date that was kept leaves only the earlier solve', () => {
+  const Store = openStore();
+  useSessionStorage();
+  Store.setSignedOut(false);
+  solveToday(Store);
+  Store.setSignedOut(true);
+  const { first } = Store.day('2026-12-22');
+  Store.setDay('2026-12-22', { ...started, first });
+  Store.addSolution('2026-12-22', 'b');
+  Store.setDay('2026-12-22', { ...started, done: true, first });
+  assert.equal(Store.day('2026-12-22').done, true);
+  const reopened = reopenInNewTab();
+  assert.deepEqual(reopened.day('2026-12-22'), { ...untouched, elapsed: 0, first });
+  assert.equal(reopened.foundCount('2026-12-22'), 1);
+});
+
+test('tabs keep each other’s solves', () => {
+  const one = openStore();
+  const two = reopenStore();
+  solveToday(one);
+  two.setSignedOut(true);
+  two.setDay('2026-12-21', started);
+  assert.deepEqual(everything(reopenStore()), [true, 1, 1, 'solved']);
+  // An old copy of the same date doesn't undo the solve either.
+  two.setDay('2026-12-22', started);
+  assert.equal(reopenStore().progress('12-22'), 'solved');
+});
+
+test('a solve that was uploaded in one tab doesn’t come back from another', () => {
+  const one = openStore();
+  solveToday(one);
+  const two = reopenStore();
+  one.unqueue(one.pending()[0]);
+  two.setDay('2026-12-21', started);
+  assert.deepEqual(reopenStore().pending(), []);
+});
+
+test('signing in while the browser is out of space keeps the solve for the tab', () => {
+  let Store = openStore();
+  useSessionStorage();
+  Store.setSignedOut(true);
+  solveToday(Store);
+  const { setItem } = localStorage;
+  localStorage.setItem = () => { throw new Error('full'); };
+  Store.setSignedOut(false);
+  assert.deepEqual(everything(Store), [true, 1, 1, 'solved']);
+  Store = reopenStore();
+  assert.deepEqual(everything(Store), [true, 1, 1, 'solved'], 'after a refresh');
+  localStorage.setItem = setItem;
+  Store.setSignedOut(false);
+  assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1, 'solved']);
+});
+
+test('the day’s result waits next to the same board found with hints', () => {
+  const Store = openStore();
+  const solve = { key: '2026-12-22', board: 'a' };
+  Store.queue({ ...solve, daily: false, hints: 2 });
+  Store.queue({ ...solve, daily: true, hints: 0 });
+  Store.queue({ ...solve, daily: false, hints: 0 });
+  assert.deepEqual(Store.pending().map(({ daily }) => daily), [false, true]);
+  Store.unqueue({ ...solve, daily: false });
+  assert.deepEqual(Store.pending().map(({ daily }) => daily), [true]);
+});
+
+test('the first solve without hints takes the place of one with hints', () => {
+  const Store = openStore();
+  Store.setDay('2026-12-22', solvedOn('2026-12-22', { hints: 2 }));
+  Store.setDay('2026-12-22', solvedOn('2026-12-22', { time: 50 }));
+  Store.setDay('2026-12-22', solvedOn('2026-12-22', { time: 10, hints: 1 }));
+  assert.deepEqual(Store.day('2026-12-22').first, { time: 50, hints: 0, on: '2026-12-22' });
 });

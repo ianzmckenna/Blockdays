@@ -6,27 +6,53 @@ function createResults(state, dialogs, profile) {
   const dateText = () => Store.dateFor(state.key).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
   // Every solution for a date has a number, such as #047. listSolutions decides which.
-  function numbers() {
+  function number() {
     const solutions = listSolutions(state.month, state.day);
-    const number = solutions.indexOf(Rules.owners(state).join('')) + 1;
-    return { label: solutionLabel(number), total: solutions.length };
+    return solutionLabel(solutions.indexOf(Rules.owners(state).join('')) + 1);
   }
+
+  // With an account, this counts what's saved there, like the profile does. The solve on show may still be on its way.
+  let counts = 0;
+  let countedFor; // whose solutions were counted
+  async function drawFound() {
+    const { user } = Account;
+    const { key } = state;
+    const count = ++counts;
+    countedFor = user?.uid;
+    const total = Puzzle.countSolutions(state.month, state.day);
+    const draw = (found) => {
+      $('results-found').textContent = `${found ?? '…'} of ${total}`;
+      $('found-bar').style.setProperty('--found', (found ?? 0) / total);
+    };
+    if (!user) {
+      draw(Store.foundCount(key));
+      return;
+    }
+    draw(null);
+    const owners = Rules.owners(state).join('');
+    let found;
+    try {
+      found = (await profile.foundFor(key.slice(5))).add(owners).size;
+    } catch (error) {
+      console.warn('Couldn’t count solutions:', error);
+      found = Store.foundCount(key);
+    }
+    if (count === counts) draw(found);
+  }
+  Account.onChange(() => { if ($('results').open && Account.user?.uid !== countedFor) drawFound(); });
 
   function open() {
     const { game } = state;
-    const { label, total } = numbers();
-    const found = Store.foundCount(state.key);
     $('results-date').textContent = dateText();
     Board.draw($('results-board'), { month: state.month, day: state.day, placements: game.pieces });
     $('results-time').textContent = clockText(game.elapsed);
     $('results-time').classList.toggle('long', game.elapsed >= 3600);
     $('results-hints').textContent = hintText(game.hints);
-    $('results-number').textContent = label;
+    $('results-number').textContent = number();
     $('order').replaceChildren();
     for (const i of game.order) paint(add($('order'), 'span'), PIECES[i]);
     $('order').ariaLabel = game.order.map((i) => PIECES[i].name).join(', ');
-    $('results-found').textContent = `${found} of ${total}`;
-    $('found-bar').style.setProperty('--found', found / total);
+    drawFound();
     $('results-countdown').textContent = untilTomorrow();
     $('share').textContent = 'Share';
     profile.forgetProblem();
@@ -36,18 +62,24 @@ function createResults(state, dialogs, profile) {
 
   async function share() {
     const { elapsed, hints, order } = state.game;
-    const text = `Blockdays\n${dateText()}\n${clockText(elapsed)} (${hintText(hints)}) - ${numbers().label}\n`
+    const text = `Blockdays\n${dateText()}\n${clockText(elapsed)} (${hintText(hints)}) - ${number()}\n`
       + order.map((i) => PIECES[i].emoji).join('');
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        $('share').textContent = 'Copied!';
-        setTimeout(() => { $('share').textContent = 'Share'; }, 1800);
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (error) {
+        // The player closed it, or it's already open.
+        if (['AbortError', 'InvalidStateError'].includes(error.name)) return;
       }
-    } catch (error) {
-      if (error.name !== 'AbortError') $('share').textContent = 'Couldn’t copy';
     }
+    try {
+      await navigator.clipboard.writeText(text);
+      $('share').textContent = 'Copied!';
+    } catch {
+      $('share').textContent = 'Couldn’t copy';
+    }
+    setTimeout(() => { $('share').textContent = 'Share'; }, 1800);
   }
 
   $('share').addEventListener('click', share);

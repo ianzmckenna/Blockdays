@@ -72,22 +72,25 @@ const Account = (() => {
   //   state = 'saving', 'saved', 'known' (already in the account), or 'failed'
   //   daily = whether it was for the day's first solve, or just another solution
   const statuses = new Map();
+  let uploaded = 0; // how many solves were sent since the page opened
 
   function status(key) {
     if (!supported) return null;
     if (statuses.has(key)) return statuses.get(key);
     const waiting = Store.pending().filter((solve) => solve.key === key);
-    return waiting.length ? { state: 'waiting', daily: waiting.some((solve) => solve.daily) } : null;
+    return waiting.length ? { state: user ? 'saving' : 'waiting', daily: waiting.some((solve) => solve.daily) } : null;
   }
 
-  // `daily` marks the first solve of a puzzle, made on its own day without hints. `time` is in seconds.
-  function record({ key, owner, time, hints, daily }) {
+  // `daily` marks the first solve of a puzzle without hints, made on its own day. `time` is in seconds, and
+  // `on` is the date it was solved.
+  function record({ key, owner, time, hints, on, daily }) {
     if (!supported) return;
     Store.queue({
       key, daily,
       board: toBoard(owner),
       durationMs: Math.round(time * 1000),
       hints: Math.min(hints, 999), // the most that firestore.rules allows
+      solvedOn: on,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'local',
     });
     if (user) statuses.set(key, { state: 'saving', daily });
@@ -101,7 +104,7 @@ const Account = (() => {
   }
 
   // Resolves to whether this added anything new.
-  async function upload(uid, { key, board, durationMs, hints, timezone, daily }) {
+  async function upload(uid, { key, board, durationMs, hints, solvedOn, timezone, daily }) {
     const player = db.collection('users').doc(uid);
     const puzzleDayKey = key.slice(5);
     const [puzzleMonth, puzzleDay] = puzzleDayKey.split('-').map(Number);
@@ -109,7 +112,7 @@ const Account = (() => {
       { dateKey: key, durationMs, puzzleMonth, puzzleDay, timezone, board });
     const isDiscovery = await addOnce(
       player.collection('solutionDiscoveries').doc(puzzleDayKey).collection('solutions').doc(board.replaceAll('/', '~')),
-      { puzzleDayKey, board, dateKey: key, durationMs, ...(hints && { hints }) });
+      { puzzleDayKey, board, dateKey: key, durationMs, ...(hints && { hints }), ...(solvedOn && { solvedOn }) });
     return daily ? isFirst : isDiscovery;
   }
 
@@ -121,6 +124,7 @@ const Account = (() => {
       try {
         result = await upload(uid, solve) ? 'saved' : 'known';
         Store.unqueue(solve);
+        uploaded++;
       } catch (error) {
         console.warn('Couldn’t save a solve to the account:', error);
         result = 'failed';
@@ -138,7 +142,8 @@ const Account = (() => {
   }
 
   // --- Reading ------------------------------------------------------------------
-  const readAll = async (collection) => (await collection.orderBy('dateKey').get()).docs
+  // From the server, because without a connection the default is to say there's nothing.
+  const readAll = async (collection) => (await collection.orderBy('dateKey').get({ source: 'server' })).docs
     .map((doc) => ({ ...doc.data(), board: boardOf(doc.data()) }));
   const results = () => readAll(db.collection('users').doc(user.uid).collection('dailyResults'));
   const solutions = (puzzleDayKey) => readAll(db.collection('users').doc(user.uid)
@@ -199,5 +204,6 @@ const Account = (() => {
     onChange: (listener) => listeners.push(listener),
     get state() { return state; },
     get user() { return user; },
+    get uploaded() { return uploaded; },
   };
 })();
