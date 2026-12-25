@@ -50,7 +50,7 @@ function createDocument() {
 // An account's records, which can be added but never changed, as in firestore.rules.
 function createFirebase() {
   const records = new Map(); // by path
-  const server = { records, online: true, hold: null, user: null };
+  const server = { records, online: true, refuses: null, hold: null, user: null }; // `refuses` is a part of the paths that can't be added to
   const reach = async () => {
     await server.hold;
     if (!server.online) throw Object.assign(new Error('offline'), { code: 'unavailable' });
@@ -63,7 +63,7 @@ function createFirebase() {
       get: async () => { await reach(); return snapshot(records.get(`${at}/${id}`)); },
       set: async (data) => {
         await reach();
-        if (records.has(`${at}/${id}`)) throw new Error('permission-denied');
+        if (records.has(`${at}/${id}`) || (server.refuses && at.includes(server.refuses))) throw new Error('permission-denied');
         records.set(`${at}/${id}`, { ...data, completedAt: stamp(new Date()) });
       },
     }),
@@ -79,30 +79,32 @@ function createFirebase() {
   let tell;
   server.signIn = async (uid) => { server.user = uid ? { uid, displayName: uid } : null; tell(server.user); await settle(); };
   const firestore = Object.assign(() => ({ collection }), { FieldValue: { serverTimestamp: () => null } });
-  server.firebase = { initializeApp() {}, firestore, auth: () => ({ onAuthStateChanged: (listener) => { tell = listener; listener(null); } }) };
+  server.firebase = { initializeApp() {}, firestore, auth: () => ({ onAuthStateChanged: (listener) => { tell = listener; listener(server.user); } }) };
   return server;
 }
 
-// Opens the page. `date` is the puzzle's, such as '2026-12-22'.
-async function openPage({ date }) {
+// Opens the page. `date` is the puzzle's, such as '2026-12-22'. `before` is the page this one is a refresh of.
+async function openPage({ date, before }) {
   const document = createDocument();
-  const server = createFirebase();
+  const server = before?.server ?? createFirebase();
   const storage = () => {
     const items = new Map();
     return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
   };
-  const loaded = [];
+  const storages = before?.storages ?? { localStorage: storage(), sessionStorage: storage() };
+  const listeners = {};
+  const fire = async (type) => { listeners[type]?.forEach((listener) => listener()); await settle(); };
+  const timers = []; // { run, delay }, which only run when a test does it
   const context = vm.createContext({
     document, firebase: server.firebase, location: { protocol: 'https:', hostname: 'test' }, navigator: {},
-    localStorage: storage(), sessionStorage: storage(), matchMedia: () => ({ matches: false }),
-    addEventListener: (type, listener) => { if (type === 'load') loaded.push(listener); },
+    ...storages, matchMedia: () => ({ matches: false }),
+    addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
     Settings: { dark: false, colorsOf: () => ({}) }, Image: class {}, console: { warn() {} },
-    Date, structuredClone, setTimeout: () => 0,
+    Date, structuredClone, setTimeout: (run, delay) => timers.push({ run, delay }), clearTimeout: (id) => { if (id) timers[id - 1].isCleared = true; },
   });
   for (const name of SCRIPTS) vm.runInContext(fs.readFileSync(path.join(JS, `${name}.js`), 'utf8'), context, { filename: `${name}.js` });
   const page = vm.runInContext('({ Puzzle, Store, Account, Rules, createProfile, createResults, createMoves })', context);
-  loaded.forEach((listener) => listener());
-  await settle();
+  await fire('load');
 
   const $ = document.getElementById;
   const [, month, day] = date.split('-').map(Number);
@@ -125,7 +127,7 @@ async function openPage({ date }) {
     });
     await settle();
   }
-  return { ...page, $, document, server, state, profile, results, play };
+  return { ...page, $, document, server, storages, timers, fire, state, moves, profile, results, play };
 }
 
 module.exports = { openPage, settle };

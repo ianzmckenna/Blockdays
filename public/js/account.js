@@ -97,13 +97,16 @@ const Account = (() => {
     sync();
   }
 
+  // Resolves to whether the account has this very solve, and not an earlier one. A solve that's sent again may
+  // have been partly saved the last time.
   async function addOnce(ref, data) {
-    if ((await ref.get()).exists) return false;
+    const saved = await ref.get();
+    if (saved.exists) return saved.data().board === data.board && saved.data().durationMs === data.durationMs;
     await ref.set({ ...data, completedAt: firebase.firestore.FieldValue.serverTimestamp() });
     return true;
   }
 
-  // Resolves to whether this added anything new.
+  // Resolves to whether the solve was new to the account.
   async function upload(uid, { key, board, durationMs, hints, solvedOn, timezone, daily }) {
     const player = db.collection('users').doc(uid);
     const puzzleDayKey = key.slice(5);
@@ -116,9 +119,17 @@ const Account = (() => {
     return daily ? isFirst : isDiscovery;
   }
 
+  // Solves that couldn't be sent are tried again, less and less often, and when the connection is back.
+  const SOONEST = 5000; // in ms
+  const LATEST = 300000;
+  let retryIn = SOONEST;
+  let retry;
+
   async function uploadPending() {
+    clearTimeout(retry);
     const uid = user?.uid;
     if (!uid) return;
+    let hasFailed = false;
     for (const solve of Store.pending()) {
       let result;
       try {
@@ -128,11 +139,14 @@ const Account = (() => {
       } catch (error) {
         console.warn('Couldn’t save a solve to the account:', error);
         result = 'failed';
+        hasFailed = true;
       }
       if (user?.uid !== uid) return;
       // News about the day's first solve matters more than about later ones.
       if (solve.daily || !statuses.get(solve.key)?.daily) statuses.set(solve.key, { state: result, daily: solve.daily });
     }
+    if (hasFailed) retry = setTimeout(sync, retryIn);
+    retryIn = hasFailed ? Math.min(retryIn * 2, LATEST) : SOONEST;
   }
   // One upload at a time, so nothing is sent twice.
   let uploads = Promise.resolve();
@@ -198,6 +212,7 @@ const Account = (() => {
   }
   // Let the game appear first.
   if (supported) addEventListener('load', connect);
+  addEventListener('online', () => { if (user) sync(); });
 
   return {
     record, status, results, solutions, ownersOf, signIn, signOut,
