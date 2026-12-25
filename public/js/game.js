@@ -10,7 +10,7 @@
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Store, () => Account,
     () => Rules, () => Page, () => Board, () => createDialogs, () => createResults, () => createArchive,
-    () => createProfile, () => createMoves, () => createInput,
+    () => createProfileMotion, () => createProfile, () => createMoves, () => createInput,
   ];
   try {
     parts.forEach((part) => part());

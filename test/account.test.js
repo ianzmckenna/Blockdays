@@ -278,6 +278,23 @@ test('results and the profile count the same solutions', async () => {
   assert.equal(other.$('day-found').textContent, other.$('results-found').textContent);
 });
 
+test('results count again once the account can be reached', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  // As if that had been on another device.
+  const other = await openPage({ date: TODAY });
+  for (const [key, record] of page.server.records) other.server.records.set(key, record);
+  await other.server.signIn('ann');
+  other.server.online = false;
+  await other.play(1);
+  other.results.open();
+  await settle();
+  assert.match(other.$('results-found').textContent, /^1 of /);
+  other.server.online = true;
+  await other.fire('online');
+  assert.match(other.$('results-found').textContent, /^2 of /);
+});
+
 test('results count this browser’s solutions while signed out', async () => {
   const page = await openPage({ date: TODAY });
   await page.play(0);
@@ -359,6 +376,22 @@ test('the calendar changes when a solve arrives while it’s open', async () => 
   assert.equal(looks(page, 22), 'beaten on-time');
   await page.play(1);
   assert.equal(looks(page, 22), 'beaten hintless on-time starred');
+});
+
+test('the calendar has what the page of a day found, such as solves from another device', async () => {
+  const page = await openSignedIn();
+  await openCalendar(page);
+  const other = await openSignedIn();
+  await other.play(0, { hints: 1 });
+  for (const [key, record] of other.server.records) page.server.records.set(key, record);
+  assert.equal(looks(page, 22), '');
+  page.$('history-month').children[21].click();
+  await settle();
+  assert.match(page.$('day-found').textContent, /^1 of /);
+  assert.equal(looks(page, 22), 'beaten on-time');
+  page.$('day-back').click();
+  await openCalendar(page);
+  assert.equal(looks(page, 22), 'beaten on-time');
 });
 
 test('other months are loaded when they’re turned to, and again if that didn’t work', async () => {
