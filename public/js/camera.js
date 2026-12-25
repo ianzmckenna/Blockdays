@@ -226,21 +226,21 @@ function createCamera(canvas, layout, rendering, wake) {
     const t = (from.z - PIECE_HALF) / (from.z - HELD_Z);
     return { x: from.x + (at.x - from.x) * t, y: from.y + (at.y - from.y) * t };
   }
-  // Where a spot on the table is on the page, and how big a square is there.
+  // Where a spot on the table is on the canvas, and how big a square is there.
   function spotOf({ x, y }) {
     const area = areaOf([new THREE.Vector3(x, y, TABLE), new THREE.Vector3(x + 1, y, TABLE)]);
     return { left: area.left, top: area.top, square: area.width };
   }
-  // The box on the page around some points in the scene.
+  // The box around some points in the scene, measured from the canvas's corner, as the buttons over it are. Leave out
+  // where the canvas is: Safari counts it as shifted while zoomed in, but the buttons already shift along with it.
   function areaOf(points) {
-    const r = canvas.getBoundingClientRect();
     const xs = [];
     const ys = [];
     const p = new THREE.Vector3();
     for (const point of points) {
       p.copy(point).project(camera);
-      xs.push(r.left + ((p.x + 1) / 2) * r.width);
-      ys.push(r.top + ((1 - p.y) / 2) * r.height);
+      xs.push(((p.x + 1) / 2) * canvas.clientWidth);
+      ys.push(((1 - p.y) / 2) * canvas.clientHeight);
     }
     const left = Math.min(...xs);
     const top = Math.min(...ys);
