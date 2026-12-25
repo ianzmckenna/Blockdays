@@ -9,7 +9,30 @@ function createMoves(state, view, timer, onSolved) {
   let pivot = null; // what a piece on the board is being turned around: { piece, at, spot }, spot being where that put it
   let lastSpots = []; // where each piece last was on the board, to hold it there again
 
-  const save = () => Store.setDay(state.key, state.game);
+  let known; // the puzzle as this tab last opened or saved it
+  // Without the first solve, which signing in can change too.
+  function savedCopy() {
+    const { first: _, ...day } = Store.day(state.key) ?? {};
+    return JSON.stringify(day);
+  }
+  function save() {
+    Store.setDay(state.key, state.game);
+    known = savedCopy();
+  }
+  // Whether another tab has gone on with this puzzle since. Not if all it did was clear it.
+  function isBehind() {
+    Store.refresh();
+    const day = Store.day(state.key);
+    return Boolean(day?.order.length || day?.elapsed) && savedCopy() !== known;
+  }
+  // Every move is saved right away, so between moves there's only the time to save. That isn't worth
+  // undoing another tab's moves for.
+  function saveTime() {
+    if (!isBehind()) save();
+  }
+
+  // Signing in can change whose the first solve is.
+  Account.onChange(() => { state.game.first = Store.day(state.key)?.first ?? state.game.first; });
 
   // --- Drawing the state --------------------------------------------------------------
   function show(options = {}) {
@@ -220,6 +243,7 @@ function createMoves(state, view, timer, onSolved) {
   // Starts from a saved or new game.
   function begin(game) {
     state.game = game;
+    known = savedCopy();
     state.selected = -1;
     selectNext();
     state.drag = state.carried = null;
@@ -228,8 +252,9 @@ function createMoves(state, view, timer, onSolved) {
     view.showGhost(0, null, null);
   }
 
+  // Not during a drag, which has already looked for where its piece fits.
   function hint() {
-    if (state.game.done || !state.playing) return;
+    if (state.game.done || !state.playing || state.drag) return;
     dropCarried();
     state.game.hints++;
     const { place: next, blame } = Rules.hint(state);
@@ -266,12 +291,15 @@ function createMoves(state, view, timer, onSolved) {
     state.game.done = true;
     const owner = Rules.owners(state);
     Store.addSolution(state.key, owner.join(''));
-    const { elapsed: time, hints, first } = state.game;
+    const { elapsed: time, hints } = state.game;
+    const first = Store.day(state.key)?.first;
+    const uid = Account.user?.uid;
     const on = Store.today();
     // With hints, it only counts as a solution found, and leaves the day's result to a later solve without any.
-    const isFirst = !first || (first.hints > 0 && !hints);
+    // Each player who shares this browser has a first solve of their own.
+    const isFirst = !first || (first.uid && first.uid !== uid) || (first.hints > 0 && !hints);
     Account.record({ key: state.key, owner, time, hints, on, daily: isFirst && !hints && state.key === on });
-    if (isFirst) state.game.first = { time, hints, on };
+    state.game.first = isFirst ? { time, hints, on, ...(uid && { uid }) } : first;
     const puzzle = state.key;
     // Let the last piece land and the board reach the middle of the screen before the ripple.
     setTimeout(() => {
@@ -282,7 +310,7 @@ function createMoves(state, view, timer, onSolved) {
   }
 
   return {
-    TURNS, save, show, frameBoard, selectNext, put, pick, pickBeside, shakeBlockers, lift, undoLift, moveDrag,
+    TURNS, save, saveTime, isBehind, show, frameBoard, selectNext, put, pick, pickBeside, shakeBlockers, lift, undoLift, moveDrag,
     dropCarried, carry, overBoard, backToStage, place, toggleHover, reorient, begin, hint, resetGame,
   };
 }
