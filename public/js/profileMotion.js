@@ -1,8 +1,10 @@
-// How the profile moves: a day of the calendar grows into its page and back, and the key pops out of its arrow.
+// How the profile moves: a day of the calendar grows into its page and back, the days turn around into those of
+// another month, and the key pops out of its arrow.
 // With reduced motion, everything changes at once instead.
 function createProfileMotion() {
   const { $, add } = Page;
   const EASE = 'cubic-bezier(.3, 0, .1, 1)';
+  const EASE_OUT = 'cubic-bezier(.2, .7, .2, 1)';
 
   // Plays one set of animations at a time. The next one, or `stop`, finishes the last at once, so quick taps never wait.
   function createStage() {
@@ -25,6 +27,7 @@ function createProfileMotion() {
     return { play, stop: () => stop() };
   }
   const page = createStage();
+  const month = createStage();
   const key = createStage();
 
   // --- Between the profile and a day ------------------------------------------------------
@@ -101,6 +104,45 @@ function createProfileMotion() {
     });
   }
 
+  // --- Between months -----------------------------------------------------------------------
+  // The days turn around in a wave, with the other month on their backs. `by` is 1 for a later month, or -1 for an
+  // earlier one, which `change` shows.
+  function turnMonth(by, change) {
+    month.stop();
+    if (Settings.calm) {
+      change();
+      return;
+    }
+    const grid = $('history-month');
+    const name = $('history-name');
+    const help = $('key-open');
+    const oldGrid = grid.cloneNode(true);
+    const oldName = name.cloneNode(true);
+    const helpLeft = help.getBoundingClientRect().left;
+    change();
+    Object.assign(oldGrid.style, { top: `${grid.offsetTop}px`, left: `${grid.offsetLeft}px`, width: `${grid.offsetWidth}px` });
+
+    month.play((move, after) => {
+      for (const [old, current, className] of [[oldGrid, grid, 'old-month'], [oldName, name, 'old-name']]) {
+        old.classList.add(className);
+        old.inert = true;
+        old.ariaLive = 'off';
+        current.after(old);
+        after(() => old.remove());
+      }
+      move(oldName, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
+      move(name, { opacity: [0, 1], transform: [`translateX(${16 * by}px)`, 'none'] }, 240, { delay: 100, easing: EASE_OUT });
+      // The question mark is next to the name, which has another width now.
+      move(help, { transform: [`translateX(${helpLeft - help.getBoundingClientRect().left}px)`, 'none'] }, 340);
+
+      // From the side of the button that was pressed, and a little later in each week.
+      const delayOf = (i) => ((by > 0 ? 6 - (i % 7) : i % 7) + Math.floor(i / 7)) * 24;
+      const turned = (degrees) => ({ transform: `perspective(260px) rotateY(${degrees * by}deg)` });
+      [...oldGrid.children].forEach((day, i) => move(day, [turned(0), turned(-90)], 150, { delay: delayOf(i), easing: 'ease-in' }));
+      [...grid.children].forEach((day, i) => move(day, [turned(90), turned(0)], 190, { delay: delayOf(i) + 150, easing: EASE_OUT }));
+    });
+  }
+
   // --- The key ------------------------------------------------------------------------------
   function showKey(value) {
     key.stop();
@@ -119,5 +161,5 @@ function createProfileMotion() {
     });
   }
 
-  return { turnPage, showKey, stop() { page.stop(); key.stop(); } };
+  return { turnPage, turnMonth, showKey, stop() { page.stop(); month.stop(); key.stop(); } };
 }

@@ -87,7 +87,7 @@
 }
 :root.calm { --fade: 0s; }
 /* These ease into colors of their own, and would trail behind the page's. */
-.fading :is(.pill, .tool, .switch), .fading .switch::before { transition: none; }
+.fading :is(.pill, .tool, .switch, #history-month button), .fading .switch::before { transition: none; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -494,6 +494,8 @@ label.setting { cursor: pointer; }
 /* In the profile, a day is a calendar page: brighter without hints, with tabs if it was solved on the day itself,
    and a star if one solution was both. The key and the solutions' badges have the same pages. */
 #history-month { row-gap: 9px; margin-top: 11px; } /* leaves the tabs behind the bubble, once it's open */
+#history-month button { transition: background-color 0.2s, border-color 0.2s; } /* for solves that load late */
+#history-month.old-month { position: absolute; margin: 0; }
 .beaten { --page-color: var(--beaten); position: relative; }
 .beaten.hintless { --page-color: var(--yellow); }
 .month .beaten, .month-key span, .badge.beaten { border-color: var(--page-color); background: var(--page-color); color: var(--on-yellow); }
@@ -521,6 +523,8 @@ label.setting { cursor: pointer; }
 
 /* The key opens in a bubble over the days, from the question mark beside the month. */
 .month-title { position: relative; }
+#history-name { display: inline-block; }
+#history-name.old-name { position: absolute; top: 0; left: 50%; translate: -50%; }
 #key-open { position: absolute; top: 50%; left: 100%; translate: 0 -50%; }
 #key-open svg { width: 22px; height: 22px; margin: auto; stroke: var(--card); fill: var(--card); }
 #key-open path { fill: none; }

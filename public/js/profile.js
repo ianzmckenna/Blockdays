@@ -328,8 +328,10 @@ function createProfile(state, dialogs) {
   }
 
   const turnHistory = (by) => {
-    historyMonth = (historyMonth + by + 12) % 12;
-    drawProfile();
+    motion.turnMonth(by, () => {
+      historyMonth = (historyMonth + by + 12) % 12;
+      drawProfile();
+    });
     loadMonth();
   };
 
