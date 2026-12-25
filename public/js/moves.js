@@ -24,7 +24,7 @@ function createMoves(state, view, timer, onSolved) {
   // Makes room for the pieces below the board, or centers the board once it's solved.
   // Returns how long that takes, in ms.
   const frameBoard = (options) => view.setView(state.game.done ? 'solved' : 'play', {
-    top: document.querySelector('header').offsetHeight + 6,
+    top: document.querySelector('header').offsetHeight + 10,
     bottom: document.querySelector('footer').offsetHeight + 2,
   }, options);
 
