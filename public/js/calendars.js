@@ -7,16 +7,20 @@ const daysOf = (m) => Array.from({ length: new Date(2024, m + 1, 0).getDate() },
 // such as '12-22'. The status is the button's class, and `textOf` puts it in words.
 function drawMonth(grid, m, statusOf, onPick, textOf = (status) => status) {
   const { MONTHS } = Puzzle;
-  const focused = grid.contains(document.activeElement) && document.activeElement.dataset.day;
-  grid.replaceChildren();
-  for (const [i, dayKey] of daysOf(m).entries()) {
-    const day = i + 1;
+  const dayKeys = daysOf(m);
+  // The same month keeps its buttons, and so the player's place, and any animation they're in.
+  if (grid.children[0]?.dataset.day !== dayKeys[0]) {
+    grid.replaceChildren();
+    for (const [i, dayKey] of dayKeys.entries()) {
+      const button = Page.add(grid, 'button', '', i + 1);
+      button.dataset.day = dayKey;
+      button.addEventListener('click', () => onPick(dayKey));
+    }
+  }
+  for (const [i, dayKey] of dayKeys.entries()) {
     const status = statusOf(dayKey);
-    const button = Page.add(grid, 'button', status, day);
-    button.dataset.day = dayKey;
-    button.ariaLabel = `${MONTHS[m]} ${day}${status ? `, ${textOf(status)}` : ''}`;
-    button.addEventListener('click', () => onPick(dayKey));
-    if (dayKey === focused) button.focus(); // Drawing it again would lose the player's place.
+    grid.children[i].className = status;
+    grid.children[i].ariaLabel = `${MONTHS[m]} ${i + 1}${status ? `, ${textOf(status)}` : ''}`;
   }
 }
 

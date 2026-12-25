@@ -315,6 +315,24 @@ for (const [name, date, solves, look, text] of [
   });
 }
 
+test('turning to another month shows its days, and back again', async () => {
+  const page = await openSignedIn();
+  addResult(page, '2026-11-03');
+  await page.play(0);
+  await openCalendar(page);
+  page.$('history-back').click();
+  await settle();
+  assert.equal(page.$('history-name').textContent, 'November');
+  assert.equal(page.$('history-month').children.length, 30);
+  assert.equal(looks(page, 3), 'beaten hintless on-time starred');
+  assert.equal(looks(page, 22), '');
+  page.$('history-next').click();
+  assert.equal(page.$('history-month').children.length, 31);
+  assert.equal(looks(page, 3), '');
+  assert.equal(looks(page, 22), 'beaten hintless on-time starred');
+  assert.equal(page.$('history-month').children[21].ariaLabel, 'December 22, solved on the day without hints');
+});
+
 test('only one solution that was both gets a star, not two that were one each', async () => {
   const page = await openSignedIn();
   await page.play(0, { hints: 1 });
