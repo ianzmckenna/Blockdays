@@ -161,8 +161,6 @@
     view.settle();
     if (!state.playing) view.setView('intro', { top: 16, bottom: $('splash').offsetHeight + 8 }, { jump: true });
   };
-  // The buttons can change size just after the page does, and the board makes room for them.
-  new ResizeObserver(() => view.onLayout()).observe(document.querySelector('footer'));
 
   // --- Starting up ----------------------------------------------------------------------------------
   $('play').addEventListener('click', start);

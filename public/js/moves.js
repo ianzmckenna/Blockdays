@@ -25,7 +25,7 @@ function createMoves(state, view, timer, onSolved) {
   // Returns how long that takes, in ms.
   const frameBoard = (options) => view.setView(state.game.done ? 'solved' : 'play', {
     top: document.querySelector('header').offsetHeight + 6,
-    bottom: document.querySelector('footer').offsetHeight + 2,
+    bottom: document.querySelector('footer').offsetHeight,
   }, options);
 
   // --- Picking, placing, and removing ---------------------------------------------------

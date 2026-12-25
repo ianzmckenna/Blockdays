@@ -1,7 +1,7 @@
 // The player's view: framing the board, moving between screens, and spinning the opening screen.
 // It also converts between places on the page and in the scene.
 function createCamera(canvas, layout, rendering, wake) {
-  const { PIECE_HALF, TABLE, HELD_Z, INTRO_TOP, ROW, Z_AXIS } = layout;
+  const { PIECE_HALF, TABLE, HELD_Z, INTRO_TOP, Z_AXIS } = layout;
 
   const CAMERA_SPEED = 5.5;
   // Spinning the opening screen, in radians and seconds.
@@ -67,16 +67,19 @@ function createCamera(canvas, layout, rendering, wake) {
 
   function frameMode() {
     if (mode === 'intro') return frameBox({ left: -4.4, right: 4.4, bottom: -4.7, top: 4.2, height: INTRO_TOP }, 0.92);
-    const board = { left: -4.2, right: 4.2, bottom: -4.1, top: 4.1, height: 0.5 };
-    const play = frameBox({ ...board, bottom: ROW.y - 2 * ROW.scale }, 0.3);
-    // Once solved, there's nothing left below the board, so it takes the middle at the same size.
-    return mode === 'solved' ? frameBox(board, play.tilt, play) : play;
+    const play = frameBox(layout.playArea(), 0.3);
+    if (mode !== 'solved') return play;
+    // Once solved, there are no pieces left around the board, so it takes the middle at the same size,
+    // or a bit smaller if it has to make room for the button under it.
+    const { distance } = frameBox(layout.solvedArea(), play.tilt);
+    return frameBox(layout.solvedArea(), play.tilt, { ...play, x: 0, distance: Math.max(play.distance, distance) });
   }
 
   function relayout() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
+    layout.arrange(width, height);
     rendering.resize(width, height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -223,6 +226,11 @@ function createCamera(canvas, layout, rendering, wake) {
     const t = (from.z - PIECE_HALF) / (from.z - HELD_Z);
     return { x: from.x + (at.x - from.x) * t, y: from.y + (at.y - from.y) * t };
   }
+  // Where a spot on the table is on the page, and how big a square is there.
+  function spotOf({ x, y }) {
+    const area = areaOf([new THREE.Vector3(x, y, TABLE), new THREE.Vector3(x + 1, y, TABLE)]);
+    return { left: area.left, top: area.top, square: area.width };
+  }
   // The box on the page around some points in the scene.
   function areaOf(points) {
     const r = canvas.getBoundingClientRect();
@@ -242,7 +250,7 @@ function createCamera(canvas, layout, rendering, wake) {
   return {
     camera, setView, refit, move, setOverview,
     grabSpin, spinBy, flickSpin,
-    castFrom, pointAt, dropPoint, areaOf,
+    castFrom, pointAt, dropPoint, areaOf, spotOf,
     get mode() { return mode; },
     get slow() { return slow; },
   };
