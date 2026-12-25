@@ -9,7 +9,7 @@
   const parts = [
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Store, () => Account,
-    () => Rules, () => Page, () => createDialogs, () => createStats, () => createArchive,
+    () => Rules, () => Page, () => Board, () => createDialogs, () => createStats, () => createArchive,
     () => createProfile, () => createMoves, () => createInput,
   ];
   try {
