@@ -74,9 +74,23 @@ function createMoves(state, view, timer, onSolved) {
   // The pointer has started to move the piece it's on.
   function lift() {
     state.drag.lifted = true;
+    state.drag.before = { at: state.game.pieces[state.drag.piece].at, order: state.game.order, selected: state.selected };
+    document.body.classList.add('dragging');
     if (state.carried) lastSpots[state.carried.piece] = state.carried.at;
     state.carried = null;
     takeOff(state.drag.piece);
+  }
+
+  // Undoes a drag that was interrupted, such as by a pinch that began on a placed piece.
+  // Returns whether it could: the piece may have come from below the board, or been turned since.
+  function undoLift(piece, { at, order, selected }) {
+    if (!at || !Rules.fits(state, piece, state.game.pieces[piece].o, at)) return false;
+    state.game.pieces[piece].at = at;
+    state.game.order = order;
+    state.selected = selected;
+    save();
+    show();
+    return true;
   }
 
   // Brings the dragged piece to where the pointer is.
@@ -209,6 +223,7 @@ function createMoves(state, view, timer, onSolved) {
     state.selected = -1;
     selectNext();
     state.drag = state.carried = null;
+    document.body.classList.remove('dragging');
     lastSpots = [];
     view.showGhost(0, null, null);
   }
@@ -263,7 +278,7 @@ function createMoves(state, view, timer, onSolved) {
   }
 
   return {
-    TURNS, save, show, frameBoard, selectNext, put, pick, pickBeside, shakeBlockers, lift, moveDrag,
+    TURNS, save, show, frameBoard, selectNext, put, pick, pickBeside, shakeBlockers, lift, undoLift, moveDrag,
     dropCarried, carry, overBoard, backToStage, place, toggleHover, reorient, begin, hint, resetGame,
   };
 }

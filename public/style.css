@@ -87,6 +87,11 @@
 
 html, body { height: 100%; margin: 0; }
 
+/* Double-tapping never zooms, so quick taps on the buttons can't. Pinching zooms from anywhere, so there's
+   always a way back out, except while a piece is being dragged: a second finger may be turning it. */
+html, dialog { touch-action: manipulation; }
+body.dragging { touch-action: none; }
+
 body {
   overflow: hidden;
   background: var(--page);
@@ -110,7 +115,7 @@ body {
   height: 100%;
   display: block;
   outline: none;
-  touch-action: none;
+  touch-action: pinch-zoom; /* One finger is for the game. */
   user-select: none;
   -webkit-user-select: none;
 }
@@ -201,13 +206,24 @@ header {
 nav { justify-self: end; display: flex; gap: 2px; }
 
 footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); pointer-events: none; }
-.tools { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 52px; } /* As tall solved as playing, so the board stays the same size. */
+/* The buttons follow the size of the board, which either the width or the height of the page limits. They're 40px on
+   most phones and laptops, and down to 24px around a small board, or up to 56px around a big one. */
+.tools {
+  --board: min(93vw, 0.57 * (100dvh - 92px)); /* about how wide camera.js makes it */
+  --tool: clamp(24px, max(min(40px, 0.125 * var(--board)), 0.085 * var(--board)), 56px);
+  --gap: calc(0.45 * var(--tool));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+  height: calc(1.3 * var(--tool)); /* The same solved as playing, so the board stays the same size. */
+}
 .tool {
   flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--tool);
+  height: var(--tool);
   padding: 0;
   border: 1px solid var(--ink);
   border-radius: 999px;
@@ -215,20 +231,23 @@ footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); p
   pointer-events: auto;
   transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
 }
-.tool.hint { width: 62px; background: var(--hint); color: var(--on-yellow); }
+.tools button { position: relative; }
+/* Small buttons still take taps from a finger-sized area, which reaches halfway to the next one. */
+.tools button::after { content: ''; position: absolute; inset: min(0px, (100% - 46px) / 2) calc(var(--gap) / -2); }
+.tool.hint { width: calc(1.55 * var(--tool)); background: var(--hint); color: var(--on-yellow); }
 .no-hints .hint, .no-hints .about-hints { display: none; }
 .tool svg {
-  width: 23px;
-  height: 23px;
+  width: 57.5%;
+  height: 57.5%;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#flip-sideways svg, #flip-over svg { width: 25px; height: 25px; }
+#flip-sideways svg, #flip-over svg { width: 62.5%; height: 62.5%; }
 .tool:active:not(:disabled) { transform: scale(0.93); }
-.tool:disabled { border-color: var(--tool-off-line); color: var(--tool-off); cursor: default; }
+.tool:disabled { border-color: var(--tool-off-line); color: var(--tool-off); pointer-events: none; } /* Safari could still zoom on a disabled button. */
 @media (hover: hover) {
   .tool:not(:disabled):hover { background: var(--tool-hover); }
   .tool.hint:not(:disabled):hover { background: var(--hint-hover); }
@@ -243,10 +262,9 @@ footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); p
   border: 0;
   border-radius: 10px;
   background: none;
-  touch-action: manipulation;
 }
 body.intro #reset { visibility: hidden; }
-.tools .pill { pointer-events: auto; background: var(--card); }
+.tools .pill { min-height: min(46px, 100%); pointer-events: auto; background: var(--card); }
 .tools .pill.solid { background: var(--ink); }
 body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
 
@@ -255,7 +273,6 @@ body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
   .heading { flex-direction: column; align-items: flex-start; gap: 3px; }
   .name { font-size: 22px; }
   .date { top: 0; font-size: 13px; line-height: 1; color: var(--muted); }
-  .tools { gap: calc(8px + min(10px, 2vw)); }
   /* Five buttons only leave room for the date if they're narrower. */
   nav { gap: 0; }
   nav .icon { width: clamp(30px, 9vw, 40px); padding-inline: 0; }
@@ -268,8 +285,6 @@ body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
   nav .icon { width: 27px; }
   nav .icon svg { width: 21px; height: 21px; }
 }
-/* Below 311px the row no longer fits with a wide hint button, even with the gaps shrunk. */
-@media (max-width: 310.98px) { .tool.hint { width: 40px; } }
 
 /* Dialogs */
 dialog {
