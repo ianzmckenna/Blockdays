@@ -329,7 +329,7 @@ dialog[open] { animation: rise 0.22s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 dialog .close { position: absolute; top: 12px; right: 12px; }
 dialog h2:focus { outline: none; }
-dialog h2 { margin: 0 0 6px; padding-right: 32px; font: 700 34px/1.1 var(--display); }
+dialog h2 { margin: 0 0 6px; padding: 0 32px; font: 700 34px/1.1 var(--display); text-align: center; text-wrap: balance; }
 .lead { margin: 0 0 14px; font-size: 18px; line-height: 1.35; }
 dialog ul { margin: 0 0 18px; padding-left: 20px; }
 dialog li { margin: 5px 0; }
@@ -367,7 +367,7 @@ kbd {
 }
 #example { --cell: 30px; }
 
-.results-date { margin: 0; color: var(--muted); font-size: 17px; }
+.results-date { margin: 0; color: var(--muted); font-size: 17px; text-align: center; }
 .solve { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0; }
 .solve p { margin: 0; text-align: right; }
 .solve strong, .solve p span { display: block; }
@@ -409,8 +409,8 @@ kbd {
 .player p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
 /* The day picked in the profile, which takes the profile's place. */
 .day-title { display: flex; align-items: center; margin-bottom: 12px; }
-.day-title .icon { flex: none; margin-left: -12px; }
-.day-title h2 { margin: 0; }
+.day-title .icon { flex: none; margin: 0 4px 0 -12px; } /* takes up 32px, as much as the padding on the other side of the title */
+.day-title h2 { flex: 1; margin: 0; padding-left: 0; }
 #profile:not(.on-day) .history-day, #profile.on-day .profile-main { display: none; }
 #history-month .current:not(:focus-visible) { box-shadow: none; }
 .day-solution { margin-top: 32px; text-align: center; }
