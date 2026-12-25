@@ -73,6 +73,7 @@ function createProfile(state, dialogs) {
     historyMonth = state.month;
     historyDay = '';
     showDay(false);
+    showKey(false);
     drawProfile();
     dialogs.open('profile');
     loadHistory();
@@ -83,6 +84,15 @@ function createProfile(state, dialogs) {
   function showDay(value) {
     $('profile').classList.toggle('on-day', value);
     $('profile').setAttribute('aria-labelledby', value ? 'day-name' : 'profile-title');
+  }
+
+  // What the looks of the days in the calendar mean. It closes once the player goes on to something else.
+  function showKey(value) {
+    $('month-key').hidden = !value;
+    $('key-open').ariaExpanded = value;
+  }
+  function leaveKey({ target }) {
+    if (!$('key-open').contains(target) && !$('month-key').contains(target)) showKey(false);
   }
 
   async function loadHistory() {
@@ -324,6 +334,15 @@ function createProfile(state, dialogs) {
 
   for (const id of ['sign-in', 'saving-sign-in', 'stats-sign-in']) $(id).addEventListener('click', signIn);
   $('sign-out').addEventListener('click', () => Account.signOut());
+  $('key-open').addEventListener('click', () => showKey($('month-key').hidden));
+  $('profile').addEventListener('click', leaveKey);
+  $('profile').addEventListener('focusin', leaveKey);
+  $('profile').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || $('month-key').hidden) return;
+    e.preventDefault(); // Only the key closes, and not the profile.
+    showKey(false);
+    $('key-open').focus();
+  });
   $('history-back').addEventListener('click', () => turnHistory(-1));
   $('history-next').addEventListener('click', () => turnHistory(1));
   $('solution-back').addEventListener('click', () => turnSolution(-1));

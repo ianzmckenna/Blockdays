@@ -348,3 +348,31 @@ test('one account’s calendar isn’t shown to the next', async () => {
   await page.server.signIn('bob');
   assert.equal(looks(page, 22), '');
 });
+
+test('the calendar’s key opens and closes, without closing the profile', async () => {
+  const page = await openSignedIn();
+  await openCalendar(page);
+  const { $ } = page;
+  const press = (key) => {
+    let isPrevented = false;
+    $('profile').listeners.keydown.forEach((listener) => listener({ key, preventDefault() { isPrevented = true; } }));
+    return isPrevented;
+  };
+  assert.equal($('month-key').hidden, true);
+  assert.equal(press('Escape'), false);
+  $('key-open').click();
+  assert.equal($('month-key').hidden, false);
+  assert.equal($('key-open').ariaExpanded, true);
+  $('key-open').click();
+  assert.equal($('month-key').hidden, true);
+  $('key-open').click();
+  assert.equal(press('Escape'), true);
+  assert.equal($('month-key').hidden, true);
+  assert.equal(page.document.activeElement, $('key-open'));
+  $('key-open').click();
+  $('profile').listeners.click.forEach((listener) => listener({ target: $('history-next') }));
+  assert.equal($('month-key').hidden, true);
+  $('key-open').click();
+  await openCalendar(page);
+  assert.equal($('month-key').hidden, true);
+});
