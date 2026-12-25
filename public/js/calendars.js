@@ -4,6 +4,7 @@
 // such as '12-22'.
 function drawMonth(grid, m, statusOf, onPick) {
   const { MONTHS } = Puzzle;
+  const focused = grid.contains(document.activeElement) && document.activeElement.dataset.day;
   grid.replaceChildren();
   const days = new Date(2024, m + 1, 0).getDate(); // A leap year, to include February 29.
   for (let day = 1; day <= days; day++) {
@@ -13,6 +14,7 @@ function drawMonth(grid, m, statusOf, onPick) {
     button.dataset.day = dayKey;
     button.ariaLabel = `${MONTHS[m]} ${day}${status ? `, ${status}` : ''}`;
     button.addEventListener('click', () => onPick(dayKey));
+    if (dayKey === focused) button.focus(); // Drawing it again would lose the player's place.
   }
 }
 

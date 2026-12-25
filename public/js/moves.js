@@ -264,11 +264,13 @@ function createMoves(state, view, timer, onSolved) {
     timer.tick();
     state.game.done = true;
     const owner = Rules.owners(state);
-    state.game.isNew = Store.addSolution(state.key, owner.join('')).isNew;
+    Store.addSolution(state.key, owner.join(''));
     const { elapsed: time, hints, first } = state.game;
-    // With hints, it only counts as a solution found.
-    Account.record({ key: state.key, owner, time, hints, daily: !hints && !first && state.key === Store.today() });
-    state.game.first ??= { time: state.game.elapsed, hints: state.game.hints, on: Store.today() };
+    const on = Store.today();
+    // With hints, it only counts as a solution found, and leaves the day's result to a later solve without any.
+    const isFirst = !first || (first.hints > 0 && !hints);
+    Account.record({ key: state.key, owner, time, hints, on, daily: isFirst && !hints && state.key === on });
+    if (isFirst) state.game.first = { time, hints, on };
     const puzzle = state.key;
     // Let the last piece land and the board reach the middle of the screen before the ripple.
     setTimeout(() => {

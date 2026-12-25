@@ -484,7 +484,8 @@ label.setting { cursor: pointer; }
 
 @media (max-width: 480px) {
   dialog { padding: 26px 22px 24px; }
-  .solve .board { --cell: clamp(16px, (100vw - 200px) / 7, 26px); } /* leaves room beside it for the time */
+  .solve .board { --cell: clamp(14px, (100vw - 218px) / 7, 26px); } /* leaves room beside it for the time */
+  .stat-cards div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; }
   #sign-in { padding: 0 16px; } /* leaves room beside it for the text on a 360px screen */
 }
 
