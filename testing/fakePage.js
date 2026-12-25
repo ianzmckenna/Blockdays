@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const JS = path.join(__dirname, '../public/js');
-const SCRIPTS = ['puzzle', 'store', 'account', 'rules', 'page', 'board', 'calendars', 'results', 'profile', 'moves'];
+const SCRIPTS = ['puzzle', 'store', 'account', 'rules', 'page', 'board', 'calendars', 'results', 'profileMotion', 'profile', 'moves'];
 
 // Lets everything that's waiting for an answer go on.
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
@@ -41,6 +41,7 @@ function createDocument() {
     addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
     click() { this.listeners.click?.forEach((listener) => listener({ target: this })); }
     focus() { document.activeElement = this; }
+    scrollIntoView() {}
   }
   const byId = new Map();
   document.getElementById = (id) => byId.get(id) ?? byId.set(id, new Element()).get(id);
@@ -103,7 +104,7 @@ async function openPage({ date, before }) {
     document, firebase: server.firebase, location: { protocol: 'https:', hostname: 'test' }, navigator: {},
     ...storages, matchMedia: () => ({ matches: false }),
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
-    Settings: { dark: false, colorsOf: () => ({}) }, Image: class {}, console: { warn() {} },
+    Settings: { dark: false, calm: true, colorsOf: () => ({}) }, Image: class {}, console: { warn() {} },
     Date, structuredClone, setTimeout: (run, delay) => timers.push({ run, delay }), clearTimeout: (id) => { if (id) timers[id - 1].isCleared = true; },
   });
   for (const name of SCRIPTS) vm.runInContext(fs.readFileSync(path.join(JS, `${name}.js`), 'utf8'), context, { filename: `${name}.js` });
@@ -111,6 +112,7 @@ async function openPage({ date, before }) {
   await fire('load');
 
   const $ = document.getElementById;
+  $('month-key').hidden = true; // as in index.html
   const [, month, day] = date.split('-').map(Number);
   const state = { key: date, month: month - 1, day, game: page.Rules.blank(), playing: true, selected: -1, drag: null, carried: null };
   const dialogs = { open: (id) => { for (const other of ['profile', 'results', 'stats']) $(other).open = other === id; } };

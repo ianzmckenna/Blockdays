@@ -232,6 +232,10 @@ test('without a connection, the profile keeps its history and says so', async ()
   await settle();
   page.server.online = false;
   await openDay(page);
+  // The calendar already had this day's solutions.
+  assert.match(page.$('day-found').textContent, /^1 of /);
+  page.state.month = 7;
+  await openDay(page, '08-20');
   assert.equal(figures(page).Solved, '1');
   assert.match(page.$('player-status').textContent, /couldn’t be loaded/);
   assert.match(page.$('day-empty').textContent, /couldn’t be loaded/);
