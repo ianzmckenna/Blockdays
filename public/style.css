@@ -413,7 +413,7 @@ kbd {
 .day-title h2 { margin: 0; }
 #profile:not(.on-day) .history-day, #profile.on-day .profile-main { display: none; }
 #history-month .current:not(:focus-visible) { box-shadow: none; }
-.day-solution { text-align: center; }
+.day-solution { margin-top: 32px; text-align: center; }
 .day-solution p { margin: 0; }
 .day-picture { display: flex; align-items: center; justify-content: space-between; margin: 0 -14px 14px; }
 .day-picture .board { --cell: clamp(26px, (100vw - 154px) / 7, 34px); }
