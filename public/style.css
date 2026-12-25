@@ -415,6 +415,15 @@ kbd {
 .day-title h2 { flex: 1; margin: 0; padding-left: 0; }
 #profile:not(.on-day) .history-day, #profile.on-day .profile-main { display: none; }
 #history-month .current:not(:focus-visible) { box-shadow: none; }
+/* While one turns into the other, profileMotion.js puts copies of them over the dialog. */
+#profile.moving { overflow: hidden; }
+#profile.moving .close { z-index: 2; }
+.profile-layer { position: absolute; z-index: 1; left: 0; width: 100%; pointer-events: none; }
+.profile-layer > * { position: absolute; top: 0; width: 100%; }
+.profile-copy { overflow: hidden; }
+.profile-lifted { filter: drop-shadow(0 2px 8px rgb(0 0 0 / 0.3)); }
+.profile-lifted .profile-copy { background: var(--card); }
+.profile-tint { position: absolute; inset: 0; }
 .day-solution { margin-top: 32px; text-align: center; }
 .day-solution p { margin: 0; }
 .day-picture { display: flex; align-items: center; justify-content: space-between; margin: 0 -14px 14px; }
@@ -521,6 +530,7 @@ label.setting { cursor: pointer; }
   position: absolute;
   z-index: 1;
   inset: 50% 0 auto;
+  transform-origin: calc(100% + 20px) 16px; /* the tip of the arrow */
   filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.22)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.22));
 }
 .dark .month-key { --card: var(--soft); }
@@ -537,6 +547,7 @@ label.setting { cursor: pointer; }
 }
 .month-key ul {
   position: absolute;
+  scroll-margin: 60px 0 14px;
   top: 26px;
   left: 50%;
   translate: -50%;

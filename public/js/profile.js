@@ -3,6 +3,7 @@
 function createProfile(state, dialogs) {
   const { MONTHS, countSolutions, listSolutions, locate } = Puzzle;
   const { $, add, clockText, solutionLabel, hintText, drawFigures } = Page;
+  const motion = createProfileMotion();
   const MOST_DOTS = 8; // With more solutions than this, they're counted in words instead.
 
   // --- Signing in and saving ----------------------------------------------------------
@@ -67,13 +68,15 @@ function createProfile(state, dialogs) {
   let months = new Map(); // 'loading', 'loaded', or 'failed' for each of those months
   let monthsUploaded = 0; // how many solves had been sent to the account when they were asked for
   let uploaded = 0; // how many solves had been sent to the account when the history was last asked for
+  let keyShown = false;
+  let scrolled = 0; // how far down the profile was when a day was picked
 
   function open() {
     signInProblem = '';
     historyMonth = state.month;
     historyDay = '';
-    showDay(false);
     showKey(false);
+    showDay(false);
     drawProfile();
     dialogs.open('profile');
     loadHistory();
@@ -82,15 +85,37 @@ function createProfile(state, dialogs) {
 
   // The day takes the place of the rest of the profile.
   function showDay(value) {
+    motion.stop();
     $('profile').classList.toggle('on-day', value);
     $('profile').setAttribute('aria-labelledby', value ? 'day-name' : 'profile-title');
+  }
+
+  function openDay(dayKey) {
+    showKey(false);
+    motion.stop();
+    motion.turnPage(dayKey, true, () => {
+      scrolled = $('profile').scrollTop;
+      pickDay(dayKey);
+      showDay(true);
+      $('profile').scrollTop = 0;
+      $('day-name').focus({ preventScroll: true });
+    });
+  }
+  function closeDay() {
+    motion.turnPage(historyDay, false, () => {
+      showDay(false);
+      $('profile').scrollTop = scrolled;
+      $('history-month').querySelector('.current')?.focus({ preventScroll: true });
+    });
   }
 
   // What the looks of the days in the calendar mean. It closes once the player goes on to something else.
   // It can have the focus itself, or else pressing on it would move the focus out of it.
   function showKey(value) {
-    $('month-key').hidden = !value;
+    if (value === keyShown) return;
+    keyShown = value;
     $('key-open').ariaExpanded = value;
+    motion.showKey(value);
   }
   function leaveKey({ target }) {
     if (!$('key-open').contains(target) && !$('month-key').contains(target)) showKey(false);
@@ -169,11 +194,7 @@ function createProfile(state, dialogs) {
       solved: history.length, ...Store.streaks(new Set(history.map((result) => result.dateKey))), best: bestTime(history),
     });
     $('history-name').textContent = MONTHS[historyMonth];
-    drawMonth($('history-month'), historyMonth, lookOf, (dayKey) => {
-      showDay(true);
-      pickDay(dayKey);
-      $('day-name').focus();
-    }, (look) => LOOK_TEXTS[look]);
+    drawMonth($('history-month'), historyMonth, lookOf, openDay, (look) => LOOK_TEXTS[look]);
     drawDay();
   }
 
@@ -190,6 +211,11 @@ function createProfile(state, dialogs) {
     discoveries = solutions = null;
     solutionsProblem = false;
     shown = 0;
+    // The calendar may already have its solutions, so that its page doesn't start out empty.
+    if (months.get(historyMonth) === 'loaded') {
+      discoveries = found.get(dayKey);
+      describeDay();
+    }
     drawDay();
     loadDay();
   }
@@ -337,11 +363,11 @@ function createProfile(state, dialogs) {
 
   for (const id of ['sign-in', 'saving-sign-in', 'stats-sign-in']) $(id).addEventListener('click', signIn);
   $('sign-out').addEventListener('click', () => Account.signOut());
-  $('key-open').addEventListener('click', () => showKey($('month-key').hidden));
+  $('key-open').addEventListener('click', () => showKey(!keyShown));
   $('profile').addEventListener('click', leaveKey);
   $('profile').addEventListener('focusin', leaveKey);
   $('profile').addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || $('month-key').hidden) return;
+    if (e.key !== 'Escape' || !keyShown) return;
     e.preventDefault(); // Only the key closes, and not the profile.
     showKey(false);
     $('key-open').focus();
@@ -350,10 +376,7 @@ function createProfile(state, dialogs) {
   $('history-next').addEventListener('click', () => turnHistory(1));
   $('solution-back').addEventListener('click', () => turnSolution(-1));
   $('solution-next').addEventListener('click', () => turnSolution(1));
-  $('day-back').addEventListener('click', () => {
-    showDay(false);
-    $('history-month').querySelector('.current')?.focus();
-  });
+  $('day-back').addEventListener('click', closeDay);
 
   return { open, openStats, drawSaving, foundFor, forgetProblem: () => { signInProblem = ''; } };
 }
