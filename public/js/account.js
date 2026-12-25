@@ -6,8 +6,8 @@
 //   users/{uid}/dailyResults/{2026-12-22} = the first solve of that day's puzzle
 //   users/{uid}/solutionDiscoveries/{12-22}/solutions/{board} = each different solution
 //
-// Solves wait in Store until they're uploaded, so none are lost while signed out
-// or offline.
+// Solves wait in Store until they're uploaded, so none are lost while offline. While signed out,
+// they only wait until the tab is closed.
 const Account = (() => {
   const SDK = 'https://www.gstatic.com/firebasejs/11.9.0/';
   const CONFIG = {
@@ -77,13 +77,14 @@ const Account = (() => {
     return waiting.length ? { state: 'waiting', daily: waiting.some((solve) => solve.daily) } : null;
   }
 
-  // `daily` marks the first solve of a puzzle, made on its own day. `time` is in seconds.
-  function record({ key, owner, time, daily }) {
+  // `daily` marks the first solve of a puzzle, made on its own day without hints. `time` is in seconds.
+  function record({ key, owner, time, hints, daily }) {
     if (!supported) return;
     Store.queue({
       key, daily,
       board: toBoard(owner),
       durationMs: Math.round(time * 1000),
+      hints: Math.min(hints, 999), // the most that firestore.rules allows
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'local',
     });
     if (user) statuses.set(key, { state: 'saving', daily });
@@ -97,7 +98,7 @@ const Account = (() => {
   }
 
   // Resolves to whether this added anything new.
-  async function upload(uid, { key, board, durationMs, timezone, daily }) {
+  async function upload(uid, { key, board, durationMs, hints, timezone, daily }) {
     const player = db.collection('users').doc(uid);
     const puzzleDayKey = key.slice(5);
     const [puzzleMonth, puzzleDay] = puzzleDayKey.split('-').map(Number);
@@ -105,7 +106,7 @@ const Account = (() => {
       { dateKey: key, durationMs, puzzleMonth, puzzleDay, timezone, board });
     const isDiscovery = await addOnce(
       player.collection('solutionDiscoveries').doc(puzzleDayKey).collection('solutions').doc(board.replaceAll('/', '~')),
-      { puzzleDayKey, board, dateKey: key, durationMs });
+      { puzzleDayKey, board, dateKey: key, durationMs, ...(hints && { hints }) });
     return daily ? isFirst : isDiscovery;
   }
 
@@ -177,6 +178,7 @@ const Account = (() => {
       auth.onAuthStateChanged((nextUser) => {
         state = 'ready';
         user = nextUser;
+        Store.setSignedOut(!user);
         statuses.clear();
         sync();
       });
