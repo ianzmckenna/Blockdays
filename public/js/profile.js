@@ -63,6 +63,9 @@ function createProfile(state, dialogs) {
   let shown = 0; // which of them is on show
   let historyLoads = 0; // to tell the latest load from earlier ones that took longer
   let dayLoads = 0;
+  let found = new Map(); // what the account has about the solutions found for each day, for the months loaded so far
+  let months = new Map(); // 'loading', 'loaded', or 'failed' for each of those months
+  let monthsUploaded = 0; // how many solves had been sent to the account when they were asked for
   let uploaded = 0; // how many solves had been sent to the account when the history was last asked for
 
   function open() {
@@ -73,6 +76,7 @@ function createProfile(state, dialogs) {
     drawProfile();
     dialogs.open('profile');
     loadHistory();
+    loadMonth();
   }
 
   // The day takes the place of the rest of the profile.
@@ -95,11 +99,49 @@ function createProfile(state, dialogs) {
     drawProfile();
   }
 
+  // The solutions for each day of the month on show, for the calendar. They're saved by day, so there's no asking
+  // for them all at once. A month is only asked for again after solves were sent, or if it didn't work.
+  async function loadMonth() {
+    const { user } = Account;
+    if (!user) return;
+    if (monthsUploaded !== Account.uploaded) months = new Map();
+    monthsUploaded = Account.uploaded;
+    const round = months;
+    const month = historyMonth;
+    if (['loading', 'loaded'].includes(round.get(month))) return;
+    round.set(month, 'loading');
+    const dayKeys = daysOf(month);
+    let loaded = null;
+    try { loaded = await Promise.all(dayKeys.map(Account.solutions)); } catch (error) { console.warn('Couldn’t load the calendar:', error); }
+    if (round !== months || Account.user?.uid !== user.uid) return;
+    round.set(month, loaded ? 'loaded' : 'failed');
+    loaded?.forEach((records, i) => found.set(dayKeys[i], records));
+    drawProfile();
+  }
+
+  // How a day looks in the calendar, as classes: 'beaten' once it's solved, with 'hintless' and 'on-time' for each
+  // that any solution was, and 'starred' if one was both.
+  function lookOf(dayKey) {
+    const records = found.get(dayKey) ?? [];
+    // The account only has results for puzzles solved on their own day, without hints.
+    const isStarred = resultsOf(history, dayKey).length > 0 || records.some((record) => !record.hints && isOnTime(record));
+    if (isStarred) return 'beaten hintless on-time starred';
+    if (!records.length) return '';
+    return ['beaten', records.some((record) => !record.hints) && 'hintless', records.some(isOnTime) && 'on-time'].filter(Boolean).join(' ');
+  }
+  const LOOK_TEXTS = {
+    beaten: 'solved',
+    'beaten hintless': 'solved without hints',
+    'beaten on-time': 'solved on the day',
+    'beaten hintless on-time': 'solved on the day, and without hints',
+    'beaten hintless on-time starred': 'solved on the day without hints',
+  };
+
   function drawProfile() {
     const { user } = Account;
     $('player-name').textContent = user ? user.displayName || user.email || 'Player' : 'Signed out';
     $('player-status').textContent = !user ? accountText('Sign in to keep your solves, streaks, and solutions.')
-      : historyProblem ? 'Your history couldn’t be loaded.'
+      : historyProblem || months.get(historyMonth) === 'failed' ? 'Your history couldn’t be loaded.'
         : !history ? 'Loading your history…' : user.email || 'Signed in with Google';
     $('sign-in').hidden = !canSignIn();
     $('sign-out').hidden = !user;
@@ -113,12 +155,11 @@ function createProfile(state, dialogs) {
       solved: history.length, ...Store.streaks(new Set(history.map((result) => result.dateKey))), best: bestTime(history),
     });
     $('history-name').textContent = MONTHS[historyMonth];
-    const solved = new Set(history.map((result) => result.dateKey.slice(5)));
-    drawMonth($('history-month'), historyMonth, (dayKey) => (solved.has(dayKey) ? 'solved' : ''), (dayKey) => {
+    drawMonth($('history-month'), historyMonth, lookOf, (dayKey) => {
       showDay(true);
       pickDay(dayKey);
       $('day-name').focus();
-    });
+    }, (look) => LOOK_TEXTS[look]);
     drawDay();
   }
 
@@ -177,7 +218,7 @@ function createProfile(state, dialogs) {
         owners,
         time: (hints ? null : bestTime([...wins, ...found.filter((record) => !record.hints)])) ?? (first.durationMs / 1000 || 0),
         hints,
-        onTime: !hints && (wins.length > 0 || found.some((record) => !record.hints && solvedOn(record) === record.dateKey)),
+        onTime: !hints && (wins.length > 0 || found.some((record) => !record.hints && isOnTime(record))),
       };
     }).filter(({ number }) => number).sort((a, b) => b.onTime - a.onTime);
   }
@@ -187,6 +228,7 @@ function createProfile(state, dialogs) {
     const saved = record.completedAt?.toDate?.();
     return record.solvedOn ?? (saved && Store.keyFor(saved));
   }
+  const isOnTime = (record) => solvedOn(record) === record.dateKey;
 
   // The different solutions the account has for a day, as the piece on each square.
   async function foundFor(dayKey) {
@@ -249,6 +291,7 @@ function createProfile(state, dialogs) {
   const turnHistory = (by) => {
     historyMonth = (historyMonth + by + 12) % 12;
     drawProfile();
+    loadMonth();
   };
 
   function drawAccount() {
@@ -264,10 +307,16 @@ function createProfile(state, dialogs) {
       historyDay = '';
       historyProblem = false;
       signInProblem = '';
-      if ($('profile').open) loadHistory();
+      found = new Map();
+      months = new Map();
+      if ($('profile').open) {
+        loadHistory();
+        loadMonth();
+      }
     } else if ($('profile').open && Account.uploaded !== uploaded) {
       // A solve that was still being sent has arrived.
       loadHistory();
+      loadMonth();
       if (historyDay) loadDay();
     }
     drawAccount();

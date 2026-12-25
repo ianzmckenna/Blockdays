@@ -264,3 +264,87 @@ test('results count this browser’s solutions while signed out', async () => {
   assert.match(page.$('results-found').textContent, /^1 of /);
   assert.equal(page.$('results-number').textContent, '#001');
 });
+
+// --- The profile's calendar -----------------------------------------------------------
+
+const looks = ({ $ }, day) => {
+  const button = $('history-month').children[day - 1];
+  return ['beaten', 'hintless', 'on-time', 'starred'].filter((name) => button.classList.contains(name)).join(' ');
+};
+const openCalendar = async (page) => {
+  page.profile.open();
+  await settle();
+};
+const ARCHIVED = '2026-12-20';
+
+for (const [name, date, solves, look, text] of [
+  ['with hints on another day', ARCHIVED, [{ hints: 1 }], 'beaten', 'solved'],
+  ['without hints on another day', ARCHIVED, [{}], 'beaten hintless', 'solved without hints'],
+  ['with hints on the day', TODAY, [{ hints: 1 }], 'beaten on-time', 'solved on the day'],
+  ['without hints on the day', TODAY, [{}], 'beaten hintless on-time starred', 'solved on the day without hints'],
+]) {
+  test(`a day solved ${name} looks like it in the calendar`, async () => {
+    const page = await openSignedIn(date);
+    for (const [i, solve] of solves.entries()) await page.play(i, solve);
+    await openCalendar(page);
+    const day = Number(date.slice(8));
+    assert.equal(looks(page, day), look);
+    assert.equal(page.$('history-month').children[day - 1].ariaLabel, `December ${day}, ${text}`);
+    assert.equal(looks(page, 5), '');
+  });
+}
+
+test('only one solution that was both gets a star, not two that were one each', async () => {
+  const page = await openSignedIn();
+  await page.play(0, { hints: 1 });
+  setNow(2026, 11, 24, 12);
+  await page.play(1);
+  await openCalendar(page);
+  assert.equal(looks(page, 22), 'beaten hintless on-time');
+  assert.equal(page.$('history-month').children[21].ariaLabel, 'December 22, solved on the day, and without hints');
+});
+
+test('an old result without a solution gets a star', async () => {
+  const page = await openPage({ date: TODAY });
+  addResult(page, '2025-12-03');
+  await page.server.signIn('ann');
+  await openCalendar(page);
+  assert.equal(looks(page, 3), 'beaten hintless on-time starred');
+});
+
+test('the calendar changes when a solve arrives while it’s open', async () => {
+  const page = await openSignedIn();
+  await openCalendar(page);
+  assert.equal(looks(page, 22), '');
+  await page.play(0, { hints: 1 });
+  assert.equal(looks(page, 22), 'beaten on-time');
+  await page.play(1);
+  assert.equal(looks(page, 22), 'beaten hintless on-time starred');
+});
+
+test('other months are loaded when they’re turned to, and again if that didn’t work', async () => {
+  const page = await openSignedIn('2026-11-30');
+  await page.play(0);
+  page.state.month = 11;
+  await openCalendar(page);
+  page.server.online = false;
+  page.$('history-back').click();
+  await settle();
+  assert.equal(page.$('history-name').textContent, 'November');
+  assert.equal(looks(page, 30), '');
+  assert.match(page.$('player-status').textContent, /couldn’t be loaded/);
+  page.server.online = true;
+  page.$('history-next').click();
+  page.$('history-back').click();
+  await settle();
+  assert.equal(looks(page, 30), 'beaten hintless');
+  assert.doesNotMatch(page.$('player-status').textContent, /couldn’t be loaded/);
+});
+
+test('one account’s calendar isn’t shown to the next', async () => {
+  const page = await openSignedIn();
+  await page.play(0, { hints: 1 });
+  await openCalendar(page);
+  await page.server.signIn('bob');
+  assert.equal(looks(page, 22), '');
+});
