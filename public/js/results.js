@@ -14,6 +14,7 @@ function createResults(state, dialogs, profile) {
   // With an account, this counts what's saved there, like the profile does. The solve on show may still be on its way.
   let counts = 0;
   let countedFor; // whose solutions were counted
+  let hasFailed = false; // whether that only counted this browser's, because the account couldn't be reached
   async function drawFound() {
     const { user } = Account;
     const { key } = state;
@@ -24,22 +25,28 @@ function createResults(state, dialogs, profile) {
       $('results-found').textContent = `${found ?? '…'} of ${total}`;
       $('found-bar').style.setProperty('--found', (found ?? 0) / total);
     };
+    const isRetry = hasFailed;
+    hasFailed = false;
     if (!user) {
       draw(Store.foundCount(key));
       return;
     }
-    draw(null);
+    if (!isRetry) draw(null);
     const owners = Rules.owners(state).join('');
     let found;
+    let isCounted = true;
     try {
       found = (await profile.foundFor(key.slice(5))).add(owners).size;
     } catch (error) {
       console.warn('Couldn’t count solutions:', error);
       found = Store.foundCount(key);
+      isCounted = false;
     }
-    if (count === counts) draw(found);
+    if (count !== counts) return;
+    draw(found);
+    hasFailed = !isCounted;
   }
-  Account.onChange(() => { if ($('results').open && Account.user?.uid !== countedFor) drawFound(); });
+  Account.onChange(() => { if ($('results').open && (hasFailed || Account.user?.uid !== countedFor)) drawFound(); });
 
   function open() {
     const { game } = state;
@@ -52,6 +59,7 @@ function createResults(state, dialogs, profile) {
     $('order').replaceChildren();
     for (const i of game.order) paint(add($('order'), 'span'), PIECES[i]);
     $('order').ariaLabel = game.order.map((i) => PIECES[i].name).join(', ');
+    hasFailed = false;
     drawFound();
     $('results-countdown').textContent = untilTomorrow();
     $('share').textContent = 'Share';

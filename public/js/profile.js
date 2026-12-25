@@ -224,13 +224,14 @@ function createProfile(state, dialogs) {
   async function loadDay() {
     const { user } = Account;
     const load = ++dayLoads;
-    let found = null;
-    try { found = await Account.solutions(historyDay); } catch (error) { console.warn('Couldn’t load solutions:', error); }
+    let records = null;
+    try { records = await Account.solutions(historyDay); } catch (error) { console.warn('Couldn’t load solutions:', error); }
     if (load !== dayLoads || !historyDay || !user || Account.user?.uid !== user.uid) return;
-    solutionsProblem = !found && !discoveries;
-    discoveries = found ?? discoveries;
+    solutionsProblem = !records && !discoveries;
+    discoveries = records ?? discoveries;
+    if (records) found.set(historyDay, records); // The calendar may have older ones.
     describeDay();
-    drawDay();
+    drawProfile();
   }
 
   // Stays on the same solution, even if others were added.
