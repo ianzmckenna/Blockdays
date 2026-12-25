@@ -132,21 +132,6 @@ test('the longest streak can be an old one, over a new year', () => {
   assert.deepEqual(Store.streaks(solved), { streak: 1, longest: 3 });
 });
 
-test('stats leave late solves out of streaks, and hints out of the best time', () => {
-  const Store = openStore({ days: {
-    '2026-12-22': solvedOn('2026-12-22', { time: 90 }),
-    '2026-12-21': solvedOn('2026-12-22', { time: 70 }), // a day late
-    '2026-12-20': solvedOn('2026-12-20', { time: 10, hints: 1 }),
-    '2026-12-19': started,
-  } });
-  assert.deepEqual(Store.stats(), { solved: 3, streak: 1, longest: 1, best: 70 });
-});
-
-test('there is no best time before the first solve without hints', () => {
-  assert.equal(openStore().stats().best, null);
-  assert.equal(openStore({ days: { '2026-12-22': solvedOn('2026-12-22', { hints: 2 }) } }).stats().best, null);
-});
-
 test('the same solution counts once, in any year', () => {
   const Store = openStore();
   assert.deepEqual(Store.addSolution('2025-12-22', 'a'), { isNew: true, count: 1 });

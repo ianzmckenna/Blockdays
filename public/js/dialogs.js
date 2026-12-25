@@ -1,5 +1,5 @@
-// The dialogs over the board: opening and closing them, the help, the settings, and the statistics.
-// The archive is in calendars.js, and the profile in profile.js.
+// The dialogs over the board: opening and closing them, the help, and the settings.
+// The results are in results.js, the archive in calendars.js, and the profile and statistics in profile.js.
 
 // `timer` stops while a dialog is open.
 function createDialogs(timer) {
@@ -46,60 +46,4 @@ function createDialogs(timer) {
   drawSettings();
 
   return { open, close };
-}
-
-// The statistics, which also show the result of a solved puzzle.
-function createStats(state, dialogs, profile) {
-  const { MONTHS, PIECES, countSolutions } = Puzzle;
-  const { $, add, paint, plural, clockText, drawFigures } = Page;
-
-  function open() {
-    const stats = Store.stats();
-    const done = state.game.done;
-    $('stats-title').textContent = done ? 'Puzzle solved!' : 'Statistics';
-    const total = countSolutions(state.month, state.day);
-    const found = Store.foundCount(state.key);
-    $('stats-lead').textContent = done
-      ? `You solved ${MONTHS[state.month]} ${state.day} in ${clockText(state.game.elapsed)} with ${state.game.hints ? plural(state.game.hints, 'hint') : 'no hints'}. `
-        + (found === total ? `That’s all ${plural(total, 'solution')} for this date!` : `${state.game.isNew ? 'You’ve now found' : 'You’d seen that one before. You’ve found'} ${found} of its ${total} solutions.`)
-      : `${MONTHS[state.month]} ${state.day} has ${total} solutions. You’ve found ${found || 'none'}${found ? '' : ' so far'}.`;
-    drawFigures($('stats-row'), stats, 'Best without hints', stats.best);
-    $('order').replaceChildren();
-    $('order').hidden = !done;
-    if (done) {
-      add($('order'), 'b', '', 'Your order');
-      state.game.order.forEach((i) => { paint(add($('order'), 'span'), PIECES[i]); });
-    }
-    $('share').hidden = !done;
-    profile.forgetProblem();
-    profile.drawSaving();
-    countdown();
-    dialogs.open('stats');
-  }
-
-  function countdown() {
-    const now = new Date();
-    const left = Math.max(0, (new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000);
-    $('countdown').textContent = `Next puzzle in ${Math.floor(left / 3600)}h ${Math.floor(left / 60) % 60}m`;
-  }
-
-  async function share() {
-    const date = Store.dateFor(state.key).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-    const text = `Blockdays\n${date}\n${clockText(state.game.elapsed)}, ${state.game.hints ? plural(state.game.hints, 'hint') : 'no hints'}\n`
-      + state.game.order.map((i) => PIECES[i].emoji).join('');
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        $('share').textContent = 'Copied!';
-        setTimeout(() => { $('share').textContent = 'Share'; }, 1800);
-      }
-    } catch (error) {
-      if (error.name !== 'AbortError') $('share').textContent = 'Couldn’t copy';
-    }
-  }
-
-  $('share').addEventListener('click', share);
-
-  return { open };
 }

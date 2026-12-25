@@ -98,13 +98,6 @@ const Store = (() => {
     return { streak, longest };
   }
 
-  function stats() {
-    const solved = Object.entries(allDays()).filter(([, day]) => day.first);
-    const onTime = new Set(solved.filter(([key, day]) => day.first.on === key).map(([key]) => key));
-    const times = solved.filter(([, day]) => !day.first.hints).map(([, day]) => day.first.time);
-    return { solved: solved.length, ...streaks(onTime), best: times.length ? Math.min(...times) : null };
-  }
-
   function addSolution(key, solution) {
     const dayKey = key.slice(5);
     const isNew = !allFound(dayKey).includes(solution);
@@ -125,7 +118,7 @@ const Store = (() => {
   }
 
   return {
-    keyFor, dateFor, today, shift, lastDate, progress, streaks, stats, addSolution, save, queue, unqueue, pending, setDay, setSignedOut,
+    keyFor, dateFor, today, shift, lastDate, progress, streaks, addSolution, save, queue, unqueue, pending, setDay, setSignedOut,
     day: (key) => visit.days[key] ?? data.days[key],
     foundCount: (key) => allFound(key.slice(5)).length,
     get signedOut() { return data.signedOut; },
