@@ -12,6 +12,8 @@ npx http-server public -c-1
 
 Add `?date=2026-07-04` to the address to open a past date. Progress is saved in the browser.
 
+Every solution for a date has a number, such as #047, which the results and the shared text show. The numbers come from the order of `listSolutions` in [public/js/puzzle.js](public/js/puzzle.js), so changing that order, or the order of the pieces, would change numbers that players have already shared. A test checks for that.
+
 Drag or flick the opening screen to spin the board. `SPIN` in [public/js/camera.js](public/js/camera.js) sets how that feels.
 
 ## Settings
@@ -28,11 +30,11 @@ Add `?lights` to the address, on your own computer, for controls over the sun, s
 
 ## Accounts
 
-The person icon opens the profile: Google sign-in, stats, and a calendar of past solves. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
+The person icon opens the profile: Google sign-in, stats, and a calendar of past solves, with the solutions found for each day. A solution has a yellow badge if it was found on the day itself, without hints. The bars icon opens the statistics, which are only a placeholder for now. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
 
 - The first solve of a puzzle on its own day is saved with its time. Solves of past dates and repeat solves only count as solutions found.
-- Solves that used a hint aren't saved, since the saved records have no place to note it.
-- Solves made while signed out are kept in the browser, and saved at the next sign-in.
+- Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or times. This needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`.
+- Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account. Unfinished puzzles stay in the browser.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
 ## Tests
@@ -60,12 +62,15 @@ npm test
 - [public/js/rules.js](public/js/rules.js) - where pieces can go, and what a hint does.
 - [public/js/moves.js](public/js/moves.js) - everything a player can do to the pieces.
 - [public/js/input.js](public/js/input.js) - turns the pointer, the keyboard, and the buttons around the board into moves.
-- [public/js/dialogs.js](public/js/dialogs.js) - opening and closing dialogs, the help, the settings, and the statistics.
+- [public/js/board.js](public/js/board.js) - flat pictures of a solved board, for the results and the help.
+- [public/js/dialogs.js](public/js/dialogs.js) - opening and closing dialogs, the help, and the settings.
+- [public/js/results.js](public/js/results.js) - the results of a solved puzzle, and sharing them.
 - [public/js/calendars.js](public/js/calendars.js) - the month of days, and the archive.
-- [public/js/profile.js](public/js/profile.js) - the account screens: signing in, and the history of past solves.
+- [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the history of past solves, and the statistics.
 - [public/js/page.js](public/js/page.js) - small helpers for adding to the page and wording times.
 - [test](test) - the automated tests.
 - [public/admin](public/admin) - the lighting controls. They aren't deployed.
+- [public/pieces](public/pieces) - the piece images from the original, turned to match `PIECES` in puzzle.js, with a copy in the dark theme's colors.
 - [public/fonts](public/fonts) - the title and label fonts from the original.
 - [public/vendor/three.min.js](public/vendor/three.min.js) - three.js r187, wrapped as a plain script so that no server is needed.
 - [public/preview.png](public/preview.png) - the picture shown when the site is shared as a link.
@@ -85,7 +90,7 @@ Solutions are stored as board strings: one character per cell, with rows separat
 
 The solution generator writes one metadata document per recurring puzzle day at `puzzleSolutions/{MM-DD}`. The game doesn't read it, since it counts solutions itself. The solutions themselves are a list of board strings in `puzzleSolutions/{MM-DD}/solutions/all`, which clients cannot read.
 
-Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record remains the immutable first completion time for that calendar year. Later replay attempts can add unique discoveries without replacing that first time.
+Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record remains the immutable first completion time for that calendar year. A discovery that used hints also has their number, as `hints`. Later replay attempts can add unique discoveries without replacing that first time.
 
 ## Deploying to Firebase Hosting
 

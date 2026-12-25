@@ -9,7 +9,7 @@
   const parts = [
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Store, () => Account,
-    () => Rules, () => Page, () => Board, () => createDialogs, () => createStats, () => createArchive,
+    () => Rules, () => Page, () => Board, () => createDialogs, () => createResults, () => createArchive,
     () => createProfile, () => createMoves, () => createInput,
   ];
   try {
@@ -74,12 +74,12 @@
   // --- Parts --------------------------------------------------------------------------------------
   const dialogs = createDialogs(timer);
   const profile = createProfile(state, dialogs);
-  const stats = createStats(state, dialogs, profile);
+  const results = createResults(state, dialogs, profile);
   const archive = createArchive(state, dialogs, (key) => {
     load(key);
     start();
   });
-  const moves = createMoves(state, view, timer, stats.open);
+  const moves = createMoves(state, view, timer, results.open);
   createInput(state, view, moves, canvas);
   Settings.onChange(view.restyle);
 
@@ -165,12 +165,12 @@
   // --- Starting up ----------------------------------------------------------------------------------
   $('play').addEventListener('click', start);
   $('go-back').addEventListener('click', goBack);
-  $('results').addEventListener('click', stats.open);
+  $('open-results').addEventListener('click', results.open);
   $('open-help').addEventListener('click', () => dialogs.open('help'));
-  $('open-stats').addEventListener('click', stats.open);
+  $('open-stats').addEventListener('click', profile.openStats);
   $('open-profile').addEventListener('click', profile.open);
   $('open-settings').addEventListener('click', () => dialogs.open('settings'));
-  for (const id of ['splash-archive', 'stats-archive']) $(id).addEventListener('click', archive.open);
+  for (const id of ['splash-archive', 'results-archive']) $(id).addEventListener('click', archive.open);
 
   // ?date=2026-07-04 opens a past puzzle.
   const asked = new URLSearchParams(location.search).get('date');

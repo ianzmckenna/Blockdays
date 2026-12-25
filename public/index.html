@@ -48,14 +48,14 @@
     </div>
     <div id="timer" role="timer" aria-label="Time played">0:00</div>
     <nav>
+      <button class="icon" id="open-stats" aria-label="Statistics" title="Statistics">
+        <svg viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="3.25" y="11.25" width="3.5" height="10" rx="0.9"/><rect x="10.25" y="2.75" width="3.5" height="18.5" rx="0.9"/><rect x="17.25" y="7.25" width="3.5" height="14" rx="0.9"/></g></svg>
+      </button>
       <button class="icon" id="open-profile" aria-label="Profile" title="Profile">
         <svg viewBox="0 0 24 24"><path d="M12 2.25a5.14 5.14 0 1 1 0 10.28 5.14 5.14 0 0 1 0-10.28zM10.78 13.67h2.44a7.35 7.35 0 0 1 7.35 7.35c0 .41-.33.73-.73.73H4.16c-.4 0-.73-.32-.73-.73a7.35 7.35 0 0 1 7.35-7.35z" fill="currentColor" stroke="none"/></svg>
       </button>
       <button class="icon" id="open-settings" aria-label="Settings" title="Settings">
         <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z" fill="currentColor" stroke="none"/></svg>
-      </button>
-      <button class="icon" id="open-stats" aria-label="Statistics" title="Statistics">
-        <svg viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="3.25" y="11.25" width="3.5" height="10" rx="0.9"/><rect x="10.25" y="2.75" width="3.5" height="18.5" rx="0.9"/><rect x="17.25" y="7.25" width="3.5" height="14" rx="0.9"/></g></svg>
       </button>
       <button class="icon" id="open-help" aria-label="How to play" title="How to play">
         <svg viewBox="0 0 24 24"><path d="M12 2.25a9.75 9.75 0 1 0 0 19.5 9.75 9.75 0 0 0 0-19.5zM12 6a1.125 1.125 0 1 1 0 2.25A1.125 1.125 0 0 1 12 6zM9.75 10.13l3-.38v6.38l1.88.37v1.13H9.38V16.5l1.87-.37v-4.88h-1.5z" fill="currentColor" fill-rule="evenodd" stroke="none"/></svg>
@@ -85,7 +85,7 @@
       </button>
     </div>
     <div class="tools solved">
-      <button id="results" class="pill solid">See results</button>
+      <button id="open-results" class="pill solid">See results</button>
     </div>
   </footer>
 
@@ -105,43 +105,84 @@
     <p class="caption keyboard"><span><kbd>1</kbd>–<kbd>8</kbd> or <kbd>←</kbd><kbd>→</kbd> pick a piece</span> <span><kbd>Q</kbd><kbd>E</kbd> rotate</span> <span><kbd>A</kbd><kbd>D</kbd> flip left or right</span> <span><kbd>W</kbd><kbd>S</kbd> flip forward or backward</span> <span><kbd>Space</kbd> hold over the board or put back</span> <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move over the board</span> <span><kbd>Enter</kbd> place</span> <span><kbd>Esc</kbd> put back</span> <span><kbd>R</kbd> reset</span></p>
   </dialog>
 
-  <dialog id="stats" aria-labelledby="stats-title">
+  <dialog id="results" aria-labelledby="results-title">
     <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
-    <h2 id="stats-title" tabindex="-1" autofocus>Statistics</h2>
-    <p id="stats-lead" class="lead"></p>
-    <dl id="stats-row" class="stats-row"></dl>
-    <div id="order" class="order" aria-hidden="true"></div>
+    <h2 id="results-title" tabindex="-1" autofocus>Puzzle solved!</h2>
+    <p id="results-date" class="results-date"></p>
+    <div class="solve">
+      <div id="results-board" class="board" role="img" aria-label="Your solution"></div>
+      <p><strong id="results-time"></strong><span id="results-hints"></span></p>
+    </div>
+    <dl class="results-rows">
+      <div><dt>Solution</dt><dd id="results-number"></dd></div>
+      <div><dt>Your order</dt><dd id="order" class="order" role="img"></dd></div>
+      <div><dt>Found for this date</dt><dd id="results-found"></dd></div>
+    </dl>
+    <div id="found-bar" class="found-bar" aria-hidden="true"></div>
     <div id="saving" class="saving">
       <p id="saving-status" role="status"></p>
       <button id="saving-sign-in" class="pill">Save with Google</button>
     </div>
     <div class="dialog-buttons">
       <button id="share" class="pill solid">Share</button>
-      <button id="stats-archive" class="pill">Archive</button>
+      <button id="results-archive" class="pill">Archive</button>
     </div>
-    <p id="countdown" class="caption"></p>
+    <p id="results-countdown" class="caption"></p>
+  </dialog>
+
+  <dialog id="stats" aria-labelledby="stats-title">
+    <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+    <h2 id="stats-title" tabindex="-1" autofocus>Statistics</h2>
+    <p id="stats-lead" class="lead" role="status"></p>
+    <button id="stats-sign-in" class="pill solid">Sign in with Google</button>
   </dialog>
 
   <dialog id="profile" aria-labelledby="profile-title">
     <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
-    <h2 id="profile-title" tabindex="-1" autofocus>Profile</h2>
-    <div class="player">
-      <div>
-        <strong id="player-name"></strong>
-        <p id="player-status" role="status"></p>
+    <div class="profile-main">
+      <h2 id="profile-title" tabindex="-1" autofocus>Profile</h2>
+      <div class="player">
+        <div>
+          <strong id="player-name"></strong>
+          <p id="player-status" role="status"></p>
+        </div>
+        <button id="sign-in" class="pill solid">Sign in with Google</button>
+        <button id="sign-out" class="pill">Sign out</button>
       </div>
-      <button id="sign-in" class="pill solid">Sign in with Google</button>
-      <button id="sign-out" class="pill">Sign out</button>
+      <div id="history">
+        <dl id="history-stats" class="stat-cards"></dl>
+        <div class="pager">
+          <button class="icon" id="history-back" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <strong id="history-name" aria-live="polite"></strong>
+          <button class="icon" id="history-next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+        <div id="history-month" class="month"></div>
+        <p class="caption pick-a-day">Pick a day to see your solutions.</p>
+      </div>
     </div>
-    <div id="history">
-      <dl id="history-stats" class="stats-row"></dl>
-      <div class="pager">
-        <button class="icon" id="history-back" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <strong id="history-name" aria-live="polite"></strong>
-        <button class="icon" id="history-next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div id="history-day" class="history-day">
+      <div class="day-title">
+        <button class="icon" id="day-back" aria-label="Back to the profile"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h2 id="day-name"></h2>
       </div>
-      <div id="history-month" class="month"></div>
-      <div id="history-day" class="history-day" aria-live="polite"></div>
+      <dl class="results-rows">
+        <div><dt>Best time</dt><dd id="day-best"></dd></div>
+        <div><dt>Found for this date</dt><dd id="day-found"></dd></div>
+      </dl>
+      <div id="day-bar" class="found-bar" aria-hidden="true"></div>
+      <div id="day-solution" class="day-solution">
+        <div class="day-picture">
+          <button class="icon" id="solution-back" aria-label="Previous solution"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <div id="day-board" class="board" role="img" aria-label="Your solution"></div>
+          <button class="icon" id="solution-next" aria-label="Next solution"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+        <div aria-live="polite">
+          <p class="day-number"><strong id="day-number"></strong><span id="day-badge" class="badge" role="img"><svg viewBox="0 0 22 22"><path d="M1.5 5.5a4 4 0 0 1 4-4M9.2 1.5h3.6M16.5 1.5a4 4 0 0 1 4 4M20.5 9.2v3.6M20.5 16.5a4 4 0 0 1-4 4M12.8 20.5H9.2M5.5 20.5a4 4 0 0 1-4-4M1.5 12.8V9.2"/></svg><span id="day-badge-date"></span></span></p>
+          <p id="day-time"></p>
+        </div>
+        <div id="day-dots" class="dots" aria-hidden="true"></div>
+      </div>
+      <p id="day-empty" class="caption"></p>
     </div>
   </dialog>
 
@@ -196,6 +237,7 @@
   <script src="js/page.js"></script>
   <script src="js/board.js"></script>
   <script src="js/dialogs.js"></script>
+  <script src="js/results.js"></script>
   <script src="js/calendars.js"></script>
   <script src="js/profile.js"></script>
   <script src="js/moves.js"></script>

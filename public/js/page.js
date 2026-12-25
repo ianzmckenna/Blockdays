@@ -27,11 +27,20 @@ const Page = (() => {
     return s < 3600 ? rest : `${Math.floor(s / 3600)}:${rest.padStart(5, '0')}`;
   };
 
-  // The row of numbers in the statistics and the profile.
-  function drawFigures(list, { solved, streak, longest }, bestLabel, best) {
+  const solutionLabel = (number) => `#${String(number).padStart(3, '0')}`;
+  const hintText = (hints) => (hints ? plural(hints, 'hint') : 'no hints');
+
+  function untilTomorrow() {
+    const now = new Date();
+    const left = Math.max(0, (new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000);
+    return `Next puzzle in ${Math.floor(left / 3600)}h ${Math.floor(left / 60) % 60}m`;
+  }
+
+  // The numbers at the top of the profile. `best` is in seconds, or null.
+  function drawFigures(list, { solved, streak, longest, best }) {
     list.replaceChildren();
     for (const [label, value] of [
-      ['Solved', solved], ['Current streak', streak], ['Longest streak', longest], [bestLabel, best === null ? '–' : clockText(best)],
+      ['Solved', solved], ['Current streak', streak], ['Best time', best === null ? '—' : clockText(best)], ['Longest streak', longest],
     ]) {
       const box = add(list, 'div');
       add(box, 'dt', '', label);
@@ -39,5 +48,5 @@ const Page = (() => {
     }
   }
 
-  return { $, add, paint, plural, clockText, drawFigures };
+  return { $, add, paint, clockText, solutionLabel, hintText, untilTomorrow, drawFigures };
 })();

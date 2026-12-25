@@ -41,6 +41,9 @@ const Account = (() => {
   // `owner` has the piece on each square, or "." for the two date squares.
   const toBoard = (owner) => toRows(owner.map((piece) => SAVED_IDS[piece] ?? '.'));
 
+  // The piece on each square, as in Puzzle.listSolutions, from a saved board.
+  const ownersOf = (board) => [...board.replaceAll('/', '')].map((id) => (id === '.' ? id : SAVED_IDS.indexOf(Number(id)))).join('');
+
   // The oldest records list where each piece is, like "0@x,y|11/11/11;1@x,y|...".
   function boardOf(record) {
     if (record.board) return record.board;
@@ -192,7 +195,7 @@ const Account = (() => {
   if (supported) addEventListener('load', connect);
 
   return {
-    record, status, results, solutions, signIn, signOut,
+    record, status, results, solutions, ownersOf, signIn, signOut,
     onChange: (listener) => listeners.push(listener),
     get state() { return state; },
     get user() { return user; },

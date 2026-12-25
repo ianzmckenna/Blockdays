@@ -17,6 +17,7 @@
 @property --ink-hover { syntax: '<color>'; inherits: true; initial-value: #383838; }
 @property --muted { syntax: '<color>'; inherits: true; initial-value: #5f5f5f; }
 @property --line { syntax: '<color>'; inherits: true; initial-value: #dcdcdc; }
+@property --soft { syntax: '<color>'; inherits: true; initial-value: #f4f4f4; }
 @property --hover { syntax: '<color>'; inherits: true; initial-value: rgb(0 0 0 / 0.07); }
 @property --tool-hover { syntax: '<color>'; inherits: true; initial-value: #ededed; }
 @property --started { syntax: '<color>'; inherits: true; initial-value: #dfeaf5; }
@@ -34,7 +35,7 @@
   --fade: 0.4s; /* how long switching themes takes */
   --darkness: 0; /* 1 in the dark theme. rendering.js follows it, to fade along with the page. */
   transition: var(--fade);
-  transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --hover, --tool-hover, --started,
+  transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --soft, --hover, --tool-hover, --started,
     --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line; /* "all" would leave variables out. */
   --page: #fcfcfc;
   --card: #fff; /* dialogs and buttons */
@@ -43,6 +44,7 @@
   --ink-hover: #383838;
   --muted: #5f5f5f;
   --line: #dcdcdc;
+  --soft: #f4f4f4;
   --hover: rgb(0 0 0 / 0.07);
   --tool-hover: #ededed;
   --started: #dfeaf5;
@@ -69,6 +71,7 @@
   --ink-hover: #d0d0d0;
   --muted: #b0b1b5;
   --line: #45464b;
+  --soft: #34353a;
   --hover: rgb(255 255 255 / 0.1);
   --tool-hover: #3b3c41;
   --started: #34506b;
@@ -321,6 +324,7 @@ dialog::backdrop { background: rgb(255 255 255 / 0.62); transition: background-c
 .dark dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 dialog[open] { animation: rise 0.22s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+dialog form { display: contents; }
 dialog .close { position: absolute; top: 12px; right: 12px; }
 dialog h2:focus { outline: none; }
 dialog h2 { margin: 0 0 6px; padding-right: 32px; font: 700 34px/1.1 var(--display); }
@@ -361,22 +365,38 @@ kbd {
 }
 #example { --cell: 30px; }
 
+.results-date { margin: 0; color: var(--muted); font-size: 17px; }
+.solve { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0; }
+.solve p { margin: 0; text-align: right; }
+.solve strong, .solve p span { display: block; }
+.solve strong { font: 700 48px/1.05 var(--display); }
+.solve .long { font-size: 34px; } /* an hour or more */
+.solve .board { --cell: 30px; }
+.solve p span { color: var(--muted); font-size: 15px; }
+.results-rows { margin: 0; }
+.results-rows div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-top: 1px solid var(--line); }
+.results-rows dt { flex: none; color: var(--muted); font-size: 15px; }
+.results-rows .order { flex: 1; justify-content: flex-end; }
+.results-rows dd { margin: 0; font-family: var(--label); font-size: 17px; }
+#results .dialog-buttons .pill { flex: 1; }
+.found-bar { height: 8px; margin-bottom: 18px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.found-bar::before { content: ''; display: block; width: max(min(8px, 100000% * var(--found)), 100% * var(--found)); /* at least a dot, unless it's 0 */ height: 100%; border-radius: 4px; background: var(--yellow); }
+
+.stat-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 18px 0; }
+.stat-cards div { display: flex; flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: 10px; padding: 9px 14px; border-radius: 10px; background: var(--soft); }
+.stat-cards dd { margin: 0; font: 700 26px/1.1 var(--display); }
+.stat-cards dt { font-size: 13.5px; line-height: 1.2; color: var(--muted); }
+.order { display: flex; gap: 5px; }
+.order span { flex: 0 1 22px; aspect-ratio: 1; border-radius: 6px; }
 .order .swatch {
   background: var(--light-color);
   box-shadow: inset 0 0 0 1.5px var(--light-edge);
   transition: background-color var(--fade), box-shadow var(--fade);
 }
 .dark .order .swatch { background: var(--dark-color); box-shadow: inset 0 0 0 1.5px var(--dark-edge); }
-
-.stats-row { display: flex; gap: 8px; margin: 18px 0; }
-.stats-row div { flex: 1; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
-.stats-row dd { margin: 0; font: 700 32px/1.1 var(--display); }
-.stats-row dt { margin-top: 3px; font-size: 13px; line-height: 1.2; color: var(--muted); }
-.order { display: flex; align-items: center; gap: 5px; margin-bottom: 22px; }
-.order b { margin-right: 6px; font-weight: 400; font-size: 13px; color: var(--muted); }
-.order span { width: 26px; height: 26px; border-radius: 6px; }
 .saving { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 18px; padding: 14px 0; border-block: 1px solid var(--line); }
-.saving p { flex: 1 1 200px; margin: 0; }
+.saving p { flex: 1 1 120px; margin: 0; }
+.saving:not(:has(button:not([hidden]))) { padding: 0; border: 0; color: var(--muted); font-size: 14px; }
 .dialog-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .player { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 12px; }
@@ -385,12 +405,36 @@ kbd {
 #sign-out { flex-shrink: 0; }
 .player strong { font-family: var(--label); font-size: 18px; }
 .player p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
-.history-day { min-height: 74px; margin-top: 14px; font-size: 15px; }
-.day-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
-.history-day p { margin: 0; }
-.history-day .day-heading p { margin-left: auto; }
-.history-day strong { font-family: var(--label); font-size: 17px; }
-.history-day .caption { margin: 0; }
+/* The day picked in the profile. It takes the profile's place on small screens, and sits beside it on large ones. */
+.day-title { display: flex; align-items: center; margin-bottom: 12px; }
+.day-title .icon { flex: none; margin-left: -12px; }
+.day-title h2 { margin: 0; }
+#profile:not(.on-day) .history-day, #profile.on-day .profile-main { display: none; }
+#history-month .current:not(:focus-visible) { box-shadow: none; }
+.day-solution { text-align: center; }
+.day-solution p { margin: 0; }
+.day-picture { display: flex; align-items: center; justify-content: space-between; margin: 0 -14px 14px; }
+.day-picture .board { --cell: clamp(26px, (100vw - 154px) / 7, 34px); }
+.day-number { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.day-number strong { font-family: var(--label); font-size: 20px; }
+#day-time { margin-top: 4px; color: var(--muted); font-size: 15px; }
+.badge { position: relative; flex: none; width: 22px; height: 22px; border-radius: 5px; }
+.badge svg { display: block; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.badge span { display: none; font: 14px/22px var(--label); }
+.badge.earned { background: var(--yellow); color: var(--on-yellow); }
+.badge.earned svg { display: none; }
+.badge.earned span { display: block; }
+.dots { display: flex; justify-content: center; gap: 6px; min-height: 8px; margin-top: 10px; color: var(--muted); font-size: 14px; }
+.dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.dots .current { background: var(--ink); }
+@media (min-width: 820px) {
+  #profile.wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; width: 780px; }
+  #profile.wide:not([open]) { display: none; }
+  #profile.wide .profile-main, #profile.wide .history-day { display: block; }
+  #profile #history-month .current { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+  .history-day { padding-top: 40px; } /* clear of the close button */
+  #day-back, .pick-a-day { display: none; }
+}
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 13px 0; border-top: 1px solid var(--line); }
 dialog h2 + .setting { flex-wrap: wrap; margin-top: 14px; }
@@ -449,6 +493,7 @@ label.setting { cursor: pointer; }
 
 @media (max-width: 480px) {
   dialog { padding: 26px 22px 24px; }
+  .solve .board { --cell: clamp(16px, (100vw - 200px) / 7, 26px); } /* leaves room beside it for the time */
   #sign-in { padding: 0 16px; } /* leaves room beside it for the text on a 360px screen */
 }
 
