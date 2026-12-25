@@ -199,8 +199,10 @@ header {
   border-bottom: 1px solid var(--line);
   background: var(--page);
 }
-.heading { display: flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; }
-.name { font: 700 28px/1 var(--display); }
+.heading { position: relative; justify-self: start; display: flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; }
+/* Goes back to the opening screen. */
+.name { position: relative; padding: 0; border: 0; border-radius: 4px; background: none; font: 700 28px/1 var(--display); }
+.name::after { content: ''; position: absolute; inset: -10px -6px; } /* Takes taps from a finger-sized area. */
 .date { position: relative; top: 1px; font-size: 17px; color: var(--ink); } /* Nudged to sit level with the timer. */
 #timer { font-family: var(--label); font-size: 20px; font-variant-numeric: tabular-nums; }
 .no-timer #timer { visibility: hidden; } /* Keeps its place, so the buttons stay on the right. */
@@ -287,9 +289,9 @@ body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
 @media (max-width: 700px) {
   header { padding-left: 14px; padding-right: 6px; }
   .heading { flex-direction: column; align-items: flex-start; gap: 3px; }
-  .name { font-size: 22px; }
-  .date { top: 0; font-size: 13px; line-height: 1; color: var(--muted); }
-  /* Five buttons only leave room for the date if they're narrower. */
+  .name { position: static; font-size: 22px; } /* Its tap area covers the date under it too. */
+  .date { position: static; font-size: 13px; line-height: 1; color: var(--muted); }
+  /* The buttons only leave room for the date if they're narrower. */
   nav { gap: 0; }
   nav .icon { width: clamp(30px, 9vw, 40px); padding-inline: 0; }
   nav .icon svg { margin: auto; }
