@@ -341,22 +341,32 @@ kbd {
 .keyboard span { white-space: nowrap; }
 @media (hover: none) { .keyboard { display: none; } }
 
-.example { display: grid; grid-template-columns: repeat(7, 26px); gap: 2px; }
-.example span {
-  height: 26px;
-  border-radius: 6px;
-  font: 11px/26px var(--label);
-  text-align: center;
-  transition: box-shadow var(--fade);
+/* A picture of a solved board: see board.js, which sets where each tile goes, in squares. */
+.board { --cell: 26px; position: relative; flex: none; width: calc(7 * var(--cell)); height: calc(7 * var(--cell)); }
+.board span {
+  position: absolute;
+  left: calc(var(--x) * var(--cell));
+  top: calc(var(--y) * var(--cell));
+  width: calc(var(--width) * var(--cell));
+  height: calc(var(--height) * var(--cell));
+  background-image: var(--light-image);
+  background-size: 100% 100%;
 }
-.example .today { background: #1a1a1a; color: #fff; }
-.dark .example .today { box-shadow: inset 0 0 0 1.5px #77787e; }
-.example .swatch, .order .swatch {
+.dark .board .piece { background-image: var(--dark-image); }
+.board .date-tile {
+  background-image: url('pieces/date.png');
+  color: #fff;
+  font: calc(0.4 * var(--cell))/var(--cell) var(--label);
+  text-align: center;
+}
+#example { --cell: 30px; }
+
+.order .swatch {
   background: var(--light-color);
   box-shadow: inset 0 0 0 1.5px var(--light-edge);
   transition: background-color var(--fade), box-shadow var(--fade);
 }
-.dark :is(.example, .order) .swatch { background: var(--dark-color); box-shadow: inset 0 0 0 1.5px var(--dark-edge); }
+.dark .order .swatch { background: var(--dark-color); box-shadow: inset 0 0 0 1.5px var(--dark-edge); }
 
 .stats-row { display: flex; gap: 8px; margin: 18px 0; }
 .stats-row div { flex: 1; display: flex; flex-direction: column-reverse; justify-content: flex-end; }

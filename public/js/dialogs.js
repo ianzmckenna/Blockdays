@@ -3,8 +3,7 @@
 
 // `timer` stops while a dialog is open.
 function createDialogs(timer) {
-  const { PIECES, squares, covered } = Puzzle;
-  const { $, add, paint } = Page;
+  const { $ } = Page;
 
   function close() {
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -25,16 +24,10 @@ function createDialogs(timer) {
 
   // --- Help ------------------------------------------------------------------------------------------
   // The solved board in the help, arranged as in the photo.
-  function drawExample() {
-    $('example').replaceChildren();
-    const colorOf = new Map();
-    PIECES.forEach((p, i) => covered(i, { turns: 0, flipped: false }, p.photoAt).forEach((c) => colorOf.set(c, p)));
-    for (const s of squares) {
-      const cell = add($('example'), 'span', colorOf.has(s.index) ? '' : 'today', colorOf.has(s.index) ? '' : s.label);
-      cell.style.gridArea = `${4 - s.y} / ${s.x + 4}`;
-      if (colorOf.has(s.index)) paint(cell, colorOf.get(s.index));
-    }
-  }
+  Board.draw($('example'), {
+    month: 0, day: 1, labels: true,
+    placements: Puzzle.PIECES.map((p) => ({ o: { turns: 0, flipped: false }, at: p.photoAt })),
+  });
 
   // --- Settings -------------------------------------------------------------------------------------
   const settingInputs = document.querySelectorAll('#settings input');
@@ -50,7 +43,6 @@ function createDialogs(timer) {
   // Also when the device changes, for the settings that follow it.
   Settings.onChange(drawSettings);
 
-  drawExample();
   drawSettings();
 
   return { open, close };
