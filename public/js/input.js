@@ -173,8 +173,16 @@ function createInput(state, view, moves, canvas) {
 
   // The real button follows the red key in the scene, and tells it when it's pressed.
   const reset = $('reset');
+  // So do the buttons around the board, which grow and shrink along with it.
+  const [tools, results] = ['.tools.playing', '.tools.solved'].map((name) => document.querySelector(name));
+  function follow(element, { left, top, square }) {
+    element.style.transform = `translate(${left}px, ${top}px)`;
+    element.style.setProperty('--square', `${square}px`);
+  }
   view.onFrame = () => {
     if (!state.playing) return;
+    follow(tools, view.toolsSpot());
+    follow(results, view.resultsSpot());
     const { left, top, width, height } = view.resetArea();
     const tall = Math.max(height, 40); // big enough for a finger
     reset.style.transform = `translate(${left}px, ${top - (tall - height) / 2}px)`;
