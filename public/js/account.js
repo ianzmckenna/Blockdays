@@ -7,7 +7,8 @@
 //   users/{uid}/solutionDiscoveries/{12-22}/solutions/{board} = each different solution
 //
 // Solves wait in Store until they're uploaded, so none are lost while offline. While signed out,
-// they only wait until the tab is closed.
+// they only wait until the tab is closed. Each solve only goes to the account it was made with, or else to the first
+// one that signs in.
 const Account = (() => {
   const SDK = 'https://www.gstatic.com/firebasejs/11.9.0/';
   const CONFIG = {
@@ -74,10 +75,12 @@ const Account = (() => {
   const statuses = new Map();
   let uploaded = 0; // how many solves were sent since the page opened
 
+  const isFor = (uid) => (solve) => !solve.uid || solve.uid === uid;
+
   function status(key) {
     if (!supported) return null;
     if (statuses.has(key)) return statuses.get(key);
-    const waiting = Store.pending().filter((solve) => solve.key === key);
+    const waiting = Store.pending().filter((solve) => solve.key === key && (!user || isFor(user.uid)(solve)));
     return waiting.length ? { state: user ? 'saving' : 'waiting', daily: waiting.some((solve) => solve.daily) } : null;
   }
 
@@ -87,6 +90,7 @@ const Account = (() => {
     if (!supported) return;
     Store.queue({
       key, daily,
+      ...(user && { uid: user.uid }),
       board: toBoard(owner),
       durationMs: Math.round(time * 1000),
       hints: Math.min(hints, 999), // the most that firestore.rules allows
@@ -130,7 +134,7 @@ const Account = (() => {
     const uid = user?.uid;
     if (!uid) return;
     let hasFailed = false;
-    for (const solve of Store.pending()) {
+    for (const solve of Store.pending().filter(isFor(uid))) {
       let result;
       try {
         result = await upload(uid, solve) ? 'saved' : 'known';
@@ -200,7 +204,7 @@ const Account = (() => {
       auth.onAuthStateChanged((nextUser) => {
         state = 'ready';
         user = nextUser;
-        Store.setSignedOut(!user);
+        Store.setSignedOut(!user, user?.uid);
         statuses.clear();
         sync();
       });

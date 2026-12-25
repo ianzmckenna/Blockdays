@@ -48,13 +48,14 @@
   };
 
   // --- Timer ------------------------------------------------------------------------------------
+  const LONGEST_TICK = 2000; // in ms; a longer gap means the computer was asleep, which not every browser tells
   let lastTick = performance.now();
   const timer = {
     // Counts the time since the last tick, unless the game was paused.
     tick() {
       const now = performance.now();
       if (state.playing && !state.game.done && !document.hidden && !document.querySelector('dialog[open]')) {
-        state.game.elapsed += (now - lastTick) / 1000;
+        state.game.elapsed += Math.min(now - lastTick, LONGEST_TICK) / 1000;
       }
       lastTick = now;
       if (state.game) $('timer').textContent = clockText(state.game.elapsed);
@@ -66,10 +67,14 @@
   document.addEventListener('visibilitychange', () => {
     // Count up to the moment of leaving, and nothing while away.
     timer.restart();
-    if (document.hidden && state.playing) moves.save();
-    if (!document.hidden) catchUp();
+    if (document.hidden && state.playing) moves.saveTime();
+    if (!document.hidden) {
+      followTabs();
+      catchUp();
+    }
   });
-  addEventListener('pagehide', () => { if (state.playing) moves.save(); });
+  addEventListener('pagehide', () => { if (state.playing) moves.saveTime(); });
+  addEventListener('storage', () => followTabs()); // Another tab saved something.
 
   // --- Parts --------------------------------------------------------------------------------------
   const dialogs = createDialogs(timer);
@@ -88,7 +93,8 @@
   const isOutdated = () => isDaily && state.key !== Store.today();
 
   function load(nextKey) {
-    if (state.playing) moves.save();
+    if (state.playing) moves.saveTime();
+    Store.refresh();
     state.key = nextKey;
     isDaily = state.key === Store.today();
     const date = Store.dateFor(state.key);
@@ -108,6 +114,7 @@
 
   function start() {
     if (isOutdated()) load(Store.today());
+    else followTabs();
     state.playing = true;
     state.spin = null;
     canvas.style.cursor = '';
@@ -133,6 +140,16 @@
     document.body.classList.add('intro');
     showIntro();
     $('play').focus({ preventScroll: true });
+  }
+
+  // Goes on from where another tab got to with the same puzzle, unless a piece is being held here.
+  function followTabs() {
+    if (state.drag || state.carried || !moves.isBehind()) return;
+    if ($('results').open) dialogs.close(); // They're about the board from before.
+    load(state.key);
+    if (!state.playing) return;
+    moves.frameBoard();
+    moves.show();
   }
 
   // Goes to today's puzzle when the player comes back on a new day, unless they're in the middle of one.

@@ -116,6 +116,95 @@ test('the badge goes by when a puzzle was solved, not when it was sent', async (
   }
 });
 
+test('a hint waits until a dragged piece is let go of, so pieces never overlap', async () => {
+  const page = await openSignedIn();
+  const { state, moves, Puzzle, Rules } = page;
+  const [first] = Puzzle.listSolutions(state.month, state.day);
+  Puzzle.locate(first).slice(0, 6).forEach(({ o, at }, piece) => {
+    state.game.pieces[piece].o = o;
+    moves.put(piece, at);
+  });
+  state.drag = { piece: 6, id: 1, lifted: false, spot: null };
+  moves.hint();
+  moves.lift();
+  moves.hint();
+  assert.equal(state.game.hints, 0);
+  assert.equal(state.game.order.length, 6);
+  state.drag = null;
+  moves.hint();
+  moves.hint();
+  assert.equal(Rules.owners(state).join(''), first);
+  await settle();
+  assert.deepEqual(solutions(page).map(({ hints }) => hints), [2]);
+});
+
+// --- Sharing a browser ------------------------------------------------------------------
+
+const ownersOfRecords = ({ server }) => [...server.records.keys()].map((key) => key.split('/').slice(1, 3).join(' ')).sort();
+
+for (const [name, fail, recover] of [
+  ['offline', (server) => { server.online = false; }, (server) => { server.online = true; }],
+  ['refused', (server) => { server.refuses = 'users'; }, (server) => { server.refuses = null; }],
+]) {
+  test(`a solve that couldn’t be sent waits for its own player: ${name}`, async () => {
+    const page = await openSignedIn();
+    fail(page.server);
+    await page.play(0);
+    await page.server.signIn(null);
+    recover(page.server);
+    await page.server.signIn('bob');
+    assert.deepEqual(ownersOfRecords(page), []);
+    assert.equal(page.Account.status(TODAY), null);
+    assert.equal(page.Store.pending().length, 1);
+    await page.server.signIn('ann');
+    assert.deepEqual(ownersOfRecords(page), ['ann dailyResults', 'ann solutionDiscoveries']);
+    assert.equal(page.Store.pending().length, 0);
+  });
+}
+
+test('a signed-out solve stays with the first player to sign in, even if it couldn’t be sent then', async () => {
+  const page = await openPage({ date: TODAY });
+  await page.play(0);
+  page.server.online = false;
+  await page.server.signIn('ann');
+  await page.server.signIn(null);
+  page.server.online = true;
+  await page.server.signIn('bob');
+  assert.deepEqual(ownersOfRecords(page), []);
+  await page.server.signIn('ann');
+  assert.deepEqual(ownersOfRecords(page), ['ann dailyResults', 'ann solutionDiscoveries']);
+});
+
+for (const when of ['signed in', 'signed out']) {
+  test(`each player who shares a browser gets the day’s result: first one ${when}`, async () => {
+    let page = await openPage({ date: TODAY });
+    if (when === 'signed in') await page.server.signIn('ann');
+    await page.play(0, { time: 60 });
+    if (when === 'signed out') await page.server.signIn('ann');
+    await page.server.signIn(null);
+    page.moves.resetGame();
+    await page.server.signIn('bob');
+    await page.play(1, { time: 50 });
+    await page.play(2, { time: 40 });
+    assert.equal(saving(page), 'Solution saved to your account.');
+    await page.server.signIn('ann');
+    page = await openPage({ date: TODAY, before: page });
+    await page.play(3, { time: 30 });
+    const times = [...page.server.records].filter(([key]) => key.includes('dailyResults')).map(([key, { durationMs }]) => [key.split('/')[1], durationMs]);
+    assert.deepEqual(times, [['ann', 60000], ['bob', 50000]]);
+    assert.equal(page.Store.pending().length, 0);
+  });
+}
+
+test('solving again while signed out gives the next player to sign in the day’s result', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  await page.server.signIn(null);
+  await page.play(1, { time: 50 });
+  await page.server.signIn('bob');
+  assert.deepEqual(ownersOfRecords(page), ['ann dailyResults', 'ann solutionDiscoveries', 'bob dailyResults', 'bob solutionDiscoveries']);
+});
+
 // --- When it can't be saved right away ---------------------------------------------------
 
 // The next time that failed solves are sent again.

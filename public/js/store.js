@@ -1,9 +1,10 @@
 // Progress, results, and streaks, kept in this browser.
 //
 // days['2026-12-22'] = { pieces, order, elapsed, hints, done, first }
-//   first = { time, hints, on } for the first time that date was solved, or the first without hints once there's one
+//   first = { time, hints, on, uid } for the first time that date was solved, or the first without hints once there's one
+//     uid = whose account that was with, if any. The first solve of another player who signs in here takes its place.
 // found['12-22'] = the different solutions found for that date, in any year
-// pending = solves that still have to be saved to an account (see account.js)
+// pending = solves that still have to be saved to an account (see account.js), with the uid of whose they are, if known
 // signedOut = whether the player was signed out when that was last known
 //
 // While the player is signed out, new solves are kept apart in `visit`, which has the same days, found, and
@@ -23,8 +24,11 @@ const Store = (() => {
   let visit = read('sessionStorage', noSolves());
 
   let isSaved = true; // whether the last change could be saved. If not, this tab knows more than the browser does.
-  function change(edit) {
+  function refresh() {
     if (isSaved) data = read('localStorage', data);
+  }
+  function change(edit) {
+    refresh();
     const result = edit();
     isSaved = write('localStorage', data);
     write('sessionStorage', visit);
@@ -35,8 +39,9 @@ const Store = (() => {
 
   const withFirst = ({ first: _, ...day }, first) => (first ? { ...day, first } : day);
   const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  // The first solve without hints, or else the first one.
-  const earliest = (a, b) => (a && (!a.hints || !b || b.hints) ? a : b);
+  // The first solve without hints, or else the first one. `b` is newer, and wins if it's another player's.
+  const isOthers = (a, b) => Boolean(a.uid && b.uid && a.uid !== b.uid);
+  const earliest = (a, b) => (a && (!b || (!isOthers(a, b) && (!a.hints || b.hints))) ? a : b);
 
   // Unfinished puzzles are always kept. A solve is too, unless it was made while signed out.
   // The game goes on changing `day`, so this keeps a copy.
@@ -60,10 +65,16 @@ const Store = (() => {
   // The same day before any moves, still marked as solved before.
   const cleared = (day) => ({ ...day, pieces: day.pieces.map((piece) => ({ ...piece, at: null })), order: [], elapsed: 0, hints: 0, done: false });
 
-  function setSignedOut(value) {
+  // `uid` is who signed in. What was solved without an account becomes theirs, and stays so if someone else signs in later.
+  function setSignedOut(value, uid) {
+    const claimed = (solve) => (uid ? { uid, ...solve } : solve);
     change(() => {
       data.signedOut = value;
       if (value) return;
+      for (const kept of [data, visit]) {
+        for (const day of Object.values(kept.days)) if (day.first) day.first = claimed(day.first);
+        kept.pending = kept.pending.map(claimed);
+      }
       for (const [key, day] of Object.entries(visit.days)) data.days[key] = withFirst(day, earliest(data.days[key]?.first, day.first));
       for (const dayKey of Object.keys(visit.found)) data.found[dayKey] = allFound(dayKey);
       visit.pending.forEach((solve) => addTo(data.pending, solve));
@@ -135,7 +146,7 @@ const Store = (() => {
   }
 
   // The day's result is a solve of its own, even if the same board was already found with hints.
-  const sameSolve = (a, b) => a.key === b.key && a.board === b.board && Boolean(a.daily) === Boolean(b.daily);
+  const sameSolve = (a, b) => a.key === b.key && a.board === b.board && Boolean(a.daily) === Boolean(b.daily) && a.uid === b.uid;
   function addTo(solves, solve) {
     const isCovered = (other) => sameSolve(other, solve) || sameSolve(other, { ...solve, daily: true });
     if (!solves.some(isCovered)) solves.push(solve);
@@ -160,7 +171,7 @@ const Store = (() => {
   }
 
   return {
-    keyFor, dateFor, today, shift, lastDate, progress, streaks, addSolution, queue, unqueue, pending, setDay, setSignedOut,
+    keyFor, dateFor, today, shift, lastDate, progress, streaks, addSolution, queue, unqueue, pending, setDay, setSignedOut, refresh,
     day: (key) => visit.days[key] ?? data.days[key],
     foundCount: (key) => allFound(key.slice(5)).length,
     get signedOut() { return data.signedOut; },

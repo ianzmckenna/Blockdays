@@ -38,11 +38,12 @@ The person icon opens the profile: Google sign-in, stats, and a calendar of past
 - Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or times.
 - Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`.
 - Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account. Unfinished puzzles stay in the browser.
+- When players share a browser, each solve only goes to the account it was made with, or else to the first one that signs in.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
 ## Tests
 
-The tests cover the puzzle, the rules, saved progress, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
+The tests cover the puzzle, the rules, saved progress, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
 
 ```sh
 npm test
