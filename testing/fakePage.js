@@ -16,13 +16,17 @@ function createDocument() {
     constructor() {
       Object.assign(this, { children: [], dataset: {}, attributes: {}, listeners: {}, hidden: false, open: false, own: '', offsetHeight: 0 });
       this.style = { setProperty(name, value) { this[name] = value; } };
-      const names = new Set();
+      const names = this.names = new Set();
       this.classList = {
         add: (name) => names.add(name), remove: (name) => names.delete(name), contains: (name) => names.has(name),
         toggle: (name, on = !names.has(name)) => { if (on) names.add(name); else names.delete(name); },
       };
     }
-    set className(value) { value.split(' ').filter(Boolean).forEach((name) => this.classList.add(name)); }
+    get className() { return [...this.names].join(' '); }
+    set className(value) {
+      this.names.clear();
+      value.split(' ').filter(Boolean).forEach((name) => this.names.add(name));
+    }
     get textContent() { return this.own + this.children.map((child) => child.textContent).join(''); }
     set textContent(value) { this.replaceChildren(); this.own = String(value); }
     append(child) { this.children.push(child); child.onload?.(); }

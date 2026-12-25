@@ -58,7 +58,7 @@ function createProfile(state, dialogs) {
   let historyDay = ''; // the day picked in the calendar, such as '12-22'
   let historyOwner = null;
   let discoveries = null; // what the account has about the solutions found for that day, once loaded
-  let solutions = null; // the same, put together with the results: { number, owners, time, hints, onTime }
+  let solutions = null; // the same, put together with the results: { number, owners, time, hints, look }
   let solutionsProblem = false;
   let shown = 0; // which of them is on show
   let historyLoads = 0; // to tell the latest load from earlier ones that took longer
@@ -140,7 +140,10 @@ function createProfile(state, dialogs) {
     if (!records.length) return '';
     return ['beaten', records.some((record) => !record.hints) && 'hintless', records.some(isOnTime) && 'on-time'].filter(Boolean).join(' ');
   }
+  // A solution's badge has the looks of the days, but it stays empty with hints on another day.
+  const badgeOf = (hints, onTime) => (hints ? (onTime ? 'beaten on-time' : '') : (onTime ? 'beaten hintless on-time starred' : 'beaten hintless'));
   const LOOK_TEXTS = {
+    '': 'solved on another day with hints',
     beaten: 'solved',
     'beaten hintless': 'solved without hints',
     'beaten on-time': 'solved on the day',
@@ -212,7 +215,7 @@ function createProfile(state, dialogs) {
   }
 
   // Puts together what the account has about each solution: when it was first found, and the days it was the result of.
-  // The ones found on the day itself come first.
+  // The ones found on the day itself without hints come first.
   function describe(dayKey, results, discoveries) {
     const [month, day] = dayKey.split('-').map(Number);
     const all = listSolutions(month - 1, day);
@@ -229,9 +232,9 @@ function createProfile(state, dialogs) {
         owners,
         time: (hints ? null : bestTime([...wins, ...found.filter((record) => !record.hints)])) ?? (first.durationMs / 1000 || 0),
         hints,
-        onTime: !hints && (wins.length > 0 || found.some((record) => !record.hints && isOnTime(record))),
+        look: badgeOf(hints, wins.length > 0 || found.some(isOnTime)),
       };
-    }).filter(({ number }) => number).sort((a, b) => b.onTime - a.onTime);
+    }).filter(({ number }) => number).sort((a, b) => b.look.includes('starred') - a.look.includes('starred'));
   }
   const savedAt = (record) => record.completedAt?.toMillis?.() ?? 0;
   // Older solutions only have the time they were saved.
@@ -280,10 +283,9 @@ function createProfile(state, dialogs) {
     if (!solution) return;
     Board.draw($('day-board'), { month: month - 1, day, placements: locate(solution.owners) });
     $('day-number').textContent = `Solution ${solutionLabel(solution.number)}`;
-    $('day-badge').classList.toggle('earned', solution.onTime);
-    $('day-badge').ariaLabel = solution.onTime ? 'Found on the day itself' : 'Not found on the day itself';
-    $('day-badge-date').textContent = day;
-    $('day-time').textContent = `${clockText(solution.time)} (${hintText(solution.hints)})`;
+    $('day-badge').className = `badge ${solution.look}`;
+    $('day-badge').ariaLabel = LOOK_TEXTS[solution.look].replace('s', 'S');
+    $('day-time').textContent = clockText(solution.time) + (solution.hints ? ` (${hintText(solution.hints)})` : '');
     const count = solutions.length;
     // The same for screen readers, in one go.
     tell([news, count > 1 && `${shown + 1} of ${count}.`, `Solution ${solutionLabel(solution.number)},`,

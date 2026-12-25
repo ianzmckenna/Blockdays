@@ -27,6 +27,7 @@ async function openDay(page, dayKey = TODAY.slice(5)) {
   page.$('history-month').children.find((button) => button.dataset.day === dayKey).click();
   await settle();
 }
+const badge = ({ $ }) => $('day-badge').className.replace('badge', '').trim();
 const figures = ({ $ }) => Object.fromEntries($('history-stats').children.map(({ children: [name, value] }) => [name.textContent, value.textContent]));
 
 // --- What's saved ---------------------------------------------------------------------
@@ -70,7 +71,7 @@ for (const when of ['signed in', 'signed out']) {
     await openDay(page);
     assert.equal(figures(page)['Current streak'], '1');
     assert.equal(page.$('day-time').textContent, '1:40 (2 hints)');
-    assert.equal(page.$('day-badge').classList.contains('earned'), false);
+    assert.equal(badge(page), 'beaten on-time');
     assert.equal(page.$('day-best').textContent, '0:50');
   });
 }
@@ -81,8 +82,24 @@ test('archive solves are never the day’s result', async () => {
   assert.equal(results(page).length, 0);
   assert.deepEqual(solutions(page).map(({ dateKey, solvedOn }) => [dateKey, solvedOn]), [['2026-12-20', TODAY]]);
   await openDay(page, '12-20');
-  assert.equal(page.$('day-badge').classList.contains('earned'), false);
+  assert.equal(badge(page), 'beaten hintless');
   assert.equal(page.$('day-best').textContent, '1:00');
+});
+
+test('a solution’s badge looks like its day would, and is empty with hints on another day', async () => {
+  for (const [date, hints, look, label, time] of [
+    [TODAY, 0, 'beaten hintless on-time starred', 'Solved on the day without hints', '1:00'],
+    [TODAY, 1, 'beaten on-time', 'Solved on the day', '1:00 (1 hint)'],
+    ['2026-12-20', 0, 'beaten hintless', 'Solved without hints', '1:00'],
+    ['2026-12-20', 2, '', 'Solved on another day with hints', '1:00 (2 hints)'],
+  ]) {
+    const page = await openSignedIn(date);
+    await page.play(0, { hints });
+    await openDay(page, date.slice(5));
+    assert.equal(badge(page), look);
+    assert.equal(page.$('day-badge').ariaLabel, label);
+    assert.equal(page.$('day-time').textContent, time);
+  }
 });
 
 test('the badge goes by when a puzzle was solved, not when it was sent', async () => {
@@ -94,7 +111,7 @@ test('the badge goes by when a puzzle was solved, not when it was sent', async (
   assert.deepEqual(solutions(page).map(({ solvedOn }) => solvedOn), [TODAY, TODAY]);
   await openDay(page);
   for (let i = 0; i < 2; i++) {
-    assert.equal(page.$('day-badge').classList.contains('earned'), true);
+    assert.match(badge(page), /starred/);
     page.$('solution-next').click();
   }
 });
@@ -184,7 +201,7 @@ test('a result without a time doesn’t stop the day from loading', async () => 
   await page.play(0, { time: 0 });
   for (const key of page.server.records.keys()) if (key.includes('/solutions/')) page.server.records.delete(key);
   await openDay(page);
-  assert.equal(page.$('day-time').textContent, '0:00 (no hints)');
+  assert.equal(page.$('day-time').textContent, '0:00');
 });
 
 test('the day stays on the same solution when the history loads late', async () => {
