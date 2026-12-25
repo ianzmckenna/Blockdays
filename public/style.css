@@ -487,7 +487,7 @@ label.setting { cursor: pointer; }
 .month button.current { box-shadow: 0 0 0 2px var(--ink); }
 /* In the profile, a day is a calendar page: brighter without hints, with tabs if it was solved on the day itself,
    and a star if one solution was both. The key has the same pages. */
-#history-month { row-gap: 9px; }
+#history-month { row-gap: 9px; margin-top: 11px; } /* leaves the tabs behind the bubble, once it's open */
 .beaten { --page-color: var(--beaten); position: relative; }
 .beaten.hintless { --page-color: var(--yellow); }
 .month .beaten, .month-key span { border-color: var(--page-color); background: var(--page-color); color: var(--on-yellow); }
@@ -529,7 +529,7 @@ label.setting { cursor: pointer; }
 .month-key::before {
   content: '';
   position: absolute;
-  top: 13px;
+  top: 16px;
   left: calc(100% + 20px); /* the middle of the question mark */
   width: 20px;
   height: 11px;
@@ -539,7 +539,7 @@ label.setting { cursor: pointer; }
 }
 .month-key ul {
   position: absolute;
-  top: 23px;
+  top: 26px;
   left: 50%;
   translate: -50%;
   display: grid;
