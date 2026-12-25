@@ -30,7 +30,7 @@ Add `?lights` to the address, on your own computer, for controls over the sun, s
 
 ## Accounts
 
-The person icon opens the profile: Google sign-in, stats, and a calendar of past solves, with the solutions found for each day. In the calendar, solved days are pale yellow, or bright yellow if a solution had no hints. Tabs on top mean one was found on the day itself, and a star means a single solution was both. A solution has a yellow badge if it was found on the day itself, without hints. The bars icon opens the statistics, which are only a placeholder for now. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
+The person icon opens the profile: Google sign-in, stats, and a calendar of past solves, with the solutions found for each day. In the calendar, which has a key under its question mark, solved days are pale yellow, or bright yellow if a solution had no hints. Tabs on top mean one was found on the day itself, and a star means a single solution was both. A solution has a yellow badge if it was found on the day itself, without hints. The bars icon opens the statistics, which are only a placeholder for now. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
 
 - The first solve without hints of a puzzle on its own day is saved with its time, even after one with hints. Solves of past dates and repeat solves only count as solutions found.
 - A solution first found with hints stays marked that way, even if it's found again without any.

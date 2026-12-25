@@ -153,16 +153,21 @@
         <dl id="history-stats" class="stat-cards"></dl>
         <div class="pager">
           <button class="icon" id="history-back" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <strong id="history-name" aria-live="polite"></strong>
+          <div class="month-title">
+            <strong id="history-name" aria-live="polite"></strong>
+            <button class="icon" id="key-open" aria-label="What the days’ looks mean" title="What the days’ looks mean" aria-expanded="false" aria-controls="month-key"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.75" fill="currentColor" stroke="none"/><path d="M9.3 9.4a2.75 2.75 0 1 1 4.2 2.3c-.95.6-1.5 1.05-1.5 2.05"/><circle cx="12" cy="17" r="1.25" stroke="none"/></svg></button>
+          </div>
           <button class="icon" id="history-next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
-        <div id="history-month" class="month"></div>
-        <ul class="month-key">
-          <li><span class="beaten"></span>Solved</li>
-          <li><span class="beaten on-time"></span>On the day</li>
-          <li><span class="beaten hintless"></span>No hints</li>
-          <li><span class="beaten hintless on-time starred"></span>Both in one solution</li>
-        </ul>
+        <div class="month-area">
+          <ul id="month-key" class="month-key" hidden>
+            <li><span class="beaten"></span><div><strong>Solved</strong>On any date, even with hints.</div></li>
+            <li><span class="beaten on-time"></span><div><strong>On the day</strong>On its own date, even with hints.</div></li>
+            <li><span class="beaten hintless"></span><div><strong>No hints</strong>On any date, without hints.</div></li>
+            <li><span class="beaten hintless on-time starred"></span><div><strong>Both in one solution</strong>On its own date, without hints.</div></li>
+          </ul>
+          <div id="history-month" class="month"></div>
+        </div>
         <p class="caption">Pick a day to see your solutions.</p>
       </div>
     </div>
