@@ -62,7 +62,8 @@ service cloud.firestore {
           'board',
           'dateKey',
           'durationMs',
-          'completedAt'
+          'completedAt',
+          'hints'
         ])
         && request.resource.data.puzzleDayKey == puzzleDayKey
         && validBoard(request.resource.data.board)
@@ -72,6 +73,10 @@ service cloud.firestore {
         && request.resource.data.durationMs is int
         && request.resource.data.durationMs >= 0
         && request.resource.data.durationMs <= 604800000
+        && (!('hints' in request.resource.data)
+          || (request.resource.data.hints is int
+            && request.resource.data.hints >= 1
+            && request.resource.data.hints <= 999));
     }
 
     match /users/{userId} {
