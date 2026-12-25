@@ -5,7 +5,7 @@ const Puzzle = require('../public/js/puzzle.js');
 globalThis.Puzzle = Puzzle; // rules.js finds it on the page.
 const Rules = require('../public/js/rules.js');
 
-const { PIECES, solve, covered } = Puzzle;
+const { PIECES, solve, covered, listSolutions, locate } = Puzzle;
 const RED = 0;
 const upright = { turns: 0, flipped: false };
 
@@ -83,6 +83,43 @@ test('hints lead to a solution', () => {
     state.game.order.push(piece);
   }
   assert.equal(Rules.owners(state).filter((owner) => owner === '.').length, 2);
+});
+
+// Follows hints until the board is full, selecting the last piece that's left each time.
+function followHints(state) {
+  while (state.game.order.length < PIECES.length) {
+    state.selected = state.game.pieces.findLastIndex((p) => !p.at);
+    const { piece, o, at } = Rules.hint(state).place;
+    assert.equal(piece, state.selected);
+    assert.ok(Rules.fits(state, piece, o, at));
+    state.game.pieces[piece] = { o, at };
+    state.game.order.push(piece);
+  }
+  return Rules.owners(state).join('');
+}
+// A solution's pieces, as placements.
+const placementsOf = (owners) => locate(owners).map((place, piece) => ({ piece, ...place }));
+
+test('hints lead to solution #001 from an empty board, and from any part of it', () => {
+  const [first] = listSolutions(6, 4);
+  assert.equal(followHints(stateWith()), first);
+  for (const placement of placementsOf(first)) assert.equal(followHints(stateWith([placement])), first);
+});
+
+test('hints lead to some other solution when the board has left #001', () => {
+  const [first, ...others] = listSolutions(6, 4);
+  for (const other of others) {
+    const placed = placementsOf(other).filter(({ piece, o, at }) => covered(piece, o, at).some((c) => first[c] !== String(piece)));
+    const end = followHints(stateWith(placed.slice(0, 1)));
+    assert.ok(others.includes(end));
+  }
+});
+
+test('a hint places the selected piece, or the first one left if that is on the board', () => {
+  const [red, , yellow] = placementsOf(listSolutions(6, 4)[0]);
+  assert.equal(Rules.hint({ ...stateWith([red]), selected: 5 }).place.piece, 5);
+  assert.equal(Rules.hint({ ...stateWith([red]), selected: RED }).place.piece, 1);
+  assert.equal(Rules.hint({ ...stateWith([red, yellow]), selected: -1 }).place.piece, 1);
 });
 
 test('a hint blames the piece that has to go', () => {

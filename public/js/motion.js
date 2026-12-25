@@ -228,7 +228,7 @@ function createMotion(layout, rendering, view, wake) {
     wake();
   }
 
-  // Shakes the pieces and date tiles that are in the way of another piece.
+  // Shakes pieces and date tiles, such as the ones in the way of another piece.
   function shake({ pieces: pieceIndexes, tiles: tileIndexes }) {
     if (Settings.calm) return;
     for (const actor of [...pieceIndexes.map((i) => pieces[i]), ...tileIndexes.map((i) => tiles[i])]) actor.shake.velocity = 3.5;

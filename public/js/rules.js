@@ -2,7 +2,7 @@
 // Nothing in here knows about the screen, or changes what it's given.
 //
 // `state` is the game being played, with at least these: { month, day, game: { pieces, order } }.
-// See game.js for what they mean. A piece's `at` is null while it's off the board.
+// See game.js for what they mean. A piece's `at` is null while it's off the board. A hint also looks at `selected`.
 const Rules = (() => {
   // Puzzle is only read inside functions, so that game.js can still say so if puzzle.js didn't load.
 
@@ -66,17 +66,24 @@ const Rules = (() => {
     };
   }
 
-  // The next piece to place, as { place: { piece, o, at } }. If there's no way to finish
-  // from here, it's one piece that's to blame instead, as { blame: piece }.
+  // Where to place the selected piece, as { place: { piece, o, at } }, or the first one that's off the board if
+  // the selected one is on it. If there's no way to finish from here, it's one piece that's to blame instead,
+  // as { blame: piece }.
   function hint(state) {
-    const { month, day, game } = state;
+    const { month, day, game, selected } = state;
     const placed = placedPieces(state);
     const answer = Puzzle.solve(month, day, placed);
-    if (answer) return { place: answer.sort((a, b) => a.piece - b.piece)[0] };
-    // Look at the newest first.
-    const blame = [...game.order].reverse()
-      .find((i) => Puzzle.solve(month, day, placed.filter((p) => p.piece !== i))) ?? game.order.at(-1);
-    return { blame };
+    if (!answer) {
+      // Look at the newest first.
+      const blame = [...game.order].reverse()
+        .find((i) => Puzzle.solve(month, day, placed.filter((p) => p.piece !== i))) ?? game.order.at(-1);
+      return { blame };
+    }
+    const piece = game.pieces[selected]?.at === null ? selected : game.pieces.findIndex((p) => !p.at);
+    // Lead to solution #001 for as long as the board agrees with it, and otherwise to any.
+    const [first] = Puzzle.listSolutions(month, day);
+    const followsFirst = placed.every((p) => Puzzle.covered(p.piece, p.o, p.at).every((c) => first[c] === String(p.piece)));
+    return { place: followsFirst ? { piece, ...Puzzle.locate(first)[piece] } : answer.find((p) => p.piece === piece) };
   }
 
   // Which piece is on each square, or "." where there's none.
