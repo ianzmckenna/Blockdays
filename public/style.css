@@ -200,7 +200,7 @@ header {
 .no-timer #timer { visibility: hidden; } /* Keeps its place, so the buttons stay on the right. */
 nav { justify-self: end; display: flex; gap: 2px; }
 
-footer { bottom: 0; padding: 10px 12px max(18px, env(safe-area-inset-bottom)); pointer-events: none; }
+footer { bottom: 0; padding: 10px 12px max(14px, calc(env(safe-area-inset-bottom) - 4px)); pointer-events: none; }
 .tools { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 52px; } /* As tall solved as playing, so the board stays the same size. */
 .tool {
   flex: none;
