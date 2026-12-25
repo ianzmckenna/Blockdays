@@ -337,11 +337,11 @@ kbd {
 .dialog-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .player { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 12px; }
-.player > div { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.player > div { flex: 1 1 88px; min-width: 0; overflow-wrap: anywhere; }
 .player:has(#sign-out:not([hidden])) { flex-wrap: nowrap; }
 #sign-out { flex-shrink: 0; }
 .player strong { font-family: var(--label); font-size: 18px; }
-.player p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.player p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
 .history-day { min-height: 74px; margin-top: 14px; font-size: 15px; }
 .day-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
 .history-day p { margin: 0; }
@@ -404,6 +404,9 @@ label.setting { cursor: pointer; }
 .month button.current { box-shadow: 0 0 0 2px var(--ink); }
 @media (hover: hover) { .month button:hover { border-color: var(--ink); } }
 
-@media (max-width: 480px) { dialog { padding: 26px 22px 24px; } }
+@media (max-width: 480px) {
+  dialog { padding: 26px 22px 24px; }
+  #sign-in { padding: 0 16px; } /* leaves room beside it for the text on a 360px screen */
+}
 
 .calm *, .calm *::before, .calm *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
