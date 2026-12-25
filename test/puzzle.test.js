@@ -1,8 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const Puzzle = require('../public/js/puzzle.js');
 
-const { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions } = Puzzle;
+const { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions, listSolutions, locate } = Puzzle;
 const upright = { turns: 0, flipped: false };
 const ORIENTATIONS = [false, true].flatMap((flipped) => [0, 1, 2, 3].map((turns) => ({ turns, flipped })));
 const labels = (indexes) => indexes.map((i) => squares[i].label);
@@ -122,6 +123,42 @@ test('every date has at least seven solutions, as the help says', () => {
     for (let day = 1; day <= days; day++) {
       const count = countSolutions(month, day);
       assert.ok(count >= 7, `${MONTHS[month]} ${day} has ${count}`);
+    }
+  }
+});
+
+test('listSolutions has every solution once, in order', () => {
+  const solutions = listSolutions(11, 25);
+  assert.equal(solutions.length, countSolutions(11, 25));
+  assert.equal(new Set(solutions).size, solutions.length);
+  assert.deepEqual(solutions, [...solutions].sort());
+  const [month, day] = dateSquares(11, 25);
+  for (const solution of solutions) {
+    assert.equal(solution.length, squares.length);
+    assert.ok(solution[month] === '.' && solution[day] === '.');
+  }
+});
+
+// Players share these numbers. If this fails, the ones they've already shared have changed.
+test('solutions keep their numbers', () => {
+  const hash = createHash('sha256');
+  for (let month = 0; month < 12; month++) {
+    const days = new Date(2024, month + 1, 0).getDate();
+    for (let day = 1; day <= days; day++) {
+      const solutions = listSolutions(month, day);
+      assert.ok(solutions.length < 1000, 'numbers have three digits');
+      hash.update(`${month + 1}/${day}:${solutions.join()};`);
+    }
+  }
+  assert.equal(hash.digest('hex'), '84c4b85cafec0d5b3dc5066773c5057fe680f27188bfffc8e74962fe98819aa1');
+});
+
+test('locate finds where every piece of a solution is', () => {
+  for (const [month, day] of [[11, 25], [0, 1], [1, 29]]) {
+    for (const owners of listSolutions(month, day)) {
+      const found = Array(squares.length).fill('.');
+      locate(owners).forEach(({ o, at }, piece) => covered(piece, o, at).forEach((c) => { found[c] = piece; }));
+      assert.equal(found.join(''), owners);
     }
   }
 });
