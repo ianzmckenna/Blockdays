@@ -165,7 +165,39 @@ const Puzzle = (() => {
     return count;
   }
 
-  return { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions };
+  // Every solution for a date, as the piece on each square, "." being the date's (the same as Rules.owners).
+  // They're sorted, and a solution's place in the list is its number. Players share those numbers,
+  // so a board has to keep the same one for good: don't change the order of the pieces or of this list.
+  function listSolutions(month, day) {
+    const solutions = [];
+    search(dateSquares(month, day), 0, (chosen) => {
+      const owners = Array(squares.length).fill('.');
+      for (const { piece, o, at } of chosen) covered(piece, o, at).forEach((c) => { owners[c] = piece; });
+      solutions.push(owners.join(''));
+      return false;
+    });
+    return solutions.sort();
+  }
+
+  // Where each piece of a solution is, as { o, at }, from the piece on each square.
+  function locate(owners) {
+    return PIECES.map((_, piece) => {
+      const cells = squares.filter((s) => owners[s.index] === String(piece));
+      for (const flipped of [false, true]) {
+        for (let turns = 0; turns < 4; turns++) {
+          const o = { turns, flipped };
+          const [firstX, firstY] = orientedCells(piece, o)[0];
+          for (const { x, y } of cells) {
+            const at = { x: x - firstX, y: y - firstY };
+            if (covered(piece, o, at)?.every((c) => owners[c] === String(piece))) return { o, at };
+          }
+        }
+      }
+      return null;
+    });
+  }
+
+  return { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions, listSolutions, locate };
 })();
 
 if (typeof module !== 'undefined') module.exports = Puzzle;
