@@ -324,7 +324,6 @@ dialog::backdrop { background: rgb(255 255 255 / 0.62); transition: background-c
 .dark dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 dialog[open] { animation: rise 0.22s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
-dialog form { display: contents; }
 dialog .close { position: absolute; top: 12px; right: 12px; }
 dialog h2:focus { outline: none; }
 dialog h2 { margin: 0 0 6px; padding-right: 32px; font: 700 34px/1.1 var(--display); }
@@ -405,7 +404,7 @@ kbd {
 #sign-out { flex-shrink: 0; }
 .player strong { font-family: var(--label); font-size: 18px; }
 .player p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
-/* The day picked in the profile. It takes the profile's place on small screens, and sits beside it on large ones. */
+/* The day picked in the profile, which takes the profile's place. */
 .day-title { display: flex; align-items: center; margin-bottom: 12px; }
 .day-title .icon { flex: none; margin-left: -12px; }
 .day-title h2 { margin: 0; }
@@ -427,14 +426,6 @@ kbd {
 .dots { display: flex; justify-content: center; gap: 6px; min-height: 8px; margin-top: 10px; color: var(--muted); font-size: 14px; }
 .dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .dots .current { background: var(--ink); }
-@media (min-width: 820px) {
-  #profile.wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; width: 780px; }
-  #profile.wide:not([open]) { display: none; }
-  #profile.wide .profile-main, #profile.wide .history-day { display: block; }
-  #profile #history-month .current { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
-  .history-day { padding-top: 40px; } /* clear of the close button */
-  #day-back, .pick-a-day { display: none; }
-}
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 13px 0; border-top: 1px solid var(--line); }
 dialog h2 + .setting { flex-wrap: wrap; margin-top: 14px; }

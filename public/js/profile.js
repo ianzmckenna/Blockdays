@@ -70,7 +70,7 @@ function createProfile(state, dialogs) {
     loadHistory();
   }
 
-  // On a small screen, the day takes the place of the rest of the profile. On a large one it's beside it.
+  // The day takes the place of the rest of the profile.
   const showDay = (value) => $('profile').classList.toggle('on-day', value);
 
   async function loadHistory() {
@@ -82,7 +82,7 @@ function createProfile(state, dialogs) {
     historyProblem = !results;
     history = results ?? history;
     drawProfile();
-    if (history) pickDay(historyDay || state.key.slice(5));
+    if (historyDay) pickDay(historyDay);
   }
 
   function drawProfile() {
@@ -95,7 +95,6 @@ function createProfile(state, dialogs) {
     $('sign-out').hidden = !user;
     const hasHistory = Boolean(user && history);
     $('history').hidden = $('history-day').hidden = !hasHistory;
-    $('profile').classList.toggle('wide', hasHistory);
     if (!hasHistory) {
       showDay(false);
       return;
