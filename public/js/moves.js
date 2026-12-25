@@ -242,6 +242,7 @@ function createMoves(state, view, timer, onSolved) {
     save();
     show();
     view.nudge(blame);
+    view.shake({ pieces: [blame], tiles: [] });
   }
 
   // Sends every piece home the way it started. The clock and hint count carry on,
