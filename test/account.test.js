@@ -99,6 +99,72 @@ test('the badge goes by when a puzzle was solved, not when it was sent', async (
   }
 });
 
+// --- When it can't be saved right away ---------------------------------------------------
+
+// The next time that failed solves are sent again.
+const retryOf = ({ timers }) => timers.filter(({ delay, isCleared }) => delay >= 5000 && !isCleared).at(-1);
+const saving = (page) => {
+  page.profile.drawSaving();
+  return page.$('saving-status').textContent;
+};
+
+test('a solve is in the account as soon as the puzzle is finished', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  assert.equal(solutions(page).length, 1);
+  assert.equal(page.Store.pending().length, 0);
+  assert.equal(retryOf(page), undefined);
+});
+
+test('a refused solve survives a reset and a refresh, and is sent once it’s accepted', async () => {
+  const page = await openSignedIn();
+  page.server.refuses = '/solutions';
+  await page.play(0, { hints: 1 });
+  assert.match(saving(page), /saved on this device/);
+  page.moves.resetGame();
+  const stillRefused = await openPage({ date: TODAY, before: page });
+  assert.equal(stillRefused.Store.pending().length, 1);
+  assert.equal(solutions(page).length, 0);
+  page.server.refuses = null;
+  const accepted = await openPage({ date: TODAY, before: stillRefused });
+  assert.equal(accepted.Store.pending().length, 0);
+  await openDay(accepted);
+  assert.match(accepted.$('day-found').textContent, /^1 of /);
+});
+
+test('a failed solve is sent again without a refresh, less and less often', async () => {
+  const page = await openSignedIn();
+  page.server.refuses = '/solutions';
+  await page.play(0);
+  const delays = [];
+  for (let i = 0; i < 8; i++) {
+    const { run, delay } = retryOf(page);
+    delays.push(delay / 1000);
+    run();
+    await settle();
+  }
+  assert.deepEqual(delays, [5, 10, 20, 40, 80, 160, 300, 300]);
+  page.server.refuses = null;
+  retryOf(page).run();
+  await settle();
+  assert.equal(solutions(page).length, 1);
+  assert.equal(results(page).length, 1);
+  // Its result was saved the first time, so this is still that solve.
+  assert.equal(saving(page), 'Saved to your history.');
+});
+
+test('a solve made offline is sent when the connection is back', async () => {
+  const page = await openSignedIn();
+  page.server.online = false;
+  await page.play(0);
+  assert.equal(page.Store.pending().length, 1);
+  page.server.online = true;
+  await page.fire('online');
+  assert.equal(page.Store.pending().length, 0);
+  assert.equal(solutions(page).length, 1);
+  assert.equal(retryOf(page), undefined);
+});
+
 // --- Reading it back ------------------------------------------------------------------
 
 const addResult = ({ server }, dateKey, data) => server.records.set(`users/ann/dailyResults/${dateKey}`, { dateKey, durationMs: 90000, ...data });
