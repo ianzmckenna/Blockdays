@@ -1,5 +1,5 @@
 // The account screens: signing in, whether a solve was saved, the profile with its history, and the statistics.
-// The profile and the login take turns, depending on whether anyone's signed in.
+// While nobody's signed in, the login takes the place of the profile and the statistics.
 // Talking to the account itself is up to account.js.
 function createProfile(state, dialogs) {
   const { MONTHS, countSolutions, listSolutions, locate } = Puzzle;
@@ -45,7 +45,13 @@ function createProfile(state, dialogs) {
   // Until it's connected, a player who was signed in the last time most likely still is.
   const isConnecting = () => Account.state === 'loading' && Store.signedOut === false;
   const hasProfile = () => Boolean(Account.user) || isConnecting();
+  let openAfterLogin = open; // what the login is standing in for
 
+  function openLogin(openNext) {
+    openAfterLogin = openNext;
+    drawLogin();
+    dialogs.open('login');
+  }
   function drawLogin() {
     const lead = 'Save your solutions, streaks, and best times.';
     // Connecting is quick, and only the button has to wait for it.
@@ -57,12 +63,16 @@ function createProfile(state, dialogs) {
   // Nothing here yet but the door: it's going to have a leaderboard, for players with an account.
   function openStats() {
     signInProblem = '';
+    if (!hasProfile()) {
+      openLogin(openStats);
+      return;
+    }
     drawStats();
     dialogs.open('stats');
   }
   function drawStats() {
-    $('stats-lead').textContent = Account.user ? 'Coming soon.' : accountText('Sign in to see the statistics.');
-    $('stats-sign-in').hidden = !canSignIn();
+    if (!hasProfile()) return; // As with the profile, it's about to close.
+    $('stats-lead').textContent = Account.user ? 'Coming soon.' : 'Connecting…';
   }
 
   // --- Profile ------------------------------------------------------------------------
@@ -88,8 +98,7 @@ function createProfile(state, dialogs) {
   function open() {
     signInProblem = '';
     if (!hasProfile()) {
-      drawLogin();
-      dialogs.open('login');
+      openLogin(open);
       return;
     }
     if (!arrived) historyProblem = false; // It's asked for again.
@@ -410,11 +419,14 @@ function createProfile(state, dialogs) {
       if (historyDay) loadDay();
     }
     drawAccount();
-    // Signing in leads to the profile, and signing out leads back.
-    if ($(hasProfile() ? 'login' : 'profile').open) open();
+    // Signing in leads to what the login was standing in for, and signing out leads back.
+    if (hasProfile()) {
+      if ($('login').open) openAfterLogin();
+    } else if ($('profile').open) open();
+    else if ($('stats').open) openStats();
   });
 
-  for (const id of ['login-sign-in', 'saving-sign-in', 'stats-sign-in']) $(id).addEventListener('click', signIn);
+  for (const id of ['login-sign-in', 'saving-sign-in']) $(id).addEventListener('click', signIn);
   $('sign-out').addEventListener('click', () => Account.signOut());
   $('key-open').addEventListener('click', () => showKey(!keyShown));
   $('profile').addEventListener('click', leaveKey);

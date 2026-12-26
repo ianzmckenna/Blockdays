@@ -502,9 +502,37 @@ test('signing in or out doesn’t open anything over what the player is doing', 
   const page = await openPage({ date: TODAY });
   await page.server.signIn('ann');
   assert.equal(openDialog(page), '');
-  page.profile.openStats();
+  page.$('results').open = true;
   await page.server.signIn(null);
+  assert.equal(openDialog(page), 'results');
+  await page.server.signIn('ann');
+  assert.equal(openDialog(page), 'results');
+});
+
+test('the statistics button opens the login while signed out, and signing in leads to the statistics', async () => {
+  const page = await openPage({ date: TODAY });
+  page.profile.openStats();
+  assert.equal(openDialog(page), 'login');
+  await page.server.signIn('ann');
   assert.equal(openDialog(page), 'stats');
+  assert.equal(page.$('stats-lead').textContent, 'Coming soon.');
+  await page.server.signIn(null);
+  assert.equal(openDialog(page), 'login');
+  // The login is for whichever was asked for last.
+  page.profile.open();
+  await page.server.signIn('ann');
+  assert.equal(openDialog(page), 'profile');
+});
+
+test('while connecting, the statistics wait for a player who was signed in the last time', async () => {
+  const before = await openSignedIn();
+  before.server.isSlow = true;
+  const page = await openPage({ date: TODAY, before });
+  page.profile.openStats();
+  assert.equal(openDialog(page), 'stats');
+  assert.equal(page.$('stats-lead').textContent, 'Connecting…');
+  await page.server.signIn(null);
+  assert.equal(openDialog(page), 'login');
 });
 
 test('while connecting, the login waits, and makes way for the profile if the player turns out to be signed in', async () => {
