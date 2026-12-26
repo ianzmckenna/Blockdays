@@ -69,7 +69,7 @@ npm test
 - [public/js/board.js](public/js/board.js) - flat pictures of a solved board, for the results, the profile, and the help.
 - [public/js/dialogs.js](public/js/dialogs.js) - opening and closing dialogs, the help, and the settings.
 - [public/js/results.js](public/js/results.js) - the results of a solved puzzle, and sharing them.
-- [public/js/calendars.js](public/js/calendars.js) - the month of days, and the archive.
+- [public/js/calendars.js](public/js/calendars.js) - the month of days, and the library.
 - [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the history of past solves, and the statistics.
 - [public/js/profileMotion.js](public/js/profileMotion.js) - how the profile moves once it has loaded, when a day or the calendar's key opens and closes, and between months.
 - [public/js/page.js](public/js/page.js) - small helpers for adding to the page and wording times.

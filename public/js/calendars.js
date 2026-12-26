@@ -1,4 +1,4 @@
-// The calendars in the dialogs: a month of days, and the archive of every puzzle.
+// The calendars in the dialogs: a month of days, and the library of every puzzle.
 
 // The days of a month, such as '12-22'. In a leap year, to include February 29.
 const daysOf = (m) => Array.from({ length: new Date(2024, m + 1, 0).getDate() }, (_, i) => Store.keyFor(new Date(2024, m, i + 1)).slice(5));
@@ -25,27 +25,27 @@ function drawMonth(grid, m, statusOf, onPick, textOf = (status) => status) {
 }
 
 // `play` opens the puzzle for a date such as '2026-12-22'.
-function createArchive(state, dialogs, play) {
+function createLibrary(state, dialogs, play) {
   const { MONTHS } = Puzzle;
   const { $ } = Page;
 
-  let archiveMonth = 0;
+  let libraryMonth = 0;
   function open() {
-    archiveMonth = state.month;
-    drawArchive();
-    dialogs.open('archive');
+    libraryMonth = state.month;
+    drawLibrary();
+    dialogs.open('library');
   }
-  function drawArchive() {
-    $('month-name').textContent = MONTHS[archiveMonth];
-    drawMonth($('month'), archiveMonth, Store.progress, (dayKey) => {
-      $('archive').close();
+  function drawLibrary() {
+    $('month-name').textContent = MONTHS[libraryMonth];
+    drawMonth($('month'), libraryMonth, Store.progress, (dayKey) => {
+      $('library').close();
       play(Store.lastDate(dayKey));
     });
     $('month').querySelector(`[data-day="${state.key.slice(5)}"]`)?.classList.add('current');
   }
   const turnPage = (by) => {
-    archiveMonth = (archiveMonth + by + 12) % 12;
-    drawArchive();
+    libraryMonth = (libraryMonth + by + 12) % 12;
+    drawLibrary();
   };
 
   $('month-back').addEventListener('click', () => turnPage(-1));
