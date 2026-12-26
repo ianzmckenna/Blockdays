@@ -578,6 +578,12 @@ label.setting { cursor: pointer; }
 @media (max-width: 400px) { .month .starred { padding: 0 0 6px; background-position: 0 1px; } } /* makes room for the star in smaller cells */
 .badge.starred { background-position: -13px -24px; background-size: 200% 200%; }
 
+/* The profile before it has loaded: the same boxes and days, but blank, with a wave passing over them. */
+.stat-cards.loading div > * { visibility: hidden; }
+.month.loading button { border-color: transparent; background: var(--soft); color: transparent; }
+:root:not(.calm) .loading:is(.stat-cards, .month) > * { animation: wave 1.8s ease-in-out calc(var(--steps) * 0.1s) infinite; }
+@keyframes wave { 0%, 42%, 100% { background-color: var(--soft); } 20% { background-color: var(--line); } }
+
 /* The key opens in a bubble over the days, from the question mark beside the month. */
 .month-title { position: relative; }
 #history-name { display: inline-block; }

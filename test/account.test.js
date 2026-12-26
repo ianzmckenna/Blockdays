@@ -392,6 +392,95 @@ test('results count this browser’s solutions while signed out', async () => {
   assert.equal(page.$('results-number').textContent, '#001');
 });
 
+// --- The profile while it loads --------------------------------------------------------
+
+const isBlank = ({ $ }) => {
+  const [stats, days] = [$('history-stats'), $('history-month')];
+  assert.equal(stats.classList.contains('loading'), days.classList.contains('loading'));
+  assert.equal(Boolean(days.inert), days.classList.contains('loading'));
+  assert.equal($('key-open').hidden, days.classList.contains('loading'));
+  return !$('history').hidden && days.inert;
+};
+
+test('the profile is blank until both the history and the days are there', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  let release;
+  page.server.hold = new Promise((resolve) => { release = resolve; });
+  page.profile.open();
+  await settle();
+  assert.ok(isBlank(page));
+  // It already has everything it's going to have.
+  assert.equal(page.$('history-stats').children.length, 4);
+  assert.equal(page.$('history-month').children.length, 31);
+  assert.equal(page.$('history-name').textContent, 'December');
+  assert.equal(page.$('player-name').textContent, 'ann');
+  assert.match(page.$('history-note').textContent, /^Loading/);
+  // Another month is blank too, and is waited for as well.
+  page.$('history-back').click();
+  await settle();
+  assert.ok(isBlank(page));
+  assert.equal(page.$('history-month').children.length, 30);
+  release();
+  await settle();
+  assert.ok(!isBlank(page));
+  assert.equal(figures(page).Solved, '1');
+  assert.match(page.$('history-note').textContent, /^Pick a day/);
+  // It isn't blank again the next time.
+  page.server.hold = new Promise(() => {});
+  page.profile.open();
+  await settle();
+  assert.ok(!isBlank(page));
+});
+
+test('the profile is blank for another account until its own history is there', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  page.profile.open();
+  await settle();
+  page.server.hold = new Promise(() => {});
+  await page.server.signIn('bob');
+  assert.ok(isBlank(page));
+  assert.equal(figures(page).Solved, '0');
+});
+
+test('without a connection, a profile that never loaded says so, and tries again the next time', async () => {
+  const page = await openSignedIn();
+  page.server.online = false;
+  page.profile.open();
+  assert.ok(isBlank(page));
+  await settle();
+  assert.equal(page.$('history').hidden, true);
+  assert.match(page.$('player-status').textContent, /couldn’t be loaded/);
+  page.server.online = true;
+  page.profile.open();
+  assert.ok(isBlank(page));
+  await settle();
+  assert.equal(page.$('history').hidden, false);
+  assert.ok(!isBlank(page));
+});
+
+test('while connecting, the profile is only blank for a player who was signed in the last time', async () => {
+  const connecting = async (before) => {
+    before.server.isSlow = true;
+    const page = await openPage({ date: TODAY, before });
+    page.profile.open();
+    return page;
+  };
+  const page = await connecting(await openSignedIn());
+  assert.ok(isBlank(page));
+  assert.equal(page.$('player-name').textContent, 'Connecting…');
+  await page.server.signIn('ann');
+  assert.ok(!isBlank(page));
+  assert.equal(page.$('player-name').textContent, 'ann');
+
+  const signedOut = await connecting(await openPage({ date: TODAY }));
+  assert.equal(signedOut.$('history').hidden, true);
+  const { server, storages } = await openPage({ date: TODAY });
+  storages.localStorage.setItem('save-the-date', '{}'); // never been here
+  assert.equal((await connecting({ server, storages })).$('history').hidden, true);
+});
+
 // --- The profile's calendar -----------------------------------------------------------
 
 const looks = ({ $ }, day) => {

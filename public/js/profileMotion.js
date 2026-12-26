@@ -1,5 +1,5 @@
-// How the profile moves: a day of the calendar grows into its page and back, the days turn around into those of
-// another month, and the key pops out of its arrow.
+// How the profile moves: a day of the calendar grows into its page and back, the days turn around once they've loaded
+// and into those of another month, and the key pops out of its arrow.
 // With reduced motion, everything changes at once instead.
 function createProfileMotion() {
   const { $, add } = Page;
@@ -104,9 +104,68 @@ function createProfileMotion() {
     });
   }
 
+  // --- Turning the days around --------------------------------------------------------------
+  // `oldGrid` is a copy of the calendar as it was, and `by` is which way the days turn, as in turnMonth.
+  function turnDays(move, oldGrid, grid, by, delayOf) {
+    const turned = (degrees) => ({ transform: `perspective(260px) rotateY(${degrees * by}deg)` });
+    [...oldGrid.children].forEach((day, i) => move(day, [turned(0), turned(-90)], 150, { delay: delayOf(i), easing: 'ease-in' }));
+    [...grid.children].forEach((day, i) => move(day, [turned(90), turned(0)], 190, { delay: delayOf(i) + 150, easing: EASE_OUT }));
+  }
+  // Puts a copy of an element in its place, until the end.
+  function addOld(after, old, current, className) {
+    old.classList.add(className);
+    old.inert = true;
+    old.ariaLive = 'off';
+    current.after(old);
+    after(() => old.remove());
+  }
+  const placeOver = (oldGrid, grid) => Object.assign(oldGrid.style,
+    { top: `${grid.offsetTop}px`, left: `${grid.offsetLeft}px`, width: `${grid.offsetWidth}px` });
+
+  // --- Once the history has loaded ------------------------------------------------------------
+  // The blank days turn around in the direction of the wave that was passing over them, and the stats come up.
+  function reveal(change) {
+    // Turning to a month that's already there can be what it was waiting for. Then turnMonth moves the days.
+    if (isTurning) {
+      change();
+      return;
+    }
+    month.stop();
+    const dialog = $('profile');
+    // If it's there before the dialog is, it looks like it always was.
+    if (Settings.calm || !dialog.open || dialog.getAnimations().some(({ animationName }) => animationName === 'rise')) {
+      change();
+      return;
+    }
+    const grid = $('history-month');
+    const stats = $('history-stats');
+    const colorsIn = (list) => [...list.children].map((element) => getComputedStyle(element).backgroundColor);
+    const oldGrid = grid.cloneNode(true);
+    const dayColors = colorsIn(grid);
+    const statColors = colorsIn(stats);
+    change();
+    placeOver(oldGrid, grid);
+
+    month.play((move, after) => {
+      // The wave stops where it is.
+      [...oldGrid.children].forEach((day, i) => Object.assign(day.style, { animation: 'none', background: dayColors[i] }));
+      addOld(after, oldGrid, grid, 'old-month');
+      turnDays(move, oldGrid, grid, 1, (i) => ((i % 7) + Math.floor(i / 7)) * 24);
+      const newColors = colorsIn(stats);
+      [...stats.children].forEach((stat, i) => {
+        move(stat, { backgroundColor: [statColors[i], newColors[i]] }, 200, { easing: 'linear' });
+        for (const part of stat.children) {
+          move(part, { opacity: [0, 1], transform: ['translateY(9px)', 'none'] }, 260, { delay: i * 45, easing: EASE_OUT });
+        }
+      });
+      for (const id of ['key-open', 'history-note']) move($(id), { opacity: [0, 1] }, 240, { easing: 'linear' });
+    });
+  }
+
   // --- Between months -----------------------------------------------------------------------
   // The days turn around in a wave, with the other month on their backs. `by` is 1 for a later month, or -1 for an
   // earlier one, which `change` shows.
+  let isTurning = false; // while `change` runs
   function turnMonth(by, change) {
     month.stop();
     if (Settings.calm) {
@@ -118,28 +177,24 @@ function createProfileMotion() {
     const help = $('key-open');
     const oldGrid = grid.cloneNode(true);
     const oldName = name.cloneNode(true);
+    const wasHelpHidden = help.hidden;
     const helpLeft = help.getBoundingClientRect().left;
+    isTurning = true;
     change();
-    Object.assign(oldGrid.style, { top: `${grid.offsetTop}px`, left: `${grid.offsetLeft}px`, width: `${grid.offsetWidth}px` });
+    isTurning = false;
+    placeOver(oldGrid, grid);
 
     month.play((move, after) => {
-      for (const [old, current, className] of [[oldGrid, grid, 'old-month'], [oldName, name, 'old-name']]) {
-        old.classList.add(className);
-        old.inert = true;
-        old.ariaLive = 'off';
-        current.after(old);
-        after(() => old.remove());
-      }
+      addOld(after, oldGrid, grid, 'old-month');
+      addOld(after, oldName, name, 'old-name');
       move(oldName, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
       move(name, { opacity: [0, 1], transform: [`translateX(${16 * by}px)`, 'none'] }, 240, { delay: 100, easing: EASE_OUT });
       // The question mark is next to the name, which has another width now.
-      move(help, { transform: [`translateX(${helpLeft - help.getBoundingClientRect().left}px)`, 'none'] }, 340);
+      if (wasHelpHidden) move(help, { opacity: [0, 1] }, 240, { easing: 'linear' });
+      else move(help, { transform: [`translateX(${helpLeft - help.getBoundingClientRect().left}px)`, 'none'] }, 340);
 
       // From the side of the button that was pressed, and a little later in each week.
-      const delayOf = (i) => ((by > 0 ? 6 - (i % 7) : i % 7) + Math.floor(i / 7)) * 24;
-      const turned = (degrees) => ({ transform: `perspective(260px) rotateY(${degrees * by}deg)` });
-      [...oldGrid.children].forEach((day, i) => move(day, [turned(0), turned(-90)], 150, { delay: delayOf(i), easing: 'ease-in' }));
-      [...grid.children].forEach((day, i) => move(day, [turned(90), turned(0)], 190, { delay: delayOf(i) + 150, easing: EASE_OUT }));
+      turnDays(move, oldGrid, grid, by, (i) => ((by > 0 ? 6 - (i % 7) : i % 7) + Math.floor(i / 7)) * 24);
     });
   }
 
@@ -161,5 +216,5 @@ function createProfileMotion() {
     });
   }
 
-  return { turnPage, turnMonth, showKey, stop() { page.stop(); month.stop(); key.stop(); } };
+  return { turnPage, turnMonth, reveal, showKey, stop() { page.stop(); month.stop(); key.stop(); } };
 }

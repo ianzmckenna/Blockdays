@@ -5,7 +5,7 @@
 //     uid = whose account that was with, if any. The first solve of another player who signs in here takes its place.
 // found['12-22'] = the different solutions found for that date, in any year
 // pending = solves that still have to be saved to an account (see account.js), with the uid of whose they are, if known
-// signedOut = whether the player was signed out when that was last known
+// signedOut = whether the player was signed out when that was last known, or null if it never was
 //
 // While the player is signed out, new solves are kept apart in `visit`, which has the same days, found, and
 // pending. The browser drops it when the tab is closed. Signing in before then moves it in with the rest.
@@ -20,7 +20,7 @@ const Store = (() => {
     try { globalThis[storage].setItem(KEY, JSON.stringify(value)); return true; } catch { return false; } // Play on without saving.
   };
   const noSolves = () => ({ days: {}, found: {}, pending: [] });
-  let data = read('localStorage', { ...noSolves(), seenHelp: false, signedOut: false });
+  let data = read('localStorage', { ...noSolves(), seenHelp: false, signedOut: null });
   let visit = read('sessionStorage', noSolves());
 
   let isSaved = true; // whether the last change could be saved. If not, this tab knows more than the browser does.

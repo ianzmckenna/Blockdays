@@ -68,7 +68,8 @@ function createDocument() {
 // An account's records, which can be added but never changed, as in firestore.rules.
 function createFirebase() {
   const records = new Map(); // by path
-  const server = { records, online: true, refuses: null, hold: null, user: null }; // `refuses` is a part of the paths that can't be added to
+  const server = { records, online: true, refuses: null, hold: null, user: null, isSlow: false };
+  // `refuses` is a part of the paths that can't be added to. `isSlow` leaves out who's signed in, until signIn.
   const reach = async () => {
     await server.hold;
     if (!server.online) throw Object.assign(new Error('offline'), { code: 'unavailable' });
@@ -97,7 +98,7 @@ function createFirebase() {
   let tell;
   server.signIn = async (uid) => { server.user = uid ? { uid, displayName: uid } : null; tell(server.user); await settle(); };
   const firestore = Object.assign(() => ({ collection }), { FieldValue: { serverTimestamp: () => null } });
-  server.firebase = { initializeApp() {}, firestore, auth: () => ({ onAuthStateChanged: (listener) => { tell = listener; listener(server.user); } }) };
+  server.firebase = { initializeApp() {}, firestore, auth: () => ({ onAuthStateChanged: (listener) => { tell = listener; if (!server.isSlow) listener(server.user); } }) };
   return server;
 }
 
