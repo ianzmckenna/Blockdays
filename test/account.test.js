@@ -475,10 +475,58 @@ test('while connecting, the profile is only blank for a player who was signed in
   assert.equal(page.$('player-name').textContent, 'ann');
 
   const signedOut = await connecting(await openPage({ date: TODAY }));
-  assert.equal(signedOut.$('history').hidden, true);
+  assert.equal(openDialog(signedOut), 'login');
   const { server, storages } = await openPage({ date: TODAY });
   storages.localStorage.setItem('save-the-date', '{}'); // never been here
-  assert.equal((await connecting({ server, storages })).$('history').hidden, true);
+  assert.equal(openDialog(await connecting({ server, storages })), 'login');
+});
+
+// --- The login ------------------------------------------------------------------------
+
+const openDialog = ({ $ }) => ['login', 'profile', 'stats', 'results'].filter((id) => $(id).open).join();
+
+test('the profile button opens the login while signed out, and signing in and out goes between them', async () => {
+  const page = await openPage({ date: TODAY });
+  page.profile.open();
+  assert.equal(openDialog(page), 'login');
+  assert.ok(!page.$('login-sign-in').disabled);
+  await page.server.signIn('ann');
+  assert.equal(openDialog(page), 'profile');
+  assert.equal(page.$('player-name').textContent, 'ann');
+  assert.ok(!isBlank(page));
+  await page.server.signIn(null);
+  assert.equal(openDialog(page), 'login');
+});
+
+test('signing in or out doesn’t open anything over what the player is doing', async () => {
+  const page = await openPage({ date: TODAY });
+  await page.server.signIn('ann');
+  assert.equal(openDialog(page), '');
+  page.profile.openStats();
+  await page.server.signIn(null);
+  assert.equal(openDialog(page), 'stats');
+});
+
+test('while connecting, the login waits, and makes way for the profile if the player turns out to be signed in', async () => {
+  const before = await openPage({ date: TODAY });
+  before.server.isSlow = true;
+  const page = await openPage({ date: TODAY, before });
+  page.profile.open();
+  assert.equal(openDialog(page), 'login');
+  assert.ok(page.$('login-sign-in').disabled);
+  await page.server.signIn('ann');
+  assert.equal(openDialog(page), 'profile');
+});
+
+test('a profile that was waiting for the account makes way for the login if the player turns out to be signed out', async () => {
+  const before = await openSignedIn();
+  before.server.isSlow = true;
+  const page = await openPage({ date: TODAY, before });
+  page.profile.open();
+  assert.equal(openDialog(page), 'profile');
+  await page.server.signIn(null);
+  assert.equal(openDialog(page), 'login');
+  assert.ok(!page.$('login-sign-in').disabled);
 });
 
 // --- The profile's calendar -----------------------------------------------------------

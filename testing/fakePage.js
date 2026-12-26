@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const JS = path.join(__dirname, '../public/js');
 const SCRIPTS = ['puzzle', 'store', 'account', 'rules', 'page', 'board', 'calendars', 'results', 'profileMotion', 'profile', 'moves'];
 
-const DIALOGS = ['help', 'results', 'stats', 'profile', 'settings', 'archive'];
+const DIALOGS = ['help', 'results', 'stats', 'login', 'profile', 'settings', 'archive'];
 
 // Lets everything that's waiting for an answer go on.
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
@@ -133,7 +133,7 @@ async function openPage({ date, before }) {
   $('month-key').hidden = true; // as in index.html
   const [, month, day] = date.split('-').map(Number);
   const state = { key: date, month: month - 1, day, game: page.Rules.blank(), playing: true, selected: -1, drag: null, carried: null };
-  const dialogs = { open: (id) => { for (const other of ['profile', 'results', 'stats']) $(other).open = other === id; } };
+  const dialogs = { open: (id) => { for (const other of DIALOGS) $(other).open = other === id; } };
   const profile = page.createProfile(state, dialogs);
   const results = page.createResults(state, dialogs, profile);
   const view = { sync() {}, showGhost() {}, setView: () => 0 };

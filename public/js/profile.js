@@ -1,4 +1,5 @@
 // The account screens: signing in, whether a solve was saved, the profile with its history, and the statistics.
+// The profile and the login take turns, depending on whether anyone's signed in.
 // Talking to the account itself is up to account.js.
 function createProfile(state, dialogs) {
   const { MONTHS, countSolutions, listSolutions, locate } = Puzzle;
@@ -40,6 +41,18 @@ function createProfile(state, dialogs) {
   }[Account.state];
   const canSignIn = () => Account.state === 'ready' && !Account.user;
 
+  // --- Login --------------------------------------------------------------------------
+  // Until it's connected, a player who was signed in the last time most likely still is.
+  const isConnecting = () => Account.state === 'loading' && Store.signedOut === false;
+  const hasProfile = () => Boolean(Account.user) || isConnecting();
+
+  function drawLogin() {
+    const lead = 'Save your solutions, streaks, and best times.';
+    // Connecting is quick, and only the button has to wait for it.
+    $('login-lead').textContent = Account.state === 'loading' ? lead : accountText(lead);
+    $('login-sign-in').disabled = !canSignIn();
+  }
+
   // --- Statistics ---------------------------------------------------------------------
   // Nothing here yet but the door: it's going to have a leaderboard, for players with an account.
   function openStats() {
@@ -74,6 +87,11 @@ function createProfile(state, dialogs) {
 
   function open() {
     signInProblem = '';
+    if (!hasProfile()) {
+      drawLogin();
+      dialogs.open('login');
+      return;
+    }
     if (!arrived) historyProblem = false; // It's asked for again.
     historyMonth = state.month;
     historyDay = '';
@@ -192,6 +210,7 @@ function createProfile(state, dialogs) {
   }
 
   function drawProfile() {
+    if (!hasProfile()) return; // If it's still on show, it's about to close, and shouldn't change on its way out.
     const { user } = Account;
     // Everything comes in at once, so it waits for the days too, even if they turn out not to load.
     if (!arrived && user && history && ['loaded', 'failed'].includes(months.get(historyMonth))) {
@@ -199,14 +218,11 @@ function createProfile(state, dialogs) {
       motion.reveal(drawProfile);
       return;
     }
-    const isConnecting = Account.state === 'loading' && Store.signedOut === false; // most likely still signed in
-    const isWaiting = !arrived && !historyProblem && (Boolean(user) || isConnecting);
-    $('player-name').textContent = user ? user.displayName || user.email || 'Player' : isConnecting ? 'Connecting…' : 'Signed out';
-    $('player-status').textContent = isConnecting ? '\u00a0' // keeps its line
-      : !user ? accountText('Sign in to save your solutions.')
-        : historyProblem || months.get(historyMonth) === 'failed' ? 'Your history couldn’t be loaded.'
-          : user.email || 'Signed in with Google';
-    $('sign-in').hidden = !canSignIn();
+    const isWaiting = !arrived && !historyProblem;
+    $('player-name').textContent = user ? user.displayName || user.email || 'Player' : 'Connecting…';
+    $('player-status').textContent = !user ? '\u00a0' // keeps its line
+      : historyProblem || months.get(historyMonth) === 'failed' ? 'Your history couldn’t be loaded.'
+        : user.email || 'Signed in with Google';
     $('sign-out').hidden = !user;
     $('history').hidden = !arrived && !isWaiting;
     $('history-day').hidden = !arrived;
@@ -368,6 +384,7 @@ function createProfile(state, dialogs) {
 
   function drawAccount() {
     drawSaving();
+    drawLogin();
     drawProfile();
     drawStats();
   }
@@ -393,9 +410,11 @@ function createProfile(state, dialogs) {
       if (historyDay) loadDay();
     }
     drawAccount();
+    // Signing in leads to the profile, and signing out leads back.
+    if ($(hasProfile() ? 'login' : 'profile').open) open();
   });
 
-  for (const id of ['sign-in', 'saving-sign-in', 'stats-sign-in']) $(id).addEventListener('click', signIn);
+  for (const id of ['login-sign-in', 'saving-sign-in', 'stats-sign-in']) $(id).addEventListener('click', signIn);
   $('sign-out').addEventListener('click', () => Account.signOut());
   $('key-open').addEventListener('click', () => showKey(!keyShown));
   $('profile').addEventListener('click', leaveKey);
