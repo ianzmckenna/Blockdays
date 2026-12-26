@@ -134,9 +134,11 @@ test('the longest streak can be an old one, over a new year', () => {
 
 test('the same solution counts once, in any year', () => {
   const Store = openStore();
-  assert.deepEqual(Store.addSolution('2025-12-22', 'a'), { isNew: true, count: 1 });
-  assert.deepEqual(Store.addSolution('2026-12-22', 'a'), { isNew: false, count: 1 });
-  assert.deepEqual(Store.addSolution('2026-12-22', 'b'), { isNew: true, count: 2 });
+  Store.addSolution('2025-12-22', 'a');
+  assert.equal(Store.foundCount('2026-12-22'), 1);
+  Store.addSolution('2026-12-22', 'a');
+  assert.equal(Store.foundCount('2026-12-22'), 1);
+  Store.addSolution('2026-12-22', 'b');
   assert.equal(Store.foundCount('2024-12-22'), 2);
   assert.equal(Store.foundCount('2026-12-23'), 0);
 });

@@ -12,13 +12,11 @@ const Puzzle = (() => {
   ROW_LENGTHS.forEach((length, row) => {
     for (let col = 0; col < length; col++) {
       const index = squares.length;
-      const isMonth = index < 12;
       squares.push({
         index,
         x: col - 3,
         y: 3 - row,
-        isMonth,
-        label: isMonth ? MONTHS[index].slice(0, 3) : String(index - 11),
+        label: index < 12 ? MONTHS[index].slice(0, 3) : String(index - 11),
       });
     }
   });
