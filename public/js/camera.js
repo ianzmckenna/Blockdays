@@ -84,7 +84,7 @@ function createCamera(canvas, layout, rendering, wake) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
-    layout.arrange(width, height);
+    layout.arrange();
     rendering.resize(width, height);
     camera.aspect = width / height;
 

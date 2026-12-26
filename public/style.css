@@ -192,7 +192,7 @@ button:focus-visible { outline: 3px solid #4a88c7; outline-offset: 2px; }
 body:not(.intro) #splash { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s, visibility 0s 0.25s; }
 /* On a wide screen, the title is on the left, and the board is on the right. Their sizes go by the height, so a wider
    screen only moves them apart a little. game.js measures this to place the board: it gets what's on the right of this,
-   except for as much space as there is on the left. */
+   except for as much space as there is on the left. layout.js and the footer go by the same rule. */
 @media (min-aspect-ratio: 5/4) and (min-width: 560px) {
   #splash {
     --title: max(310px, 52.5dvh); /* These two fill the narrowest wide screen, which is 125dvh. */
@@ -215,7 +215,13 @@ body:not(.intro) #splash { opacity: 0; visibility: hidden; pointer-events: none;
 }
 
 /* Playing */
-header, footer { position: fixed; left: 0; right: 0; transition: opacity 0.4s 0.25s; }
+header, footer {
+  --spare: calc((100% - 1024px) / 2); /* What's on them spreads no wider than a tablet on its side. */
+  position: fixed;
+  left: 0;
+  right: 0;
+  transition: opacity 0.4s 0.25s;
+}
 body.intro header, body.intro footer { opacity: 0; visibility: hidden; transition: none; }
 
 header {
@@ -224,8 +230,7 @@ header {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   height: calc(56px + env(safe-area-inset-top));
-  /* The line runs the full width, but what's on it spreads no wider than a tablet on its side (1024px). */
-  --spare: calc((100% - 1024px) / 2);
+  /* The line still runs the full width. */
   padding: env(safe-area-inset-top) max(12px, var(--spare) + 12px) 0 max(20px, var(--spare) + 20px);
   border-bottom: 1px solid var(--line);
   background: var(--page);
@@ -239,8 +244,12 @@ header {
 .no-timer #timer { visibility: hidden; } /* Keeps its place, so the buttons stay on the right. */
 nav { justify-self: end; display: flex; gap: 2px; }
 
-/* Only keeps the scene off the edge of the screen. The buttons in it are placed in the scene, by input.js. */
+/* Only keeps the scene off the edges of the screen: moves.js measures it. The buttons in it are placed in the scene, by input.js. */
 footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); pointer-events: none; }
+/* With the pieces beside the board, the scene is as wide as what's on the header. */
+@media (min-aspect-ratio: 5/4) and (min-width: 560px) {
+  footer { left: max(0px, var(--spare)); right: max(0px, var(--spare)); }
+}
 .tools {
   --tool: calc(0.92 * var(--square)); /* A square is as big as one on the board. */
   --gap: calc(0.24 * var(--square)); /* Together, these are as far apart as the pieces in the row. */

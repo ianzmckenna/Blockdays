@@ -44,12 +44,17 @@ function createMoves(state, view, timer, onSolved) {
     document.body.classList.toggle('done', state.game.done);
   }
 
-  // Makes room for the pieces below the board, or centers the board once it's solved.
+  // Makes room for the pieces below or beside the board, or centers the board once it's solved.
   // Returns how long that takes, in ms.
-  const frameBoard = (options) => view.setView(state.game.done ? 'solved' : 'play', {
-    top: document.querySelector('header').offsetHeight + 10,
-    bottom: document.querySelector('footer').offsetHeight,
-  }, options);
+  const frameBoard = (options) => {
+    const footer = document.querySelector('footer');
+    return view.setView(state.game.done ? 'solved' : 'play', {
+      top: document.querySelector('header').offsetHeight + 10,
+      bottom: footer.offsetHeight,
+      left: footer.offsetLeft,
+      right: footer.offsetLeft,
+    }, options);
+  };
 
   // --- Picking, placing, and removing ---------------------------------------------------
   // The piece that the buttons are for.
