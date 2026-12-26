@@ -1,5 +1,5 @@
 // The dialogs over the board: opening and closing them, the help, and the settings.
-// The results are in results.js, the archive in calendars.js, and the profile and statistics in profile.js.
+// The results are in results.js, the archive in calendars.js, and the login, profile, and statistics in profile.js.
 
 // `timer` stops while a dialog is open.
 function createDialogs(timer) {
