@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const JS = path.join(__dirname, '../public/js');
 const SCRIPTS = ['puzzle', 'store', 'account', 'rules', 'page', 'board', 'calendars', 'results', 'profileMotion', 'profile', 'moves'];
 
-const DIALOGS = ['help', 'results', 'stats', 'login', 'profile', 'settings', 'archive'];
+const DIALOGS = ['help', 'results', 'stats', 'login', 'profile', 'settings', 'library'];
 
 // Lets everything that's waiting for an answer go on.
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };

@@ -76,7 +76,7 @@ for (const when of ['signed in', 'signed out']) {
   });
 }
 
-test('archive solves are never the day’s result', async () => {
+test('library solves are never the day’s result', async () => {
   const page = await openSignedIn('2026-12-20');
   await page.play(0);
   assert.equal(results(page).length, 0);
@@ -576,11 +576,11 @@ const openCalendar = async (page) => {
   page.profile.open();
   await settle();
 };
-const ARCHIVED = '2026-12-20';
+const LIBRARY_DAY = '2026-12-20';
 
 for (const [name, date, solves, look, text] of [
-  ['with hints on another day', ARCHIVED, [{ hints: 1 }], 'beaten', 'solved'],
-  ['without hints on another day', ARCHIVED, [{}], 'beaten hintless', 'solved without hints'],
+  ['with hints on another day', LIBRARY_DAY, [{ hints: 1 }], 'beaten', 'solved'],
+  ['without hints on another day', LIBRARY_DAY, [{}], 'beaten hintless', 'solved without hints'],
   ['with hints on the day', TODAY, [{ hints: 1 }], 'beaten on-time', 'solved on the day'],
   ['without hints on the day', TODAY, [{}], 'beaten hintless on-time starred', 'solved on the day without hints'],
 ]) {

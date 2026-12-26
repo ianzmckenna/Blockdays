@@ -9,7 +9,7 @@
   const parts = [
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Store, () => Account,
-    () => Rules, () => Page, () => Board, () => createDialogs, () => createResults, () => createArchive,
+    () => Rules, () => Page, () => Board, () => createDialogs, () => createResults, () => createLibrary,
     () => createProfileMotion, () => createProfile, () => createMoves, () => createInput,
   ];
   try {
@@ -80,7 +80,7 @@
   const dialogs = createDialogs(timer);
   const profile = createProfile(state, dialogs);
   const results = createResults(state, dialogs, profile);
-  const archive = createArchive(state, dialogs, (key) => {
+  const library = createLibrary(state, dialogs, (key) => {
     load(key);
     start();
   });
@@ -131,7 +131,7 @@
     }
   }
 
-  // Returns to the opening screen. The puzzle is saved, to continue from there, or from the archive once it's a new day.
+  // Returns to the opening screen. The puzzle is saved, to continue from there, or from the library once it's a new day.
   function goBack() {
     timer.tick();
     load(isOutdated() ? Store.today() : state.key);
@@ -197,7 +197,7 @@
   $('open-stats').addEventListener('click', profile.openStats);
   $('open-profile').addEventListener('click', profile.open);
   $('open-settings').addEventListener('click', () => dialogs.open('settings'));
-  for (const id of ['splash-archive', 'results-archive']) $(id).addEventListener('click', archive.open);
+  for (const id of ['splash-library', 'results-library']) $(id).addEventListener('click', library.open);
 
   // ?date=2026-07-04 opens a past puzzle.
   const asked = new URLSearchParams(location.search).get('date');
