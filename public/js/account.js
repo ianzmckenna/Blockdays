@@ -13,7 +13,7 @@ const Account = (() => {
   const SDK = 'https://www.gstatic.com/firebasejs/11.9.0/';
   const CONFIG = {
     apiKey: 'AIzaSyD8vf03TFtULQHlWaFl_r8GiRGM0BF4q-s', // Identifies the project. It isn't a secret.
-    authDomain: 'blockdays-iwnl.firebaseapp.com',
+    authDomain: 'www.blockdays.net', // The site's own domain, which Google's sign-in screen shows.
     projectId: 'blockdays-iwnl',
     storageBucket: 'blockdays-iwnl.firebasestorage.app',
     messagingSenderId: '820219952354',
