@@ -469,7 +469,7 @@ kbd {
 .login-days span:last-child { transform: translate(-5px, 5px) rotate(10deg); }
 #login .lead { margin-bottom: 30px; text-wrap: balance; }
 #login .pill { display: flex; align-items: center; gap: 10px; margin: 0 auto; }
-#login .pill svg { width: 18px; height: 18px; }
+#login .pill img { border-radius: 50%; } /* Google's own G, which has to sit on white. */
 
 /* The statistics, which are still to come, under their icon built out of blocks. */
 #stats { width: min(400px, calc(100vw - 24px)); text-align: center; }
