@@ -471,6 +471,14 @@ kbd {
 #login .pill { display: flex; align-items: center; gap: 10px; margin: 0 auto; }
 #login .pill svg { width: 18px; height: 18px; }
 
+/* The statistics, which are still to come, under their icon built out of blocks. */
+#stats { width: min(400px, calc(100vw - 24px)); text-align: center; }
+.stats-bars { display: flex; align-items: flex-end; justify-content: center; gap: 12px; margin: 28px 0 22px; }
+.stats-bars div { display: grid; gap: 4px; }
+.stats-bars span { width: 34px; height: 34px; border-radius: 22%; background: var(--beaten); }
+.stats-bars div:nth-child(2) span { background: var(--yellow); }
+#stats .lead { margin-bottom: 6px; }
+
 .player { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; }
 .player > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #sign-out { flex-shrink: 0; }
