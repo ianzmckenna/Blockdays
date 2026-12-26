@@ -28,6 +28,10 @@ Switching themes fades the colors, over the time set by `--fade` in [public/styl
 
 Add `?lights` to the address, on your own computer, for controls over the sun, soft light and shadows. **Zoomed out** shows where the sun is, and lets you drag it. The sun keeps its place on the player's screen, whichever way the board is turned. Changes are kept in your browser only. To make them real, press **Copy settings** and paste over `LIGHTING` in [public/js/rendering.js](public/js/rendering.js). The dark theme uses the same light, with shadows on the table made stronger by `DARK_SHADOWS`.
 
+## Adjusting the opening screen
+
+Add `?intro` to the address, on your own computer, for controls over the camera, the size and place of the picture, how high the pieces hover, and how everything moves. In **Hold still**, drag to move the camera and scroll to change the size. **What players see** moves as usual. The camera always fits the board and pieces to the screen first, so check a phone-sized window too. To try it on a phone on the same Wi-Fi, open your computer's network address there, such as `http://192.168.1.20:8080/?intro`. As with the light, changes are kept in your browser only. To make them real, press **Copy settings** and paste over `INTRO` in [public/js/layout.js](public/js/layout.js).
+
 ## Accounts
 
 The person icon opens the profile: stats, and a calendar of past solves, with the solutions found for each day. While signed out, it opens a page to sign in with Google instead. In the calendar, which has a key under its question mark, solved days are pale yellow, or bright yellow if a solution had no hints. Tabs on top mean one was found on the day itself, and a star means a single solution was both. Each solution has a badge with the same looks, which is empty if it was found on another day with hints. The bars icon opens the statistics, which are only a placeholder for now with a button to the profile, or the same sign-in page while signed out. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
@@ -75,7 +79,7 @@ npm test
 - [public/js/page.js](public/js/page.js) - small helpers for adding to the page and wording times.
 - [test](test) - the automated tests.
 - [testing](testing) - the stand-ins for the page and the account that the tests use, so they never reach a real one.
-- [public/admin](public/admin) - the lighting controls. They aren't deployed.
+- [public/admin](public/admin) - the controls for the light and the opening screen. They aren't deployed.
 - [public/pieces](public/pieces) - the piece images from the original, turned to match `PIECES` in puzzle.js, with a copy in the dark theme's colors.
 - [public/fonts](public/fonts) - the title and label fonts from the original.
 - [public/vendor/three.min.js](public/vendor/three.min.js) - three.js r187, wrapped as a plain script so that no server is needed.

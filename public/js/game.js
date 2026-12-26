@@ -204,11 +204,21 @@
   const valid = asked && /^\d{4}-\d\d-\d\d$/.test(asked) && Store.keyFor(Store.dateFor(asked)) === asked && asked <= Store.today();
   load(valid ? asked : Store.today());
 
-  // ?lights opens the lighting controls, only on your own computer. They aren't deployed.
-  if (new URLSearchParams(location.search).has('lights') && ['', 'localhost', '127.0.0.1'].includes(location.hostname)) {
-    const script = document.createElement('script');
-    script.src = 'admin/lights.js';
-    script.onload = () => LightingAdmin(view.studio);
-    document.body.append(script);
+  // ?lights opens controls for the light, and ?intro for this opening screen, only on your own computer
+  // or from it over your home network, such as on a phone. They aren't deployed.
+  const ADMIN = {
+    lights: () => LightingAdmin(view.studio),
+    intro: () => IntroAdmin(view.studio, () => { if (!state.playing) showIntro(); }),
+  };
+  const tool = Object.keys(ADMIN).find((name) => new URLSearchParams(location.search).has(name));
+  const isLocal = /^(|localhost|127\.0\.0\.1|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/.test(location.hostname);
+  if (tool && isLocal) {
+    for (const file of ['panel', tool]) {
+      const script = document.createElement('script');
+      script.src = `admin/${file}.js`;
+      script.async = false; // The panel comes first.
+      if (file === tool) script.onload = ADMIN[tool];
+      document.body.append(script);
+    }
   }
 })();

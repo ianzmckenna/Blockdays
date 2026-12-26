@@ -9,11 +9,23 @@ function createLayout() {
   const TABLE = -SIZES.frameBase;
   const HELD_Z = PIECE_HEIGHT * 1.5 + 0.45; // carried pieces clear the ones on the board
   const SELECTED_LIFT = PIECE_HEIGHT + 0.6; // how a selected piece stands out: it floats clear of its neighbors
-  // On the opening screen, pieces hover just high enough to show the date tiles under them.
-  const INTRO_Z = 4.4;
-  const INTRO_STEP = 0.16; // between one piece's height and the next
-  const INTRO_BOB = 0.2;
-  const INTRO_TOP = INTRO_Z + (PIECES.length - 1) * INTRO_STEP + INTRO_BOB + PIECE_HALF; // the highest a piece gets
+  // How the opening screen looks. To try other values, open the page with ?intro (see admin/intro.js).
+  // The camera goes as close as it can with everything still on the screen, so higher pieces also look smaller.
+  const INTRO = {
+    cameraHeight: 30, // degrees above the table; 90 looks straight down
+    cameraTurn: 0, // degrees to the right that the camera has gone around the board
+    fieldOfView: 30, // degrees; a wider one is closer, which makes near things bigger and far things smaller
+    size: 1, // of the picture, where 1 just fits
+    moveRight: 0, // the picture, in parts of the screen's width
+    moveUp: 0, // the same in parts of its height
+    pieceHeight: 6, // of the lowest piece's middle above the board
+    pieceStep: 0, // between one piece's height and the next
+    pieceSpread: 1, // how far the pieces are from the middle, where 1 has them side by side
+    bobHeight: 1, // how far the pieces bob up, and down
+    bobSeconds: 10, // there and back
+    swayAngle: 30, // degrees the board sways to either side
+    swaySeconds: 18, // there and back
+  };
   // Off the board, the selected piece lies on the stage at full size, with room for four squares either way.
   // The other pieces wait in a row under it, small enough to fit whichever way they're turned.
   const ROW = { scale: 0.28, spacing: 1.16 };
@@ -47,8 +59,20 @@ function createLayout() {
   // The middle of the table, from left to right.
   const middle = () => (playArea().left + BOARD.right) / 2;
 
+  let intro = INTRO;
   // How high a piece hovers on the opening screen, before it bobs.
-  const introHeight = (i) => INTRO_Z + ((i * 3) % PIECES.length) * INTRO_STEP;
+  const introHeight = (i) => intro.pieceHeight + ((i * 3) % PIECES.length) * intro.pieceStep;
+  // What has to fit on the screen there, up to the highest a piece gets.
+  function introArea() {
+    const reach = 3.5 * intro.pieceSpread; // to the edges of the outer pieces
+    return {
+      left: -Math.max(4.4, reach),
+      right: Math.max(4.4, reach),
+      bottom: -Math.max(4.7, reach),
+      top: Math.max(4.2, reach),
+      height: intro.pieceHeight + (PIECES.length - 1) * intro.pieceStep + intro.bobHeight + PIECE_HALF,
+    };
+  }
 
   const Z_AXIS = new THREE.Vector3(0, 0, 1);
   const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -69,7 +93,7 @@ function createLayout() {
         const x = side.x + (waiting.indexOf(i) - (waiting.length - 1) / 2) * ROW.spacing;
         return { spot: 'row', x, y: side.stage - ROW_DROP, z: TABLE + PIECE_HALF * ROW.scale + 0.005, scale: ROW.scale };
       }
-      if (mode === 'intro') return { spot: 'intro', x: at.x, y: at.y, z: introHeight(i), scale: 1 };
+      if (mode === 'intro') return { spot: 'intro', x: at.x * intro.pieceSpread, y: at.y * intro.pieceSpread, z: introHeight(i), scale: 1 };
       if (i === held && heldAt) return { spot: 'held', x: heldAt.x, y: heldAt.y, z: HELD_Z, scale: 1 };
       if (at) return { spot: 'board', x: at.x, y: at.y, z: PIECE_HALF + (i === selected ? SELECTED_LIFT : 0), scale: 1 };
       return { spot: 'stage', x: side.x, y: side.stage, z: TABLE + PIECE_HALF + 0.005, scale: 1 };
@@ -77,7 +101,9 @@ function createLayout() {
   }
 
   return {
-    PIECE_HALF, TABLE, HELD_Z, INTRO_BOB, INTRO_TOP, KEY, Z_AXIS, Y_AXIS,
-    arrange, toolsAt, resultsAt, playArea, solvedArea, middle, introHeight, rotationFor, placesFor,
+    PIECE_HALF, TABLE, HELD_Z, INTRO, KEY, Z_AXIS, Y_AXIS,
+    arrange, toolsAt, resultsAt, playArea, solvedArea, introArea, middle, introHeight, rotationFor, placesFor,
+    get intro() { return intro; },
+    setIntro: (values) => { intro = values; },
   };
 }
