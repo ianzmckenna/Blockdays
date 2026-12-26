@@ -565,7 +565,7 @@ label.setting { cursor: pointer; }
 .month button.current { box-shadow: 0 0 0 2px var(--ink); }
 /* In the profile, a day is a calendar page: brighter without hints, with tabs if it was solved on the day itself,
    and a star if one solution was both. The key and the solutions' badges have the same pages. */
-#history-month { row-gap: 9px; margin-top: 11px; } /* leaves the tabs behind the bubble, once it's open */
+#history-month { margin-top: 18px; } /* leaves the tabs behind the bubble, once it's open */
 #history-month button { transition: background-color 0.2s, border-color 0.2s; } /* for solves that load late */
 #history-month.old-month { position: absolute; margin: 0; }
 #history-note { margin-top: 18px; } /* as much as around the figures */
