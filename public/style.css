@@ -484,9 +484,8 @@ kbd {
 .player strong { font-family: var(--label); font-size: 18px; }
 .player p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
 /* The day picked in the profile, which takes the profile's place. */
-.day-title { display: flex; align-items: center; margin-bottom: 12px; }
-.day-title .icon { flex: none; margin: 0 4px 0 -12px; } /* takes up 32px, as much as the padding on the other side of the title */
-.day-title h2 { flex: 1; margin: 0; padding-left: 0; }
+#day-back { position: absolute; top: 12px; left: 12px; } /* mirrors the close button */
+#day-name { margin-bottom: 12px; }
 #profile:not(.on-day) .history-day, #profile.on-day .profile-main { display: none; }
 #history-month .current:not(:focus-visible) { box-shadow: none; }
 /* While one turns into the other, profileMotion.js puts copies of them over the dialog. */
