@@ -203,7 +203,7 @@ function createProfile(state, dialogs) {
     const isWaiting = !arrived && !historyProblem && (Boolean(user) || isConnecting);
     $('player-name').textContent = user ? user.displayName || user.email || 'Player' : isConnecting ? 'Connecting…' : 'Signed out';
     $('player-status').textContent = isConnecting ? '\u00a0' // keeps its line
-      : !user ? accountText('Sign in to keep your solves, streaks, and solutions.')
+      : !user ? accountText('Sign in to save your solutions.')
         : historyProblem || months.get(historyMonth) === 'failed' ? 'Your history couldn’t be loaded.'
           : user.email || 'Signed in with Google';
     $('sign-in').hidden = !canSignIn();
