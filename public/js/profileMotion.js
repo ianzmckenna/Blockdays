@@ -96,10 +96,13 @@ function createProfileMotion() {
       tint.style.background = day.color;
       const right = layer.offsetWidth - day.left - day.width;
       const bottom = height - day.top - day.height;
-      move(copy, { clipPath: way(`inset(${day.top}px ${right}px ${bottom}px ${day.left}px round ${day.width * 0.22}px)`, 'inset(0px 0px 0px 0px round 10px)') }, duration);
-      move(tint, { opacity: way(1, 0) }, duration * 0.5, { delay: duration * (opening ? 0.1 : 0.35), easing: 'linear' });
+      // The copies are as tall as the taller of the two, but the day's page may be shorter.
+      const below = height - (opening ? newHeight : oldHeight);
+      move(copy, { clipPath: way(`inset(${day.top}px ${right}px ${bottom}px ${day.left}px round ${day.width * 0.22}px)`, `inset(0px 0px ${below}px 0px round 10px)`) }, duration);
+      // It only has the day's color while it's small.
+      move(tint, { opacity: way(1, 0) }, duration * (opening ? 0.35 : 0.5), { delay: opening ? 0 : duration * 0.35, easing: 'linear' });
       inside.style.transformOrigin = `${day.left + day.width / 2}px ${day.top + day.height / 2}px`;
-      move(inside, { opacity: way(0, 1), transform: way('scale(.82)', 'none') }, duration * 0.7, { delay: opening ? duration * 0.25 : 0 });
+      move(inside, { opacity: way(0, 1), transform: way('scale(.82)', 'none') }, duration * 0.7, { delay: opening ? duration * 0.15 : 0 });
       if (!opening) move(lifted, { opacity: [1, 1, 0] }, duration, { easing: 'linear' });
     });
   }
