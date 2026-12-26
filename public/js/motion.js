@@ -17,7 +17,7 @@ function moveSpring(spring, stiffness, damping, dt) {
 function createMotion(layout, rendering, view, wake) {
   const { PIECES, squares } = Puzzle;
   const { COLORS } = Shapes;
-  const { PIECE_HALF, TABLE, Z_AXIS, Y_AXIS, INTRO_BOB, introHeight, rotationFor, placesFor } = layout;
+  const { PIECE_HALF, TABLE, Y_AXIS, INTRO_BOB, introHeight, rotationFor, placesFor } = layout;
   const { scene, LABEL_SIZE, addMesh, painted, themed, makeLabel, drawText } = rendering;
 
   // Feel.
@@ -61,7 +61,7 @@ function createMotion(layout, rendering, view, wake) {
     };
   });
 
-  const pieces = PIECES.map((piece, i) => {
+  const pieces = PIECES.map((_, i) => {
     const actor = makeActor();
     actor.mesh = addMesh(actor.body, shapes[i].body, painted(), { cast: true });
     actor.mesh.userData.piece = i;

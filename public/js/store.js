@@ -29,10 +29,9 @@ const Store = (() => {
   }
   function change(edit) {
     refresh();
-    const result = edit();
+    edit();
     isSaved = write('localStorage', data);
     write('sessionStorage', visit);
-    return result;
   }
   const allDays = () => ({ ...data.days, ...visit.days });
   const allFound = (dayKey) => [...new Set([...(data.found[dayKey] ?? []), ...(visit.found[dayKey] ?? [])])];
@@ -138,10 +137,8 @@ const Store = (() => {
 
   function addSolution(key, solution) {
     const dayKey = key.slice(5);
-    return change(() => {
-      const isNew = !allFound(dayKey).includes(solution);
-      if (isNew) ((data.signedOut ? visit : data).found[dayKey] ??= []).push(solution);
-      return { isNew, count: allFound(dayKey).length };
+    change(() => {
+      if (!allFound(dayKey).includes(solution)) ((data.signedOut ? visit : data).found[dayKey] ??= []).push(solution);
     });
   }
 

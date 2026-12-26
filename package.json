@@ -3,7 +3,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "firebase": "^11.9.0",
     "firebase-admin": "^14.2.0"
   }
 }

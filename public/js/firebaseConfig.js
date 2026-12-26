@@ -8,10 +8,6 @@ const firebaseConfig = {
   measurementId: "G-D8Z2TWSNTC"
 };
 
-if (typeof window !== "undefined") {
-  window.blockdaysFirebaseConfig = firebaseConfig;
-}
-
 if (typeof module !== "undefined") {
   module.exports = firebaseConfig;
 }

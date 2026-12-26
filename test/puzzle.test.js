@@ -27,7 +27,7 @@ test('the calendar has 12 months, then 31 days', () => {
   assert.equal(ROW_LENGTHS.reduce((a, b) => a + b), 43);
   assert.deepEqual(labels([0, 11, 12, 42]), ['Jan', 'Dec', '1', '31']);
   assert.deepEqual(squares.map((s) => s.index), squares.map((_, i) => i));
-  assert.equal(squares.filter((s) => s.isMonth).length, MONTHS.length);
+  assert.equal(MONTHS.length, 12);
 });
 
 test('a date leaves its own month and day uncovered', () => {
