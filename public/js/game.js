@@ -160,13 +160,23 @@
     goBack();
   }
 
+  // Keeps the board clear of the title, which is under it, or on its left if the screen is wide. style.css decides which.
+  function frameIntro(options) {
+    const { offsetLeft, offsetWidth, offsetHeight } = $('splash');
+    const isBeside = offsetWidth < canvas.clientWidth;
+    const margin = canvas.clientHeight * 0.05;
+    view.setView('intro', isBeside
+      ? { top: margin, bottom: margin, left: offsetLeft + offsetWidth, right: offsetLeft }
+      : { top: 16, bottom: offsetHeight + 8 }, options);
+  }
+
   // The pieces hover over the board on the opening screen, arranged as in the photo.
   // That's a solution for January 1, so show some other day's that day.
   function showIntro() {
     const arrangement = state.month === 0 && state.day === 1
       ? solve(6, 1).sort((a, b) => a.piece - b.piece)
       : PIECES.map((p) => ({ o: { turns: 0, flipped: false }, at: p.photoAt }));
-    view.setView('intro', { top: 16, bottom: $('splash').offsetHeight + 8 });
+    frameIntro();
     view.sync(arrangement);
   }
 
@@ -176,7 +186,7 @@
       moves.show();
     } else showIntro();
     view.settle();
-    if (!state.playing) view.setView('intro', { top: 16, bottom: $('splash').offsetHeight + 8 }, { jump: true });
+    if (!state.playing) frameIntro({ jump: true });
   };
 
   // --- Starting up ----------------------------------------------------------------------------------

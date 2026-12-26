@@ -190,6 +190,29 @@ button:focus-visible { outline: 3px solid #4a88c7; outline-offset: 2px; }
 .splash-date { margin: 24px 0 0; font-size: 15px; }
 .splash-date strong, .splash-date span { display: block; }
 body:not(.intro) #splash { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s, visibility 0s 0.25s; }
+/* On a wide screen, the title is on the left, and the board is on the right. Their sizes go by the height, so a wider
+   screen only moves them apart a little. game.js measures this to place the board: it gets what's on the right of this,
+   except for as much space as there is on the left. */
+@media (min-aspect-ratio: 5/4) and (min-width: 560px) {
+  #splash {
+    --title: max(310px, 52.5dvh); /* These two fill the narrowest wide screen, which is 125dvh. */
+    --board: min(72.5dvh, 100vw - var(--title));
+    --spare: calc(100vw - var(--title) - var(--board));
+    --apart: min(0.1 * var(--spare), 8dvh);
+    --side: calc((var(--spare) - var(--apart)) / 2);
+    inset: 0 auto 0 var(--side);
+    width: calc(var(--title) + var(--apart));
+    height: fit-content;
+    margin: auto 0;
+    padding: 0 var(--apart) 0 max(12px, env(safe-area-inset-left) - var(--side));
+    /* Comes back once the board has moved out from under it. */
+    transition: opacity 0.35s 0.15s, transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  #splash h1 { font-size: max(56px, 10dvh); }
+  .tagline { font-size: clamp(18px, 2.5dvh, 30px); }
+  /* It leaves the way the board pushes it. */
+  body:not(.intro) #splash { transform: translateX(-80px); transition: opacity 0.2s, transform 0.3s ease-out, visibility 0s 0.3s; }
+}
 
 /* Playing */
 header, footer { position: fixed; left: 0; right: 0; transition: opacity 0.4s 0.25s; }

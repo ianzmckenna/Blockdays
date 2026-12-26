@@ -14,13 +14,14 @@ function createCamera(canvas, layout, rendering, wake) {
   const CENTER_MS = 850; // how long the camera takes to visibly come to rest on a solved board
 
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 200);
-  const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0 };
+  // `shift` slides the finished picture sideways, in halves of the screen, so the board looks the same beside the title as over it.
+  const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0, shift: 0 };
   const goal = { ...view };
   let mode = 'intro'; // or 'play', or 'solved'
   let overview = null; // a camera that replaces the usual one while adjusting the light, its yaw being from playerYaw
   let playerYaw = 0; // which way the player looks from, which the sun goes by. The overview leaves it as it was.
   let astray = 0; // how far the overview has taken the camera around from there
-  let insets = { top: 0, bottom: 0 };
+  let insets = { top: 0, bottom: 0, left: 0, right: 0 }; // in pixels, how much of the screen's edges to stay clear of
   let spun = false; // whether the player has turned the opening screen, which ends its swaying
   let spinSpeed = 0;
   let homing = false; // turning back upright, after leaving the opening screen while it was spun
@@ -35,6 +36,7 @@ function createCamera(canvas, layout, rendering, wake) {
     camera.position.set(x + sin * flat, y - cos * flat, Math.cos(v.tilt) * v.distance);
     camera.up.set(-sin, cos, 0);
     camera.lookAt(x, y, 0);
+    camera.setViewOffset(camera.aspect, 1, (-v.shift * camera.aspect) / 2, 0, camera.aspect, 1);
     camera.updateMatrixWorld();
   }
 
@@ -46,7 +48,10 @@ function createCamera(canvas, layout, rendering, wake) {
     const h = canvas.clientHeight;
     const lowest = -1 + (2 * insets.bottom) / h;
     const highest = 1 - (2 * insets.top) / h;
-    const v = { tilt, yaw: 0, distance: 40, x: 0, y: 0, ...from };
+    const w = canvas.clientWidth;
+    const leftmost = -1 + (2 * insets.left) / w;
+    const rightmost = 1 - (2 * insets.right) / w;
+    const v = { tilt, yaw: 0, distance: 40, x: 0, y: 0, shift: (leftmost + rightmost) / 2, ...from };
     const p = new THREE.Vector3();
     for (let i = 0; i < 30; i++) {
       aim(v);
@@ -59,8 +64,8 @@ function createCamera(canvas, layout, rendering, wake) {
       const unit = Math.tan((camera.fov * Math.PI) / 360) * v.distance;
       v.y += (((b + t) / 2 - (lowest + highest) / 2) * unit) / Math.cos(tilt);
       if (from) continue;
-      v.x += ((l + r) / 2) * unit * camera.aspect;
-      v.distance *= Math.max((r - l) / 1.96, (t - b) / (highest - lowest));
+      v.x += ((l + r) / 2 - v.shift) * unit * camera.aspect;
+      v.distance *= Math.max((r - l) / (0.98 * (rightmost - leftmost)), (t - b) / (highest - lowest));
     }
     return v;
   }
@@ -82,9 +87,8 @@ function createCamera(canvas, layout, rendering, wake) {
     layout.arrange(width, height);
     rendering.resize(width, height);
     camera.aspect = width / height;
-    camera.updateProjectionMatrix();
 
-    Object.assign(goal, overview ?? frameMode());
+    Object.assign(goal, { shift: 0 }, overview ?? frameMode());
     if (overview) goal.yaw += playerYaw;
     else if (spun) goal.yaw = view.yaw - astray;
     aim(view);
@@ -106,7 +110,7 @@ function createCamera(canvas, layout, rendering, wake) {
       spinSpeed = 0;
     }
     mode = nextMode;
-    insets = nextInsets;
+    insets = { left: 0, right: 0, ...nextInsets };
     relayout();
     if (instant) Object.assign(view, goal);
     wake();
