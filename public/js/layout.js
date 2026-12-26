@@ -19,7 +19,8 @@ function createLayout() {
   const ROW = { scale: 0.28, spacing: 1.16 };
   const ROW_DROP = 2.85; // from the stage down to the row
   const BELOW = { x: 0, stage: -6.3 }; // the board
-  const BESIDE = { x: -8.75, stage: 1.39 }; // on its left, on a phone that's turned sideways
+  const BESIDE = { x: -8.75, stage: 1.39 }; // on its left, on a wide screen
+  const WIDE = matchMedia('(min-aspect-ratio: 5/4) and (min-width: 560px)'); // the same as for the opening screen in style.css
   let side = BELOW;
   // The round buttons lie under the row, as far apart as the pieces. style.css sets how big they are.
   const TOOLS = { size: 0.92, drop: 2 * ROW.scale + 0.45 + 0.92 / 2 };
@@ -28,9 +29,9 @@ function createLayout() {
   // The key lies on the table, in the notch at the bottom right of the board.
   const KEY = { x: 2.04, y: -3.52, width: 3.4, height: 0.62, thickness: 0.3 };
 
-  // Picks where the pieces off the board go on a page of this size.
-  function arrange(width, height) {
-    side = height <= 500 && width >= height * 1.5 ? BESIDE : BELOW;
+  // Picks where the pieces off the board go on a page of the current size.
+  function arrange() {
+    side = WIDE.matches ? BESIDE : BELOW;
   }
   const toolsAt = () => ({ x: side.x, y: side.stage - ROW_DROP - TOOLS.drop });
   const resultsAt = () => ({ x: 0, y: RESULTS.y });
