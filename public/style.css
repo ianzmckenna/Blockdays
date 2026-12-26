@@ -553,6 +553,7 @@ label.setting { cursor: pointer; }
 #history-month { row-gap: 9px; margin-top: 11px; } /* leaves the tabs behind the bubble, once it's open */
 #history-month button { transition: background-color 0.2s, border-color 0.2s; } /* for solves that load late */
 #history-month.old-month { position: absolute; margin: 0; }
+#history-note { margin-top: 18px; } /* as much as around the figures */
 .beaten { --page-color: var(--beaten); position: relative; }
 .beaten.hintless { --page-color: var(--yellow); }
 .month .beaten, .month-key span, .badge.beaten { border-color: var(--page-color); background: var(--page-color); color: var(--on-yellow); }
