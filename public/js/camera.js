@@ -1,7 +1,8 @@
 // The player's view: framing the board, moving between screens, and spinning the opening screen.
 // It also converts between places on the page and in the scene.
 function createCamera(canvas, layout, rendering, wake) {
-  const { PIECE_HALF, TABLE, HELD_Z, INTRO_TOP, Z_AXIS } = layout;
+  const { PIECE_HALF, TABLE, HELD_Z, Z_AXIS } = layout;
+  const { degToRad } = THREE.MathUtils;
 
   const CAMERA_SPEED = 5.5;
   // Spinning the opening screen, in radians and seconds.
@@ -12,12 +13,16 @@ function createCamera(canvas, layout, rendering, wake) {
     radius: 4.2, // how far from the center of the board the part that follows the pointer is
   };
   const CENTER_MS = 850; // how long the camera takes to visibly come to rest on a solved board
+  const PLAY = { tilt: 0.3, fov: 24 };
+  const TURN = 2 * Math.PI;
 
-  const camera = new THREE.PerspectiveCamera(24, 1, 1, 200);
-  // `shift` slides the finished picture sideways, in halves of the screen, so the board looks the same beside the title as over it.
-  const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0, shift: 0 };
+  const camera = new THREE.PerspectiveCamera(PLAY.fov, 1, 1, 1000);
+  // `shift` slides the finished picture sideways, in halves of the screen, so the board looks the same beside the title as
+  // over it. `rise` slides it up.
+  const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0, shift: 0, rise: 0, fov: PLAY.fov };
   const goal = { ...view };
   let mode = 'intro'; // or 'play', or 'solved'
+  let swayed = 0; // how far through its swaying the opening screen is, in radians
   let overview = null; // a camera that replaces the usual one while adjusting the light, its yaw being from playerYaw
   let playerYaw = 0; // which way the player looks from, which the sun goes by. The overview leaves it as it was.
   let astray = 0; // how far the overview has taken the camera around from there
@@ -36,13 +41,15 @@ function createCamera(canvas, layout, rendering, wake) {
     camera.position.set(x + sin * flat, y - cos * flat, Math.cos(v.tilt) * v.distance);
     camera.up.set(-sin, cos, 0);
     camera.lookAt(x, y, 0);
-    camera.setViewOffset(camera.aspect, 1, (-v.shift * camera.aspect) / 2, 0, camera.aspect, 1);
+    camera.fov = v.fov;
+    camera.setViewOffset(camera.aspect, 1, (-v.shift * camera.aspect) / 2, v.rise / 2, camera.aspect, 1);
     camera.updateMatrixWorld();
   }
 
-  // Finds the closest camera that keeps a box inside the free part of the screen. Given a camera
-  // to start `from`, only moves it up or down, until the box is in the middle.
-  function frameBox({ left, right, bottom, top, height }, tilt, from = null) {
+  // Finds the closest camera that keeps a box inside the free part of the screen, looking at it from an angle. The rest
+  // of the angle makes the picture bigger or smaller than that, and moves it. Given a camera to start `from`, only
+  // moves it up or down, until the box is in the middle.
+  function frameBox({ left, right, bottom, top, height }, { tilt, fov, yaw = 0, size = 1, moveRight = 0, moveUp = 0 }, from = null) {
     const box = [];
     for (const x of [left, right]) for (const y of [bottom, top]) for (const z of [TABLE, height]) box.push(new THREE.Vector3(x, y, z));
     const h = canvas.clientHeight;
@@ -51,33 +58,47 @@ function createCamera(canvas, layout, rendering, wake) {
     const w = canvas.clientWidth;
     const leftmost = -1 + (2 * insets.left) / w;
     const rightmost = 1 - (2 * insets.right) / w;
-    const v = { tilt, yaw: 0, distance: 40, x: 0, y: 0, shift: (leftmost + rightmost) / 2, ...from };
+    const v = {
+      tilt, yaw, fov, distance: 40, x: 0, y: 0, shift: (leftmost + rightmost) / 2 + 2 * moveRight, rise: 2 * moveUp, ...from,
+    };
     const p = new THREE.Vector3();
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 60; i++) {
       aim(v);
-      let l = 9, r = -9, b = 9, t = -9;
+      let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity;
+      let near = Infinity; // from the camera to the closest corner
       for (const corner of box) {
+        near = Math.min(near, -p.copy(corner).applyMatrix4(camera.matrixWorldInverse).z);
         p.copy(corner).project(camera);
         l = Math.min(l, p.x); r = Math.max(r, p.x);
         b = Math.min(b, p.y); t = Math.max(t, p.y);
       }
-      const unit = Math.tan((camera.fov * Math.PI) / 360) * v.distance;
-      v.y += (((b + t) / 2 - (lowest + highest) / 2) * unit) / Math.cos(tilt);
+      // Going by the closest corner, which moves the most, each step falls short rather than going too far.
+      const unit = Math.tan(degToRad(fov) / 2) * near;
+      const up = ((b + t) / 2 - v.rise - (lowest + highest) / 2) * unit;
+      v.y += up / Math.cos(tilt);
       if (from) continue;
       v.x += ((l + r) / 2 - v.shift) * unit * camera.aspect;
-      v.distance *= Math.max((r - l) / (0.98 * (rightmost - leftmost)), (t - b) / (highest - lowest));
+      const scale = Math.max((r - l) / (0.98 * (rightmost - leftmost)), (t - b) / (highest - lowest)) / size;
+      v.distance += up * Math.tan(tilt) + near * (scale - 1); // It's measured along the view to the table, which `up` moves.
     }
     return v;
   }
 
+  function frameIntro() {
+    const { cameraHeight, cameraTurn, fieldOfView, size, moveRight, moveUp } = layout.intro;
+    return frameBox(layout.introArea(), {
+      tilt: degToRad(90 - cameraHeight), yaw: degToRad(cameraTurn), fov: fieldOfView, size, moveRight, moveUp,
+    });
+  }
+
   function frameMode() {
-    if (mode === 'intro') return frameBox({ left: -4.4, right: 4.4, bottom: -4.7, top: 4.2, height: INTRO_TOP }, 0.92);
-    const play = frameBox(layout.playArea(), 0.3);
+    if (mode === 'intro') return frameIntro();
+    const play = frameBox(layout.playArea(), PLAY);
     if (mode !== 'solved') return play;
     // Once solved, there are no pieces left around the board, so it takes the middle at the same size,
     // or a bit smaller if it has to make room for the button under it.
-    const { distance } = frameBox(layout.solvedArea(), play.tilt);
-    return frameBox(layout.solvedArea(), play.tilt, { ...play, x: 0, distance: Math.max(play.distance, distance) });
+    const { distance } = frameBox(layout.solvedArea(), PLAY);
+    return frameBox(layout.solvedArea(), PLAY, { ...play, x: 0, distance: Math.max(play.distance, distance) });
   }
 
   function relayout() {
@@ -88,7 +109,7 @@ function createCamera(canvas, layout, rendering, wake) {
     rendering.resize(width, height);
     camera.aspect = width / height;
 
-    Object.assign(goal, { shift: 0 }, overview ?? frameMode());
+    Object.assign(goal, { shift: 0, rise: 0, fov: PLAY.fov }, overview ?? frameMode());
     if (overview) goal.yaw += playerYaw;
     else if (spun) goal.yaw = view.yaw - astray;
     aim(view);
@@ -100,8 +121,7 @@ function createCamera(canvas, layout, rendering, wake) {
     const instant = jump || Settings.calm;
     if (spun && nextMode !== 'intro') {
       // Leave out whole turns, so it goes to the upright position closest to where it's heading.
-      const turn = 2 * Math.PI;
-      view.yaw -= turn * Math.round((view.yaw + spinSpeed / SPIN.home) / turn);
+      view.yaw -= TURN * Math.round((view.yaw + spinSpeed / SPIN.home) / TURN);
       spun = false;
       homing = true;
     }
@@ -123,7 +143,7 @@ function createCamera(canvas, layout, rendering, wake) {
   }
   // How far to turn for the near edge of the board to move this many pixels to the right.
   function spinAngle(pixels) {
-    const unitsPerPixel = (2 * Math.tan((camera.fov * Math.PI) / 360) * view.distance) / canvas.clientHeight;
+    const unitsPerPixel = (2 * Math.tan(degToRad(view.fov) / 2) * view.distance) / canvas.clientHeight;
     return (-pixels * unitsPerPixel) / SPIN.radius;
   }
   function spinBy(pixels) {
@@ -137,6 +157,15 @@ function createCamera(canvas, layout, rendering, wake) {
   function flickSpin(speed) {
     if (!spun || Settings.calm) return;
     spinSpeed = THREE.MathUtils.clamp(spinAngle(speed), -SPIN.fastest, SPIN.fastest);
+    wake();
+  }
+
+  // For admin/intro.js. Forgets that the player has turned the opening screen, so it eases back to how it starts out.
+  function endSpin() {
+    if (mode !== 'intro') return;
+    view.yaw -= TURN * Math.round((view.yaw - degToRad(layout.intro.cameraTurn)) / TURN);
+    spun = false;
+    spinSpeed = 0;
     wake();
   }
 
@@ -165,13 +194,15 @@ function createCamera(canvas, layout, rendering, wake) {
 
   // --- Moving -----------------------------------------------------------------------
   // Moves the camera forward in time. Returns whether it's still moving. The swaying of the opening screen
-  // goes by `clock`, and doesn't count, since it never ends by itself.
-  function move(dt, clock) {
+  // goes by `lively`, its own seconds, and doesn't count, since it never ends by itself.
+  function move(dt, lively) {
     const from = { ...view };
     let moving = !overview && moveSpin(dt);
     const blend = 1 - Math.exp(-CAMERA_SPEED * dt);
     const sway = mode === 'intro' && !spun && !Settings.calm && !overview;
-    if (sway) goal.yaw = Math.sin(clock * 0.45) * 0.3;
+    const { cameraTurn, swayAngle, swaySeconds } = layout.intro;
+    swayed += (lively * TURN) / swaySeconds;
+    if (sway) goal.yaw = degToRad(cameraTurn + Math.sin(swayed) * swayAngle);
     for (const key of Object.keys(view)) {
       if (key === 'yaw' && homing && !overview) continue;
       const gap = goal[key] - view[key];
@@ -253,7 +284,7 @@ function createCamera(canvas, layout, rendering, wake) {
 
   return {
     camera, setView, refit, move, setOverview,
-    grabSpin, spinBy, flickSpin,
+    grabSpin, spinBy, flickSpin, endSpin,
     castFrom, pointAt, dropPoint, areaOf, spotOf,
     get mode() { return mode; },
     get slow() { return slow; },

@@ -24,8 +24,7 @@ function createScene(canvas) {
   let starting = false; // no time between frames to go by yet
   let resting = false; // on the opening screen, with nothing but its slow swaying
   let last = 0;
-  let clock = 0; // for the opening screen's swaying, which slows down and stops along with it
-  let liveliness = 1; // how fast that clock goes, from 0 to 1
+  let liveliness = 1; // how fast time goes by for the opening screen's swaying, from 0 to 1, so it can slow to a stop
   let touched = performance.now(); // when the player last did something
   function wake() {
     if (resting) starting = true;
@@ -64,9 +63,8 @@ function createScene(canvas) {
     const dt = secondsSince(last, now);
     last = now;
     liveliness = Math.min(Math.max(liveliness + (isWatched(now) ? dt : -dt) / EASE_SECONDS, 0), 1);
-    clock += dt * liveliness;
-    const cameraMoving = view.move(dt, clock);
-    const piecesMoving = motion.move(dt, clock);
+    const cameraMoving = view.move(dt, dt * liveliness);
+    const piecesMoving = motion.move(dt, dt * liveliness);
     const fading = rendering.fade();
     const keyMoving = resetKey.move(dt);
     const swaying = view.mode === 'intro' && !Settings.calm && liveliness > 0;
@@ -96,13 +94,15 @@ function createScene(canvas) {
     toolsSpot: () => view.spotOf(layout.toolsAt()),
     resultsSpot: () => view.spotOf(layout.resultsAt()),
     restyle: wake,
-    // For admin/lights.js.
+    // For the controls in admin.
     studio: {
       scene: rendering.scene,
       camera: view.camera,
       LIGHTING: rendering.LIGHTING,
       setLighting: (l) => { rendering.setLighting(l); wake(); },
       setOverview: view.setOverview,
+      INTRO: layout.INTRO,
+      setIntro: (values) => { layout.setIntro(values); view.endSpin(); },
     },
     onLayout: null,
     onFrame: null,

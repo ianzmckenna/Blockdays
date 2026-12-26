@@ -1,7 +1,6 @@
 // Controls for the light, opened with ?lights on your own computer. Nothing here is deployed.
 // Changes stay in this browser until they're pasted over LIGHTING in js/rendering.js.
 function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
-  const SAVED = 'blockdays-lights';
   const SUN_DISTANCE = 13; // where the sun is drawn; only its direction affects the light
   const TABLE = -0.19;
   const LOWEST = 25; // any lower, and shadows run past the edge of the shadow map
@@ -26,144 +25,24 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
     }],
   ];
 
-  // Only what's been changed is saved, so everything else follows the code.
-  const values = { ...LIGHTING };
-  try {
-    const saved = JSON.parse(localStorage.getItem(SAVED)) ?? {};
-    for (const name of Object.keys(LIGHTING)) if (typeof saved[name] === typeof LIGHTING[name]) values[name] = saved[name];
-  } catch { /* Start from the code's values. */ }
-
-  const add = (parent, tag, className = '', text = '') => {
-    const element = document.createElement(tag);
-    element.className = className;
-    element.textContent = text;
-    if (tag === 'button') element.type = 'button';
-    parent.append(element);
-    return element;
-  };
-
-  // --- Panel --------------------------------------------------------------------
-  const style = add(document.head, 'link');
-  style.rel = 'stylesheet';
-  style.href = 'admin/lights.css';
-
-  const panel = add(document.body, 'aside');
-  panel.id = 'lights';
-  panel.setAttribute('aria-label', 'Lighting');
-  // Keep typing here from moving pieces.
-  panel.addEventListener('keydown', (e) => e.stopPropagation());
-
-  const top = add(panel, 'div', 'lights-top');
-  add(top, 'h2', '', 'Lighting');
-  const collapse = add(top, 'button', 'lights-text', 'Hide');
-  collapse.setAttribute('aria-expanded', 'true');
-  collapse.addEventListener('click', () => {
-    const collapsed = panel.classList.toggle('collapsed');
-    collapse.textContent = collapsed ? 'Show' : 'Hide';
-    collapse.setAttribute('aria-expanded', String(!collapsed));
+  const { values, change, draw, show } = createAdminPanel({
+    title: 'Lighting',
+    name: 'LIGHTING',
+    defaults: LIGHTING,
+    saved: 'blockdays-lights',
+    sections: SECTIONS,
+    views: ['Zoomed out', 'What players see'],
+    side: 'right',
+    tip: 'Drag the sun to move it. Drag anywhere else to look around.',
+    onView: showOverview,
+    onChange() {
+      placeSun();
+      setLighting(values);
+      const total = Math.round((values.sunBrightness + values.skyBrightness) * 100);
+      return `Sun brightness + Soft light from above = ${total}%. ${
+        total === 100 ? 'Colors are accurate.' : `${total > 100 ? 'Lower' : 'Raise'} either by ${Math.abs(total - 100)}% for accurate colors.`}`;
+    },
   });
-
-  const views = add(panel, 'div', 'lights-views');
-  const zoomedOut = add(views, 'button', '', 'Zoomed out');
-  const playerView = add(views, 'button', '', 'What players see');
-  zoomedOut.addEventListener('click', () => showOverview(true));
-  playerView.addEventListener('click', () => showOverview(false));
-
-  const settings = add(panel, 'div', 'lights-settings');
-  const rows = {};
-  for (const [title, fields] of SECTIONS) {
-    add(settings, 'h3', '', title);
-    for (const [name, field] of Object.entries(fields)) rows[name] = makeRow(name, field);
-  }
-  const note = add(settings, 'p', 'lights-note');
-
-  function makeRow(name, { label, hint = '', min, max, step, unit, scale = 1 }) {
-    const row = add(settings, 'div', 'lights-row');
-    const id = `lights-${name}`;
-    const caption = add(row, 'label', '', label);
-    caption.htmlFor = id;
-    caption.title = hint;
-    const inputs = [];
-    const input = (parent, type) => {
-      const element = add(parent, 'input');
-      element.type = type;
-      if (type !== 'color') Object.assign(element, { min, max, step });
-      inputs.push(element);
-      return element;
-    };
-    const isColor = min === undefined;
-    if (isColor) {
-      const picker = input(row, 'color');
-      picker.id = id;
-      picker.addEventListener('input', () => change({ [name]: picker.value }));
-    } else {
-      const box = add(row, 'div', 'lights-value');
-      const number = input(box, 'number');
-      number.id = id;
-      add(box, 'span', '', unit);
-      const slider = input(row, 'range');
-      slider.setAttribute('aria-label', label);
-      const read = (element) => {
-        if (element.value === '') return;
-        change({ [name]: Math.max(min, Math.min(max, Number(element.value))) / scale }, element);
-      };
-      slider.addEventListener('input', () => read(slider));
-      number.addEventListener('input', () => read(number));
-      number.addEventListener('change', () => draw()); // tidy up anything out of range
-    }
-    const reset = add(row, 'button', 'lights-reset');
-    reset.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5"/></svg>';
-    const original = isColor ? LIGHTING[name] : `${Number((LIGHTING[name] * scale).toFixed(2))}${unit}`;
-    reset.title = `Reset to ${original}`;
-    reset.setAttribute('aria-label', `Reset ${title(name)} to ${original}`);
-    reset.addEventListener('click', () => change({ [name]: LIGHTING[name] }));
-    return {
-      draw(typingIn) {
-        for (const element of inputs) {
-          if (element !== typingIn) element.value = isColor ? values[name] : Number((values[name] * scale).toFixed(2));
-        }
-        reset.disabled = values[name] === LIGHTING[name];
-      },
-    };
-  }
-  function title(name) {
-    return name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
-  }
-
-  const bottom = add(panel, 'div', 'lights-bottom');
-  const resetAll = add(bottom, 'button', 'pill', 'Reset all');
-  resetAll.addEventListener('click', () => change(LIGHTING));
-  const copy = add(bottom, 'button', 'pill solid', 'Copy settings');
-  copy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(asCode());
-      copy.textContent = 'Copied!';
-    } catch {
-      copy.textContent = 'Couldn’t copy';
-    }
-    setTimeout(() => { copy.textContent = 'Copy settings'; }, 1800);
-  });
-  const asCode = () => `  const LIGHTING = {\n${Object.entries(values)
-    .map(([name, value]) => `    ${name}: ${typeof value === 'string' ? `'${value}'` : value},\n`).join('')}  };`;
-
-  function change(changes, typingIn) {
-    for (const [name, value] of Object.entries(changes)) values[name] = typeof value === 'number' ? Number(value.toFixed(4)) : value;
-    const changed = Object.entries(values).filter(([name, value]) => value !== LIGHTING[name]);
-    try {
-      localStorage.setItem(SAVED, JSON.stringify(Object.fromEntries(changed)));
-    } catch { /* It just won't be remembered. */ }
-    draw(typingIn);
-  }
-
-  function draw(typingIn) {
-    for (const row of Object.values(rows)) row.draw(typingIn);
-    resetAll.disabled = Object.keys(LIGHTING).every((name) => values[name] === LIGHTING[name]);
-    const total = Math.round((values.sunBrightness + values.skyBrightness) * 100);
-    note.textContent = `Sun brightness + Soft light from above = ${total}%. ${
-      total === 100 ? 'Colors are accurate.' : `${total > 100 ? 'Lower' : 'Raise'} either by ${Math.abs(total - 100)}% for accurate colors.`}`;
-    placeSun();
-    setLighting(values);
-  }
 
   // --- The sun, as an object in the scene --------------------------------------------
   // The whole guide is turned to the player's view, as the light is.
@@ -219,8 +98,6 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
   const canvas = document.getElementById('scene');
   const orbit = { tilt: 1.05, yaw: 0.35 };
   let overview = false;
-  const tipText = add(document.body, 'p', '', 'Drag the sun to move it. Drag anywhere else to look around.');
-  tipText.id = 'lights-tip';
 
   function overviewCamera() {
     // Far enough that the sun stays on screen wherever it goes, whichever way the screen is shaped.
@@ -241,8 +118,6 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
     overview = on;
     guide.visible = on;
     document.body.classList.toggle('lights-overview', on);
-    zoomedOut.setAttribute('aria-pressed', String(on));
-    playerView.setAttribute('aria-pressed', String(!on));
     guide.rotation.z = setOverview(on ? overviewCamera() : null);
   }
   addEventListener('resize', () => { if (overview) setOverview(overviewCamera()); });
@@ -315,5 +190,5 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
   }
 
   draw();
-  showOverview(true);
+  show(true);
 }

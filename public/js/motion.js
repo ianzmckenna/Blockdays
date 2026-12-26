@@ -17,7 +17,7 @@ function moveSpring(spring, stiffness, damping, dt) {
 function createMotion(layout, rendering, view, wake) {
   const { PIECES, squares } = Puzzle;
   const { COLORS } = Shapes;
-  const { PIECE_HALF, TABLE, Y_AXIS, INTRO_BOB, introHeight, rotationFor, placesFor } = layout;
+  const { PIECE_HALF, TABLE, Y_AXIS, introHeight, rotationFor, placesFor } = layout;
   const { scene, LABEL_SIZE, addMesh, painted, themed, makeLabel, drawText } = rendering;
 
   // Feel.
@@ -335,10 +335,14 @@ function createMotion(layout, rendering, view, wake) {
   }
 
   // Moves everything here forward in time. Returns whether any of it is still moving.
-  function move(dt, clock) {
+  // Bobbing goes by `lively`, its own seconds.
+  let bobbed = 0; // how far through it the pieces are, in radians
+  function move(dt, lively) {
     let moving = false;
+    const { bobHeight, bobSeconds } = layout.intro;
+    bobbed += (lively * 2 * Math.PI) / bobSeconds;
     pieces.forEach((actor, i) => {
-      if (view.mode === 'intro' && !Settings.calm) actor.target.z = introHeight(i) + Math.sin(clock * 1.2 + BOB_ORDER[i] * (Math.PI / 4)) * INTRO_BOB;
+      if (view.mode === 'intro' && !Settings.calm) actor.target.z = introHeight(i) + Math.sin(bobbed + BOB_ORDER[i] * (Math.PI / 4)) * bobHeight;
       if (moveActor(actor, dt)) moving = true;
     });
     for (const tile of tiles) if (moveActor(tile, dt)) moving = true;
