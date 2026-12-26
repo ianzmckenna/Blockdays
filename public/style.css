@@ -477,7 +477,7 @@ kbd {
 .stats-bars div { display: grid; gap: 4px; }
 .stats-bars span { width: 34px; height: 34px; border-radius: 22%; background: var(--beaten); }
 .stats-bars div:nth-child(2) span { background: var(--yellow); }
-#stats .lead { margin-bottom: 6px; }
+#stats .lead { margin-bottom: 22px; }
 
 .player { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .player > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }

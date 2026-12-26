@@ -524,6 +524,15 @@ test('the statistics button opens the login while signed out, and signing in lea
   assert.equal(openDialog(page), 'profile');
 });
 
+test('the statistics have a button that opens the profile in their place', async () => {
+  const page = await openSignedIn();
+  page.profile.openStats();
+  page.$('stats-profile').click();
+  await settle();
+  assert.equal(openDialog(page), 'profile');
+  assert.ok(!isBlank(page));
+});
+
 test('while connecting, the statistics wait for a player who was signed in the last time', async () => {
   const before = await openSignedIn();
   before.server.isSlow = true;

@@ -427,6 +427,7 @@ function createProfile(state, dialogs) {
   });
 
   for (const id of ['login-sign-in', 'saving-sign-in']) $(id).addEventListener('click', signIn);
+  $('stats-profile').addEventListener('click', open);
   $('sign-out').addEventListener('click', () => Account.signOut());
   $('key-open').addEventListener('click', () => showKey(!keyShown));
   $('profile').addEventListener('click', leaveKey);
