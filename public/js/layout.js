@@ -23,7 +23,7 @@ function createLayout() {
   const WIDE = matchMedia('(min-aspect-ratio: 5/4) and (min-width: 560px)'); // the same as for the opening screen in style.css
   let side = BELOW;
   // The round buttons lie under the row, as far apart as the pieces. style.css sets how big they are.
-  const TOOLS = { size: 0.92, drop: 2 * ROW.scale + 0.45 + 0.92 / 2 };
+  const TOOLS = { size: 0.92, drop: 2 * ROW.scale + 0.3 + 0.92 / 2 };
   // The top of the See Results button, under a solved board, and how much room it gets.
   const RESULTS = { y: -4.65, height: 1.05 };
   // The key lies on the table, in the notch at the bottom right of the board.
