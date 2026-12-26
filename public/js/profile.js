@@ -58,6 +58,7 @@ function createProfile(state, dialogs) {
   let historyMonth = 0;
   let historyDay = ''; // the day picked in the calendar, such as '12-22'
   let historyOwner = null;
+  let arrived = false; // whether this account's history has been on show. Until then, the profile is blank.
   let discoveries = null; // what the account has about the solutions found for that day, once loaded
   let solutions = null; // the same, put together with the results: { number, owners, time, hints, look }
   let solutionsProblem = false;
@@ -73,6 +74,7 @@ function createProfile(state, dialogs) {
 
   function open() {
     signInProblem = '';
+    if (!arrived) historyProblem = false; // It's asked for again.
     historyMonth = state.month;
     historyDay = '';
     showKey(false);
@@ -176,24 +178,52 @@ function createProfile(state, dialogs) {
     'beaten hintless on-time starred': 'solved on the day without hints',
   };
 
+  // The stats and the days, without anything in them yet. They're as big as they're going to be, so nothing moves later.
+  // A wave passes over them, from the corner. `--steps` is how far along each one is.
+  function drawBlank() {
+    const [stats, grid] = [$('history-stats'), $('history-month')];
+    // The stats don't depend on the month. Drawing them again would start their wave over.
+    if (!stats.classList.contains('loading')) {
+      drawFigures(stats, { solved: 0, streak: 0, longest: 0, best: null });
+      [0, 3.5, 1, 4.5].forEach((steps, i) => stats.children[i].style.setProperty('--steps', steps));
+    }
+    drawMonth(grid, historyMonth, () => '', openDay);
+    [...grid.children].forEach((day, i) => day.style.setProperty('--steps', 2 + (i % 7) + Math.floor(i / 7)));
+  }
+
   function drawProfile() {
     const { user } = Account;
-    $('player-name').textContent = user ? user.displayName || user.email || 'Player' : 'Signed out';
-    $('player-status').textContent = !user ? accountText('Sign in to keep your solves, streaks, and solutions.')
-      : historyProblem || months.get(historyMonth) === 'failed' ? 'Your history couldn’t be loaded.'
-        : !history ? 'Loading your history…' : user.email || 'Signed in with Google';
-    $('sign-in').hidden = !canSignIn();
-    $('sign-out').hidden = !user;
-    const hasHistory = Boolean(user && history);
-    $('history').hidden = $('history-day').hidden = !hasHistory;
-    if (!hasHistory) {
-      showDay(false);
+    // Everything comes in at once, so it waits for the days too, even if they turn out not to load.
+    if (!arrived && user && history && ['loaded', 'failed'].includes(months.get(historyMonth))) {
+      arrived = true;
+      motion.reveal(drawProfile);
       return;
     }
+    const isConnecting = Account.state === 'loading' && Store.signedOut === false; // most likely still signed in
+    const isWaiting = !arrived && !historyProblem && (Boolean(user) || isConnecting);
+    $('player-name').textContent = user ? user.displayName || user.email || 'Player' : isConnecting ? 'Connecting…' : 'Signed out';
+    $('player-status').textContent = isConnecting ? '\u00a0' // keeps its line
+      : !user ? accountText('Sign in to keep your solves, streaks, and solutions.')
+        : historyProblem || months.get(historyMonth) === 'failed' ? 'Your history couldn’t be loaded.'
+          : user.email || 'Signed in with Google';
+    $('sign-in').hidden = !canSignIn();
+    $('sign-out').hidden = !user;
+    $('history').hidden = !arrived && !isWaiting;
+    $('history-day').hidden = !arrived;
+    if (!arrived) showDay(false);
+    if (isWaiting) {
+      showKey(false);
+      drawBlank();
+    }
+    $('key-open').hidden = isWaiting; // There are no looks to explain yet.
+    for (const id of ['history-stats', 'history-month']) $(id).classList.toggle('loading', isWaiting);
+    $('history-month').inert = isWaiting;
+    $('history-name').textContent = MONTHS[historyMonth];
+    $('history-note').textContent = isWaiting ? 'Loading your history…' : 'Pick a day to see your solutions.';
+    if (!arrived) return;
     drawFigures($('history-stats'), {
       solved: history.length, ...Store.streaks(new Set(history.map((result) => result.dateKey))), best: bestTime(history),
     });
-    $('history-name').textContent = MONTHS[historyMonth];
     drawMonth($('history-month'), historyMonth, lookOf, openDay, (look) => LOOK_TEXTS[look]);
     drawDay();
   }
@@ -348,6 +378,7 @@ function createProfile(state, dialogs) {
       history = discoveries = solutions = null;
       historyDay = '';
       historyProblem = false;
+      arrived = false;
       signInProblem = '';
       found = new Map();
       months = new Map();

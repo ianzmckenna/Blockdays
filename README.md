@@ -71,7 +71,7 @@ npm test
 - [public/js/results.js](public/js/results.js) - the results of a solved puzzle, and sharing them.
 - [public/js/calendars.js](public/js/calendars.js) - the month of days, and the archive.
 - [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the history of past solves, and the statistics.
-- [public/js/profileMotion.js](public/js/profileMotion.js) - how the profile moves when a day or the calendar's key opens and closes, and between months.
+- [public/js/profileMotion.js](public/js/profileMotion.js) - how the profile moves once it has loaded, when a day or the calendar's key opens and closes, and between months.
 - [public/js/page.js](public/js/page.js) - small helpers for adding to the page and wording times.
 - [test](test) - the automated tests.
 - [testing](testing) - the stand-ins for the page and the account that the tests use, so they never reach a real one.
