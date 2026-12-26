@@ -314,6 +314,11 @@ body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
 
 /* Dialogs */
 dialog {
+  /* Browsers only do these four while it's open, but it has to stay in place as it closes. */
+  position: fixed;
+  inset: 0;
+  max-width: calc(100% - 6px - 2em);
+  overflow: auto;
   width: min(480px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   padding: 30px 32px 28px;
@@ -324,11 +329,31 @@ dialog {
   box-shadow: 0 6px 30px rgb(0 0 0 / 0.22);
   transition: box-shadow var(--fade);
 }
-dialog::backdrop { background: rgb(255 255 255 / 0.62); transition: background-color var(--fade); }
+/* The shading behind them. A backdrop would be gone as soon as its dialog closes, and couldn't fade out in every browser. */
+dialog::backdrop { background: none; }
+body::after {
+  content: '';
+  position: fixed;
+  z-index: 9; /* right below a dialog that's closing */
+  inset: 0;
+  background: rgb(255 255 255 / 0.62);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease-in, background-color var(--fade);
+}
+body:has(dialog[open])::after { opacity: 1; transition-timing-function: ease-out, ease; }
 .dark dialog { box-shadow: 0 6px 30px rgb(0 0 0 / 0.6); }
-.dark dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+.dark body::after { background: rgb(0 0 0 / 0.5); }
 dialog[open] { animation: rise 0.22s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+/* Closing is the same backwards. The game already goes on underneath. Older browsers skip this, and close it at once. */
+dialog:not([open]) {
+  z-index: 10;
+  opacity: 0;
+  transform: translateY(16px);
+  pointer-events: none;
+  transition: opacity 0.22s ease-in, transform 0.22s ease-in, display 0.22s allow-discrete;
+}
 dialog .close { position: absolute; top: 12px; right: 12px; }
 dialog h2:focus { outline: none; }
 dialog h2 { margin: 0 0 6px; padding: 0 32px; font: 700 34px/1.1 var(--display); text-align: center; text-wrap: balance; }
