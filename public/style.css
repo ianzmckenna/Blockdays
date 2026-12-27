@@ -667,10 +667,10 @@ label.setting { cursor: pointer; }
 .on-time::before, .on-time::after {
   content: '';
   position: absolute;
-  top: -10%;
+  top: -8%;
   left: 22%;
   width: 10%;
-  height: 21%;
+  height: 19%;
   border-radius: 99px;
   background: var(--ink);
   box-shadow: 0 0 0 1px var(--card);
