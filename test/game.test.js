@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { openGame } = require('../testing/fakePage.js');
+const { openGame, createFirebase, settle } = require('../testing/fakePage.js');
+const Puzzle = require('../public/js/puzzle.js');
 
 const TODAY = '2026-12-22';
 const at = (day, hour) => new Date(2026, 11, day, hour).getTime();
@@ -99,6 +100,60 @@ test('an unfinished puzzle from when they were saved is left out, but its solve 
   assert.equal(game.first.time, 60);
 });
 
+// --- Accounts ---------------------------------------------------------------------------
+
+async function openWithAccounts() {
+  const server = createFirebase();
+  const clock = { now: at(22, 8) };
+  const game = openGame({ clock, server });
+  game.fire('load');
+  await settle();
+  return { ...game, clock, server };
+}
+
+test('signing out takes the account’s solve off the board, and closes its results', async () => {
+  const game = await openWithAccounts();
+  await game.server.signIn('ann');
+  game.$('play').click();
+  game.wait(20);
+  game.place(8);
+  await settle();
+  game.$('open-results').click();
+  assert.ok(game.$('results').open);
+  await game.server.signIn(null);
+  assert.ok(!game.$('results').open);
+  assert.equal(game.state.game.done, false);
+  assert.equal(game.state.game.order.length, 0);
+  assert.equal(game.state.game.elapsed, 0);
+  assert.equal(savedDay(game), undefined);
+  game.$('go-back').click();
+  assert.equal(game.$('play').textContent, 'Play');
+});
+
+test('signing out after midnight goes to today’s puzzle once the solve is off the board', async () => {
+  const game = await openWithAccounts();
+  await game.server.signIn('ann');
+  game.$('play').click();
+  game.place(8);
+  await settle();
+  game.clock.now = at(23, 0);
+  await game.server.signIn(null);
+  assert.equal(game.state.key, '2026-12-23');
+  assert.equal(game.state.game.done, false);
+});
+
+test('signing in keeps a solve made while signed out on the board, and signing out keeps an unfinished puzzle', async () => {
+  const game = await openWithAccounts();
+  game.$('play').click();
+  game.place(8);
+  await game.server.signIn('ann');
+  assert.equal(game.state.game.done, true);
+  game.moves.resetGame();
+  game.place(3);
+  await game.server.signIn(null);
+  assert.equal(game.state.game.order.length, 3);
+});
+
 // --- More than one tab ------------------------------------------------------------------
 
 test('a tab without any moves shows what another tab solved', () => {
@@ -111,6 +166,16 @@ test('a tab without any moves shows what another tab solved', () => {
   one.fire('storage');
   assert.equal(one.$('play').textContent, 'Admire');
   assert.equal(one.state.game.done, true);
+});
+
+test('a tab without any moves goes to today’s puzzle when another tab solves yesterday’s after midnight', () => {
+  const { clock, one, two } = openTabs();
+  two.$('play').click();
+  clock.now = at(23, 0);
+  two.place(8);
+  one.fire('storage');
+  assert.equal(one.state.key, '2026-12-23');
+  assert.equal(one.$('play').textContent, 'Play');
 });
 
 test('a tab in the middle of a puzzle keeps it when another tab solves the same one', () => {
@@ -151,21 +216,57 @@ test('starting over in one tab leaves the solve and its results open in another'
   assert.equal(one.state.game.done, true);
 });
 
+// --- The opening screen -----------------------------------------------------------------
+
+test('the opening screen shows an arrangement for June 31 on every date, so it never gives one away', () => {
+  const shownOn = (date) => {
+    const { view } = openGame({ clock: { now: date.getTime() } });
+    let shown;
+    view.sync = (arrangement) => { shown = arrangement; };
+    view.onLayout();
+    const owners = Array(Puzzle.squares.length).fill('.');
+    shown.forEach((place, piece) => {
+      for (const index of Puzzle.covered(piece, place.o, place.at)) owners[index] = piece;
+    });
+    return owners.join('');
+  };
+  const dates = [new Date(2026, 11, 22, 8), new Date(2027, 0, 1, 8), new Date(2027, 5, 30, 8), new Date(2027, 6, 1, 8)];
+  for (const date of dates) assert.equal(shownOn(date), Puzzle.JUNE_31);
+  assert.ok(Puzzle.listSolutions(5, 31).includes(Puzzle.JUNE_31));
+});
+
 // --- The help ---------------------------------------------------------------------------
 
-test('the help shows a solved January 1, except on January 1', () => {
+test('the help shows solution #001 for January 1, except on January 1', () => {
   const pictureOn = (date) => {
     const game = openGame({ clock: { now: date.getTime() } });
     game.$('play').click();
     game.$('open-help').click();
     const tiles = game.$('example-board').children;
     assert.equal(tiles.filter((tile) => tile.className === 'piece').length, 8);
-    // The page has the first piece on its way in, to the bottom right.
-    const { '--x': x, '--y': y, '--width': width, '--height': height } = tiles[0].style;
-    assert.deepEqual([x, y, width, height], [4, 4, 3, 2]);
+    // The page has the first piece on its way in, to the bottom left, on its side.
+    const placeOf = ({ style }) => [style['--x'], style['--y'], style['--width'], style['--height'], style.transform];
+    assert.deepEqual(placeOf(tiles[0]), [-0.5, 4.5, 3, 2, 'rotate(90deg)']);
+    if (date.getMonth() !== 0) {
+      const first = Puzzle.locate(Puzzle.listSolutions(0, 1)[0]);
+      first.forEach(({ o, at: { x, y } }, i) => {
+        const { rows } = Puzzle.PIECES[i];
+        const [width, height] = [rows[0].length, rows.length];
+        assert.deepEqual(placeOf(tiles[i]), [x + 3.5 - width / 2, 3.5 - y - height / 2, width, height,
+          `rotate(${o.turns * 90}deg)${o.flipped ? ' scaleX(-1)' : ''}`]);
+      });
+    }
     return tiles.filter((tile) => tile.className === 'date-tile').map((tile) => tile.textContent);
   };
   assert.deepEqual(pictureOn(new Date(2026, 11, 22, 8)), ['Jan', '1']);
   assert.deepEqual(pictureOn(new Date(2027, 0, 1, 8)), ['Jul', '1']);
   assert.deepEqual(pictureOn(new Date(2027, 6, 1, 8)), ['Jan', '1']);
+});
+
+test('the help has every month and day on its calendar, under the pieces', () => {
+  const texts = openGame({ clock: { now: Date.now() } }).$('example-calendar').children;
+  assert.deepEqual(
+    texts.map((text) => [text.textContent, text.style.gridColumn]),
+    Puzzle.squares.map(({ label, x }) => [label, x + 4]),
+  );
 });

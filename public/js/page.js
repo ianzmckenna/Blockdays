@@ -2,6 +2,8 @@
 const Page = (() => {
   const $ = (id) => document.getElementById(id);
 
+  const isDialogOpen = () => Boolean(document.querySelector('dialog[open]'));
+
   const add = (parent, tag, className, text) => {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -23,7 +25,7 @@ const Page = (() => {
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const clockText = (seconds) => {
     const s = Math.floor(seconds);
-    const rest = `${String(Math.floor(s / 60) % 60)}:${String(s % 60).padStart(2, '0')}`;
+    const rest = `${Math.floor(s / 60) % 60}:${String(s % 60).padStart(2, '0')}`;
     return s < 3600 ? rest : `${Math.floor(s / 3600)}:${rest.padStart(5, '0')}`;
   };
 
@@ -39,8 +41,9 @@ const Page = (() => {
   // The numbers at the top of the profile. `best` is in seconds, or null.
   function drawFigures(list, { solved, streak, longest, best }) {
     list.replaceChildren();
+    const bestText = best === null ? '—' : clockText(best);
     for (const [label, value] of [
-      ['Solved', solved], ['Current streak', streak], ['Best time', best === null ? '—' : clockText(best)], ['Best streak', longest],
+      ['Solved', solved], ['Current streak', streak], ['Best time', bestText], ['Best streak', longest],
     ]) {
       const box = add(list, 'div');
       add(box, 'dt', '', label);
@@ -48,5 +51,5 @@ const Page = (() => {
     }
   }
 
-  return { $, add, paint, clockText, solutionLabel, hintText, untilTomorrow, drawFigures };
+  return { $, isDialogOpen, add, paint, clockText, solutionLabel, hintText, untilTomorrow, drawFigures };
 })();

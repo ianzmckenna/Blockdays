@@ -1,9 +1,11 @@
 // How the pieces and date tiles move. layout.js says where each piece belongs; this works out
 // when it sets off, and takes it there.
 
+const SPRING_STEP = 0.004; // seconds; springs aren't accurate, or even stable, in longer steps
+
 // Moves a spring forward in time. Returns whether it's still moving.
 function moveSpring(spring, stiffness, damping, dt) {
-  const steps = Math.ceil(dt / 0.004);
+  const steps = Math.ceil(dt / SPRING_STEP);
   for (let i = 0; i < steps; i++) {
     spring.velocity += ((spring.target - spring.value) * stiffness - spring.velocity * damping) * (dt / steps);
     spring.value += spring.velocity * (dt / steps);
@@ -29,7 +31,7 @@ function createMotion(layout, rendering, view, wake) {
   const SHUFFLE_STEP = 0.03; // seconds between one piece in the row moving along and the next
   const HOP = 24; // how fast a piece jumps when it has others to cross
   const STEP_OUT = { hop: 44, wait: 0.08 }; // a piece leaving the row clears the one it trades places with
-  const STEP_IN = { hop: 10, pull: 0.4 }; // a piece joining the row comes down gently, so the others can make room first
+  const STEP_IN = { hop: 10, pull: 0.4 }; // a piece joining the row comes down gently, so the others make room first
   // When every piece moves at once, seconds until the row makes room, and until the next selected piece steps up.
   const ALL_MOVE = { row: 0.14, stage: 0.24 };
 
@@ -115,7 +117,8 @@ function createMotion(layout, rendering, view, wake) {
       }
       // Flipping needs room for the longest side to swing through.
       const { rows } = PIECES[i];
-      actor.turning.push({ axis, angle, time: 0, flipping, hop: flipping ? Math.max(rows.length, rows[0].length) / 2 : 0.25 });
+      const hop = flipping ? Math.max(rows.length, rows[0].length) / 2 : 0.25;
+      actor.turning.push({ axis, angle, time: 0, flipping, hop });
     }
     wake();
   }
@@ -154,8 +157,10 @@ function createMotion(layout, rendering, view, wake) {
       const slides = places[i].spot === 'row' && !joins(i);
       const distance = Math.hypot(actor.target.x - places[i].x, actor.target.y - places[i].y);
       if (i === held || slides || distance <= 1.5) return;
-      const gently = joins(i) && (!stagger || actor.spot === 'stage');
-      const hop = leaves(i) ? STEP_OUT.hop : gently ? STEP_IN.hop : HOP;
+      const isGentle = joins(i) && (!stagger || actor.spot === 'stage');
+      let hop = HOP;
+      if (leaves(i)) hop = STEP_OUT.hop;
+      else if (isGentle) hop = STEP_IN.hop;
       actor.velocity.z = Math.max(actor.velocity.z, hop);
     });
   }
@@ -164,9 +169,9 @@ function createMotion(layout, rendering, view, wake) {
   // without bumping into each other.
   function shuffleRow(places) {
     const line = pieces.flatMap((actor, i) => (places[i].spot === 'row' ? [{ actor, x: places[i].x }] : []));
-    const file = (line, direction) => {
+    const file = (inOrder, direction) => {
       let ahead = 0;
-      for (const { actor, x } of line) {
+      for (const { actor, x } of inOrder) {
         if (actor.spot !== 'row' || (x - actor.target.x) * direction <= 0.001) continue;
         const still = actor.velocity.lengthSq() === 0 && actor.scale === actor.targetScale;
         if (still) actor.wait = ahead * SHUFFLE_STEP;
@@ -213,7 +218,7 @@ function createMotion(layout, rendering, view, wake) {
 
   // Shows where a piece would land. Hides that if `at` is null.
   function showGhost(i, o, at) {
-    ghost.visible = !!at;
+    ghost.visible = Boolean(at);
     if (at) {
       ghost.geometry = shapes[i].footprint;
       ghost.quaternion.copy(rotationFor(o));
@@ -231,7 +236,8 @@ function createMotion(layout, rendering, view, wake) {
   // Shakes pieces and date tiles, such as the ones in the way of another piece.
   function shake({ pieces: pieceIndexes, tiles: tileIndexes }) {
     if (Settings.calm) return;
-    for (const actor of [...pieceIndexes.map((i) => pieces[i]), ...tileIndexes.map((i) => tiles[i])]) actor.shake.velocity = 3.5;
+    for (const i of pieceIndexes) pieces[i].shake.velocity = 3.5;
+    for (const i of tileIndexes) tiles[i].shake.velocity = 3.5;
     wake();
   }
 
@@ -253,29 +259,39 @@ function createMotion(layout, rendering, view, wake) {
 
   // Moves a piece or tile forward in time. Returns whether it's still moving.
   function moveActor(actor, dt) {
-    let moving = false;
+    let time = dt;
     if (actor.wait > 0) {
       actor.wait -= dt;
       if (actor.wait >= 0) return true;
-      dt = -actor.wait; // the wait ended partway through this frame, so move for the rest of it
+      time = -actor.wait; // The wait ended partway through this frame, so move for the rest of it.
     }
-    if (actor.kick > 0) {
-      actor.kick -= dt;
-      moving = true;
-      if (actor.kick <= 0) actor.velocity.z += 9;
-    }
+    // Every part has to move, so this doesn't stop at the first one that says it did.
+    const parts = [moveKick, movePosition, moveScale, moveLean, moveShake, moveBody].map((part) => part(actor, time));
+    return parts.includes(true);
+  }
 
-    const position = actor.group.position;
+  // The parts of that. Each one returns whether it's still moving too.
+
+  // The jump that a piece makes once the ripple reaches it.
+  function moveKick(actor, dt) {
+    if (!(actor.kick > 0)) return false;
+    actor.kick -= dt;
+    if (actor.kick <= 0) actor.velocity.z += 9;
+    return true;
+  }
+
+  function movePosition(actor, dt) {
+    const { position } = actor.group;
     const pull = actor.joining ? STEP_IN.pull : 1;
     const stiffness = actor.held ? 700 : SPRING * pull;
     const damping = actor.held ? 50 : DAMPING * Math.sqrt(pull);
-    const steps = Math.ceil(dt / 0.004);
-    const h = dt / steps;
+    const steps = Math.ceil(dt / SPRING_STEP);
+    const step = dt / steps;
     for (let i = 0; i < steps; i++) {
       for (const axis of ['x', 'y', 'z']) {
         const force = (actor.target[axis] - position[axis]) * stiffness - actor.velocity[axis] * damping;
-        actor.velocity[axis] += force * h;
-        position[axis] += actor.velocity[axis] * h;
+        actor.velocity[axis] += force * step;
+        position[axis] += actor.velocity[axis] * step;
       }
       // Land with a small knock rather than sinking into the board.
       if (position.z < actor.target.z && actor.velocity.z < 0) {
@@ -283,55 +299,69 @@ function createMotion(layout, rendering, view, wake) {
         actor.velocity.z *= -0.25;
       }
     }
-    if (position.distanceTo(actor.target) < 0.002 && actor.velocity.length() < 0.03) {
-      position.copy(actor.target);
-      actor.velocity.set(0, 0, 0);
-      actor.joining = false;
-    } else {
-      moving = true;
-    }
+    if (position.distanceTo(actor.target) >= 0.002 || actor.velocity.length() >= 0.03) return true;
+    position.copy(actor.target);
+    actor.velocity.set(0, 0, 0);
+    actor.joining = false;
+    return false;
+  }
 
-    const blend = 1 - Math.exp(-16 * dt);
-    actor.scale += (actor.targetScale - actor.scale) * blend;
-    if (Math.abs(actor.targetScale - actor.scale) < 0.001) actor.scale = actor.targetScale;
-    else moving = true;
+  // How far something eases toward where it's going in this time, from 0 to 1.
+  const blendFor = (dt) => 1 - Math.exp(-16 * dt);
+
+  function moveScale(actor, dt) {
+    actor.scale += (actor.targetScale - actor.scale) * blendFor(dt);
+    const isMoving = Math.abs(actor.targetScale - actor.scale) >= 0.001;
+    if (!isMoving) actor.scale = actor.targetScale;
     actor.group.scale.setScalar(actor.scale);
+    return isMoving;
+  }
 
-    const limit = (v) => Math.max(-0.28, Math.min(0.28, v));
-    const leanX = actor.held && !Settings.calm ? limit(-actor.velocity.y * 0.016) : 0;
-    const leanY = actor.held && !Settings.calm ? limit(actor.velocity.x * 0.016) : 0;
-    actor.lean.rotation.x += (leanX - actor.lean.rotation.x) * blend;
-    actor.lean.rotation.y += (leanY - actor.lean.rotation.y) * blend;
-    if (Math.abs(actor.lean.rotation.x) + Math.abs(actor.lean.rotation.y) > 0.001) moving = true;
-    else actor.lean.rotation.set(0, 0, 0);
-    if (moveSpring(actor.shake, 1900, 17.5, dt)) moving = true;
+  // A held piece leans the way it's going.
+  function moveLean(actor, dt) {
+    const { rotation } = actor.lean;
+    const leanFor = (speed) => (actor.held && !Settings.calm ? THREE.MathUtils.clamp(speed * 0.016, -0.28, 0.28) : 0);
+    rotation.x += (leanFor(-actor.velocity.y) - rotation.x) * blendFor(dt);
+    rotation.y += (leanFor(actor.velocity.x) - rotation.y) * blendFor(dt);
+    if (Math.abs(rotation.x) + Math.abs(rotation.y) > 0.001) return true;
+    rotation.set(0, 0, 0);
+    return false;
+  }
+
+  function moveShake(actor, dt) {
+    const isMoving = moveSpring(actor.shake, 1900, 17.5, dt);
     actor.lean.rotation.z = actor.shake.value;
+    return isMoving;
+  }
 
+  // Turning, flipping, and a tile's spin as the board shows off. They all lift it clear of the board on the way.
+  function moveBody(actor, dt) {
+    const { quaternion } = actor.body;
+    const isMoving = Boolean(actor.turning.length || actor.spin);
     let lift = 0;
     if (actor.turning.length) {
-      actor.body.quaternion.copy(actor.turnedFrom);
+      quaternion.copy(actor.turnedFrom);
       for (const turning of actor.turning) {
-        turning.time = Math.min(turning.time + dt / (turning.flipping ? TURN_SECONDS * 1.4 : TURN_SECONDS), 1);
+        const { axis, angle, flipping, hop } = turning;
+        turning.time = Math.min(turning.time + dt / (flipping ? TURN_SECONDS * 1.4 : TURN_SECONDS), 1);
         const t = turning.time;
-        actor.body.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(turning.axis, turning.angle * ease(t)));
-        lift = Math.max(lift, Math.sin(Math.PI * (turning.flipping ? ease(t) : t)) * turning.hop);
+        quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angle * ease(t)));
+        lift = Math.max(lift, Math.sin(Math.PI * (flipping ? ease(t) : t)) * hop);
       }
       if (actor.turning.every((turning) => turning.time === 1)) {
         actor.turning = [];
-        actor.body.quaternion.copy(rotationFor(actor.orientation));
+        quaternion.copy(rotationFor(actor.orientation));
       }
-      moving = true;
     }
     if (actor.spin) {
       actor.spin.time += dt / 0.9;
-      const t = Math.max(0, Math.min(actor.spin.time, 1));
-      actor.body.quaternion.setFromAxisAngle(Y_AXIS, ease(t) * Math.PI * 4);
+      const t = THREE.MathUtils.clamp(actor.spin.time, 0, 1);
+      quaternion.setFromAxisAngle(Y_AXIS, ease(t) * Math.PI * 4);
       lift = Math.sin(Math.PI * t) * 2.6;
       if (t === 1) actor.spin = null;
-      moving = true;
     }
     actor.lean.position.z = lift;
-    return moving;
+    return isMoving;
   }
 
   // Moves everything here forward in time. Returns whether any of it is still moving.
@@ -341,8 +371,11 @@ function createMotion(layout, rendering, view, wake) {
     let moving = false;
     const { bobHeight, bobSeconds } = layout.intro;
     bobbed += (lively * 2 * Math.PI) / bobSeconds;
+    const isBobbing = view.mode === 'intro' && !Settings.calm;
     pieces.forEach((actor, i) => {
-      if (view.mode === 'intro' && !Settings.calm) actor.target.z = introHeight(i) + Math.sin(bobbed + BOB_ORDER[i] * (Math.PI / 4)) * bobHeight;
+      if (isBobbing) {
+        actor.target.z = introHeight(i) + Math.sin(bobbed + BOB_ORDER[i] * (Math.PI / 4)) * bobHeight;
+      }
       if (moveActor(actor, dt)) moving = true;
     });
     for (const tile of tiles) if (moveActor(tile, dt)) moving = true;
@@ -355,14 +388,15 @@ function createMotion(layout, rendering, view, wake) {
     if (hit) return hit.object.userData.piece;
     // Waiting pieces are small, and the selected one may have a hole in the middle, so a near miss counts.
     const p = view.pointAt(clientX, clientY, TABLE);
+    if (!p) return -1;
     let best = -1;
-    let nearest = 1;
-    if (p) {
-      pieces.forEach(({ target, spot }, i) => {
-        const d = Math.hypot(p.x - target.x, p.y - target.y) / (spot === 'row' ? 0.85 : 1.9);
-        if (!pieceStates[i].at && d < nearest) { nearest = d; best = i; }
-      });
-    }
+    let nearest = 1; // in parts of how far off still counts
+    pieces.forEach(({ target, spot }, i) => {
+      const distance = Math.hypot(p.x - target.x, p.y - target.y) / (spot === 'row' ? 0.85 : 1.9);
+      if (pieceStates[i].at || distance >= nearest) return;
+      nearest = distance;
+      best = i;
+    });
     return best;
   }
 

@@ -36,8 +36,9 @@
   --fade: 0.4s; /* how long switching themes takes */
   --darkness: 0; /* 1 in the dark theme. rendering.js follows it, to fade along with the page. */
   transition: var(--fade);
-  transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --soft, --hover, --tool-hover, --beaten,
-    --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line; /* "all" would leave variables out. */
+  /* "all" would leave variables out. */
+  transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --soft, --hover,
+    --tool-hover, --beaten, --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line;
   --page: #fcfcfc;
   --card: #fff; /* dialogs and buttons */
   --ink: #121212;
@@ -57,6 +58,7 @@
   --tool-off-line: #c4c4c4;
   --yellow: #f5cd47;
   --on-yellow: #121212;
+  --focus: #4a88c7;
   --display: KarnakTitle, "Roboto Slab", Georgia, serif;
   --label: FranklinText, "Libre Franklin", "Franklin Gothic Medium", "Helvetica Neue", Arial, sans-serif;
   --body: "Libre Franklin", "Helvetica Neue", Arial, sans-serif;
@@ -88,7 +90,7 @@
 .fading :is(.pill, .tool, .switch, #history-month button, #go-today), .fading .switch::before { transition: none; }
 
 * { box-sizing: border-box; }
-[hidden] { display: none !important; }
+[hidden] { display: none !important; } /* eslint-disable-line css/no-important -- whatever else its class says */
 
 html, body { height: 100%; margin: 0; }
 
@@ -124,12 +126,12 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
-#scene.tabbed:focus { box-shadow: inset 0 0 0 3px #4a88c7; }
+#scene.tabbed:focus { box-shadow: inset 0 0 0 3px var(--focus); }
 body.intro #scene { cursor: grab; }
 
 /* Buttons */
 button { font: inherit; color: inherit; cursor: pointer; }
-button:focus-visible { outline: 3px solid #4a88c7; outline-offset: 2px; }
+button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .pill {
   min-height: 46px;
@@ -159,10 +161,8 @@ button:focus-visible { outline: 3px solid #4a88c7; outline-offset: 2px; }
   background: none;
 }
 .icon:disabled { color: var(--tool-off); pointer-events: none; } /* as for .tool */
-.icon svg {
-  display: block;
-  width: 24px;
-  height: 24px;
+.icon svg { display: block; width: 24px; height: 24px; }
+.icon svg, .tool svg, kbd svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 2.8;
@@ -187,7 +187,12 @@ button:focus-visible { outline: 3px solid #4a88c7; outline-offset: 2px; }
 .splash-buttons .pill { min-width: 138px; }
 .splash-date { margin: 24px 0 0; font-size: 15px; }
 .splash-date strong, .splash-date span { display: block; }
-body:not(.intro) #splash { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s, visibility 0s 0.25s; }
+body:not(.intro) #splash {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s, visibility 0s 0.25s;
+}
 /* On a wide screen, the title is on the left, and the board is on the right. Their sizes go by the height, so a wider
    screen only moves them apart a little. game.js measures this to place the board: it gets what's on the right of this,
    except for as much space as there is on the left. layout.js and the footer go by the same rule. */
@@ -209,7 +214,10 @@ body:not(.intro) #splash { opacity: 0; visibility: hidden; pointer-events: none;
   #splash h1 { font-size: max(56px, 10dvh); }
   .tagline { font-size: clamp(18px, 2.5dvh, 30px); }
   /* It leaves the way the board pushes it. */
-  body:not(.intro) #splash { transform: translateX(-80px); transition: opacity 0.2s, transform 0.3s ease-out, visibility 0s 0.3s; }
+  body:not(.intro) #splash {
+    transform: translateX(-80px);
+    transition: opacity 0.2s, transform 0.3s ease-out, visibility 0s 0.3s;
+  }
 }
 
 /* Playing */
@@ -233,16 +241,32 @@ header {
   border-bottom: 1px solid var(--line);
   background: var(--page);
 }
-.heading { position: relative; justify-self: start; display: flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; }
+.heading {
+  position: relative;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  white-space: nowrap;
+}
 /* Goes back to the opening screen. */
-.name { position: relative; padding: 0; border: 0; border-radius: 4px; background: none; font: 700 28px/1 var(--display); }
+.name {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: 700 28px/1 var(--display);
+}
 .name::after { content: ''; position: absolute; inset: -10px -6px; } /* Takes taps from a finger-sized area. */
 .date { position: relative; top: 1px; font-size: 17px; color: var(--ink); } /* Nudged to sit level with the timer. */
 #timer { font-family: var(--label); font-size: 20px; font-variant-numeric: tabular-nums; }
 .no-timer #timer { visibility: hidden; } /* Keeps its place, so the buttons stay on the right. */
 nav { justify-self: end; display: flex; gap: 2px; }
 
-/* Only keeps the scene off the edges of the screen: moves.js measures it. The buttons in it are placed in the scene, by input.js. */
+/* Only keeps the scene off the edges of the screen: moves.js measures it. The buttons in it are placed in the scene, by
+   input.js. */
 footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); pointer-events: none; }
 /* With the pieces beside the board, the scene is as wide as what's on the header. */
 @media (min-aspect-ratio: 5/4) and (min-width: 560px) {
@@ -285,18 +309,11 @@ footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); poin
   transition: --hint-shown 0.35s, visibility 0.35s, background-color 0.15s, transform 0.1s;
 }
 .no-hints .hint { --hint-shown: 0; visibility: hidden; }
-.tool svg {
-  width: 57.5%;
-  height: 57.5%;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+.tool svg { width: 57.5%; height: 57.5%; }
 #flip-sideways svg, #flip-over svg, .turns :nth-child(2) > .tool svg { width: 62.5%; height: 62.5%; }
 .tool:active:not(:disabled) { transform: scale(0.93); }
-.tool:disabled { border-color: var(--tool-off-line); color: var(--tool-off); pointer-events: none; } /* Safari could still zoom on a disabled button. */
+/* Safari could still zoom on a disabled button. */
+.tool:disabled { border-color: var(--tool-off-line); color: var(--tool-off); pointer-events: none; }
 @media (hover: hover) {
   .tool:not(:disabled):hover { background: var(--tool-hover); }
   .tools .hint:not(:disabled):hover { background: var(--hint-hover); }
@@ -358,7 +375,8 @@ dialog {
   box-shadow: 0 6px 30px rgb(0 0 0 / 0.22);
   transition: box-shadow var(--fade);
 }
-/* The shading behind them. A backdrop would be gone as soon as its dialog closes, and couldn't fade out in every browser. */
+/* The shading behind them. A backdrop would be gone as soon as its dialog closes, and couldn't fade out in every
+   browser. */
 dialog::backdrop { background: none; }
 body::after {
   content: '';
@@ -375,7 +393,7 @@ body:has(dialog[open])::after { opacity: 1; transition-timing-function: ease-out
 .dark body::after { background: rgb(0 0 0 / 0.5); }
 dialog[open] { animation: rise 0.22s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
-/* Closing is the same backwards. The game already goes on underneath. Older browsers skip this, and close it at once. */
+/* Closing is the same backwards. The game already goes on underneath. Older browsers skip this, and close at once. */
 dialog:not([open]) {
   z-index: 10;
   opacity: 0;
@@ -385,13 +403,32 @@ dialog:not([open]) {
 }
 dialog .close { position: absolute; top: 12px; right: 12px; }
 dialog h2:focus { outline: none; }
-dialog h2 { margin: 0 0 16px; padding: 0 32px; font: 700 34px/1.1 var(--display); text-align: center; text-wrap: balance; }
+dialog h2 {
+  margin: 0 0 16px;
+  padding: 0 32px;
+  font: 700 34px/1.1 var(--display);
+  text-align: center;
+  text-wrap: balance;
+}
 .lead { margin: 0 0 14px; font-size: 18px; line-height: 1.35; }
 .caption { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 
-/* A picture of a solved board: see board.js, which sets where each tile goes, in squares. The frame takes up half a square on every side. */
-.board { --cell: 26px; position: relative; flex: none; width: calc(7 * var(--cell)); height: calc(7 * var(--cell)); margin: calc(0.5 * var(--cell)); }
-.board::before { content: ''; position: absolute; inset: calc(-0.5 * var(--cell)); background: url('pieces/board.png') 0 0 / 100% 100%; }
+/* A picture of a solved board: see board.js, which sets where each tile goes, in squares. The frame takes up half a
+   square on every side. */
+.board {
+  --cell: 26px;
+  position: relative;
+  flex: none;
+  width: calc(7 * var(--cell));
+  height: calc(7 * var(--cell));
+  margin: calc(0.5 * var(--cell));
+}
+.board::before {
+  content: '';
+  position: absolute;
+  inset: calc(-0.5 * var(--cell));
+  background: url('pieces/board.png') 0 0 / 100% 100%;
+}
 .dark .board::before { background-image: url('pieces/board-dark.png'); }
 .board span {
   position: absolute;
@@ -411,32 +448,55 @@ dialog h2 { margin: 0 0 16px; padding: 0 32px; font: 700 34px/1.1 var(--display)
   text-transform: uppercase;
 }
 
-/* The help. Its numbers and pointer are drawn with 100 units to a square. */
+/* The help. Its pointer is drawn with 100 units to a square. */
+#example, #example-board { --cell: 28px; }
 #example {
-  --cell: 28px;
+  isolation: isolate; /* keeps the board and calendar, which are behind the pieces, in front of the dialog */
   position: relative;
   width: calc(7 * var(--cell));
-  margin: calc(16px + 0.5 * var(--cell)) auto calc(10px + 2 * var(--cell)); /* room for the frame, and for the piece under it */
+  margin: calc(16px + 0.5 * var(--cell)) auto calc(3 * var(--cell)); /* room for the frame and the piece under it */
 }
 #example svg { position: absolute; inset: 0; overflow: visible; }
-#example-board { --cell: inherit; margin: 0; }
-.calendar { fill: #b4b4b4; font: 30px var(--label); text-anchor: middle; } /* close to the ones in shapes.js */
-.dark .calendar { fill: #9496a0; }
+#example-board { margin: 0; }
+#example-board::before, #example-calendar { z-index: -1; }
+#example-calendar {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(7, var(--cell));
+  grid-auto-rows: var(--cell);
+  color: #b4b4b4; /* close to the ones in shapes.js */
+  font: calc(0.3 * var(--cell))/var(--cell) var(--label);
+  text-align: center;
+  text-transform: uppercase;
+}
+.dark #example-calendar { color: #9496a0; }
+/* Covers the calendar's own text while the picture loads. */
+#example-board .date-tile { border-radius: 24%; background-color: #1c1c1c; }
+.pointer { width: calc(3 * var(--cell)); } /* narrow, so the dialog doesn't scroll sideways when this is away */
 .pointer path { stroke-linejoin: round; }
 .pointer .cursor { fill: #121212; stroke: #fff; stroke-width: 9; }
 .pointer .finger { display: none; fill: #fff; stroke: #121212; }
-/* The red piece, which comes first, and what's holding it. They wait under the board, and drag into place over and over. */
+/* The red piece, which comes first, and what's holding it. They wait under the board's short last row, and drag into
+   place over and over. */
 #example-board .piece:first-child, .pointer {
   --shadow: none;
-  --away: calc(0.22 * var(--cell)) calc(2.62 * var(--cell));
+  --away: calc(4 * var(--cell)) calc(2.5 * var(--cell));
   z-index: 1;
   translate: var(--away);
   filter: var(--shadow);
 }
-#example-board .piece:first-child { --shadow: drop-shadow(calc(0.2 * var(--cell)) calc(0.26 * var(--cell)) 0 rgb(0 0 0 / 0.2)); }
-.dark #example-board .piece:first-child { --shadow: drop-shadow(calc(0.2 * var(--cell)) calc(0.26 * var(--cell)) 0 rgb(0 0 0 / 0.45)); }
-:root:not(.calm) :is(#example-board .piece:first-child, .pointer) { animation: drag-in 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+/* The piece has a quarter turn, and its shadow turns with it, so this falls to the bottom right. */
+#example-board .piece:first-child {
+  --shade: rgb(0 0 0 / 0.2);
+  --shadow: drop-shadow(calc(0.26 * var(--cell)) calc(-0.2 * var(--cell)) 0 var(--shade));
+}
+.dark #example-board .piece:first-child { --shade: rgb(0 0 0 / 0.45); }
+:root:not(.calm) :is(#example-board .piece:first-child, .pointer) {
+  animation: drag-in 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
 @keyframes drag-in {
+  /* eslint-disable-next-line css/no-invalid-properties -- it mixes up the variables inside this one */
   0%, 12%, 100% { translate: var(--away); filter: var(--shadow); }
   38%, 78% { translate: 0 0; filter: drop-shadow(0 0 0 rgb(0 0 0 / 0)); }
 }
@@ -462,7 +522,7 @@ kbd {
   background: var(--soft);
   font: 13px/1 var(--label);
 }
-kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 .shortcuts {
   display: flex;
   flex-wrap: wrap;
@@ -487,13 +547,11 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 @media (hover: none) {
   .shortcuts, .turns .keys, .pointer .cursor { display: none; }
   .pointer .finger { display: block; }
-  /* As big as fits on a 320x568 phone without scrolling. The finger reaches lower. */
-  #example { --cell: 29px; margin-bottom: calc(16px + 2.44 * var(--cell)); }
   .turns { --tool: min(54px, 11vw); --column: var(--tool); gap: min(36px, 4.5vw); }
   .turns > div { gap: 9px min(10px, 2vw); }
 }
 
-#results-title { margin-bottom: 6px; } /* keeps the date right below it */
+#results-title { margin-bottom: 4px; } /* keeps the date right below it */
 .results-date { margin: 0; color: var(--muted); font-size: 17px; text-align: center; }
 .solve { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0; }
 .solve p { margin: 0; text-align: right; }
@@ -503,16 +561,39 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 .solve .board { --cell: 30px; }
 .solve p span { color: var(--muted); font-size: 15px; }
 .results-rows { margin: 0; }
-.results-rows div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-top: 1px solid var(--line); }
+.results-rows div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  border-top: 1px solid var(--line);
+}
 .results-rows dt { flex: none; color: var(--muted); font-size: 15px; }
 .results-rows .order { flex: 1; justify-content: flex-end; }
 .results-rows dd { margin: 0; font-family: var(--label); font-size: 17px; }
 #results .dialog-buttons .pill { flex: 1; }
 .found-bar { height: 8px; margin-bottom: 18px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.found-bar::before { content: ''; display: block; width: max(min(8px, 100000% * var(--found)), 100% * var(--found)); /* at least a dot, unless it's 0 */ height: 100%; border-radius: 4px; background: var(--yellow); }
+.found-bar::before {
+  content: '';
+  display: block;
+  width: max(min(8px, 100000% * var(--found)), 100% * var(--found)); /* at least a dot, unless it's 0 */
+  height: 100%;
+  border-radius: 4px;
+  background: var(--yellow);
+}
 
 .stat-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 18px 0; }
-.stat-cards div { display: flex; flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: 10px; padding: 9px 14px; border-radius: 10px; background: var(--soft); }
+.stat-cards div {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+}
 .stat-cards dd { margin: 0; font: 700 26px/1.1 var(--display); }
 .stat-cards dt { font-size: 13.5px; line-height: 1.2; color: var(--muted); }
 .order { display: flex; gap: 5px; }
@@ -523,7 +604,16 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
   transition: background-color var(--fade), box-shadow var(--fade);
 }
 .dark .order .swatch { background: var(--dark-color); box-shadow: inset 0 0 0 1.5px var(--dark-edge); }
-.saving { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 18px; padding: 14px 0; border-block: 1px solid var(--line); }
+.saving {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+}
 .saving p { flex: 1 1 120px; margin: 0; }
 .saving:not(:has(button:not([hidden]))) { padding: 0; border: 0; color: var(--muted); font-size: 14px; }
 .dialog-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -582,8 +672,15 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 .dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .dots .current { background: var(--ink); }
 
-.setting { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 13px 0; border-top: 1px solid var(--line); }
-/* If the choices don't fit beside the name, they wrap and fill the row. Beside it, the name takes all the spare width. */
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+/* If the choices don't fit beside the name, they wrap and fill the row. Beside it, the name takes the spare width. */
 dialog h2 + .setting { flex-wrap: wrap; }
 .setting:has(.choices) strong { flex-grow: 9999; }
 .choices { flex-grow: 1; }
@@ -592,7 +689,10 @@ label.setting { cursor: pointer; }
 .setting strong { display: block; font-family: var(--label); font-size: 17px; line-height: 1.25; }
 .setting small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; line-height: 1.35; }
 .setting input { margin: 0; cursor: pointer; }
-.setting input:focus-visible, .choices label:has(:focus-visible) { outline: 3px solid #4a88c7; outline-offset: 2px; }
+.setting input:focus-visible, .choices label:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
 
 .switch {
   appearance: none;
@@ -617,7 +717,14 @@ label.setting { cursor: pointer; }
 .switch:checked::before { background: var(--on-ink); transform: translateX(20px); }
 
 /* The choices are equally wide, so the highlight can slide from one to the next by its own width. */
-.choices { --slide: 0.25s cubic-bezier(0.3, 0, 0.2, 1); position: relative; display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ink); border-radius: 999px; }
+.choices {
+  --slide: 0.25s cubic-bezier(0.3, 0, 0.2, 1);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+}
 .choices::before {
   content: '';
   position: absolute;
@@ -646,7 +753,7 @@ label.setting { cursor: pointer; }
 
 .pager { display: flex; align-items: center; justify-content: space-between; margin: 10px -8px 8px; }
 .pager strong { font-family: var(--label); font-size: 17px; }
-/* --cell is how big a day is on a phone. Its number shrinks along with it, to stay clear of the tabs, star, and circle. */
+/* --cell is how big a day is on a phone. Its number shrinks with it, to stay clear of the tabs, star, and circle. */
 .month { --cell: calc((100vw - 112px) / 7); display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .month button {
   aspect-ratio: 1;
@@ -663,10 +770,15 @@ label.setting { cursor: pointer; }
 #history-month { margin-top: 18px; } /* leaves the tabs behind the bubble, once it's open */
 #history-month button { transition: background-color 0.2s, border-color 0.2s; } /* for solves that load late */
 #history-month.old-month { position: absolute; margin: 0; }
+#history-month:is(.turning, .old-month) button { backface-visibility: hidden; transition: none; }
 #history-note { margin-top: 18px; } /* as much as around the figures */
 .beaten { --page-color: var(--beaten); position: relative; }
 .beaten.hintless { --page-color: var(--yellow); }
-.month .beaten, .month-key span, .login-days span, .badge.beaten { border-color: var(--page-color); background: var(--page-color); color: var(--on-yellow); }
+.month .beaten, .month-key span, .login-days span, .badge.beaten {
+  border-color: var(--page-color);
+  background: var(--page-color);
+  color: var(--on-yellow);
+}
 .on-time::before, .on-time::after {
   content: '';
   position: absolute;
@@ -686,7 +798,9 @@ label.setting { cursor: pointer; }
   background-origin: border-box;
   background-repeat: no-repeat;
 }
-@media (max-width: 400px) { .month .starred { padding: 0 0 6px; background-position: 0 1px; } } /* makes room for the star in smaller cells */
+@media (max-width: 400px) {
+  .month .starred { padding: 0 0 6px; background-position: 0 1px; } /* makes room for the star in smaller cells */
+}
 /* The day being played has a border, and today's number is in a circle. */
 .month .playing { border-color: var(--ink); }
 .month .today { min-height: 0; } /* The circle never makes its cell bigger than the others. */
@@ -702,7 +816,9 @@ label.setting { cursor: pointer; }
 }
 .month .today.beaten span { background: var(--on-yellow); color: var(--page-color); }
 .month .today.starred { padding: 0 0 10px; }
-@media (max-width: 400px) { .month .today.starred { padding: 0 0 calc(0.3 * var(--cell)); } } /* keeps the circle between the tabs and the star */
+@media (max-width: 400px) {
+  .month .today.starred { padding: 0 0 calc(0.3 * var(--cell)); } /* keeps the circle between the tabs and the star */
+}
 @media (max-width: 340px) { /* The smallest phones need them smaller still, for all of those to fit in one cell. */
   .month button { font-size: 11px; }
   .month .today span { width: 16px; }
@@ -712,10 +828,13 @@ label.setting { cursor: pointer; }
 /* The profile before it has loaded: the same boxes and days, but blank, with a wave passing over them. */
 .stat-cards.loading div > * { visibility: hidden; }
 .month.loading button { border-color: transparent; background: var(--soft); color: transparent; }
-:root:not(.calm) .loading:is(.stat-cards, .month) > * { animation: wave 1.8s ease-in-out calc(var(--steps) * 0.1s) infinite; }
+:root:not(.calm) .loading:is(.stat-cards, .month) > * {
+  animation: wave 1.8s ease-in-out calc(var(--steps) * 0.1s) infinite;
+}
 @keyframes wave { 0%, 42%, 100% { background-color: var(--soft); } 20% { background-color: var(--line); } }
 
-/* Goes to today's month, from the end of the last row. Its box is as big as a day's cell, without knowing how big that is. */
+/* Goes to today's month, from the end of the last row. Its box is as big as a day's cell, without knowing how big that
+   is. */
 .month-days { position: relative; }
 .go-today {
   position: absolute;
@@ -743,7 +862,8 @@ label.setting { cursor: pointer; }
   pointer-events: auto;
   transition: background-color 0.15s, opacity 0.2s, visibility 0.2s;
 }
-#go-today::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); } /* today's circle */
+/* today's circle */
+#go-today::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
 #go-today::after { content: ''; position: absolute; inset: -6px; } /* makes it easier to press */
 #go-today[inert] { opacity: 0; visibility: hidden; }
 @media (hover: hover) { #go-today:hover { background: var(--line); } }
@@ -801,7 +921,8 @@ label.setting { cursor: pointer; }
 .month-key .mark .playing { border-color: var(--ink); }
 .month-key .today::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); }
 @media (max-width: 480px) { .month-key ul { gap: 12px; padding: 16px; } }
-@media (max-width: 350px), (max-height: 480px) { .month-key ul { gap: 8px; padding: 12px; } } /* shorter, where there's less space */
+/* shorter, where there's less space */
+@media (max-width: 350px), (max-height: 480px) { .month-key ul { gap: 8px; padding: 12px; } }
 /* Lighter than the border of the day being played, so that they don't look the same. */
 .month { --hover-line: 38%; }
 .dark .month { --hover-line: 55%; }
@@ -816,4 +937,9 @@ label.setting { cursor: pointer; }
   .stat-cards div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; }
 }
 
-.calm *, .calm *::before, .calm *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+/* eslint-disable css/no-important -- over everything above */
+.calm *, .calm *::before, .calm *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}
+/* eslint-enable css/no-important */

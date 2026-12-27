@@ -17,7 +17,8 @@ function createInput(state, view, moves, canvas) {
     }
     view.spinBy(e.clientX - state.spin.x);
     state.spin.x = e.clientX;
-    state.spin.trail = [...state.spin.trail.filter(({ time }) => e.timeStamp - time < FLICK_MS), { x: e.clientX, time: e.timeStamp }];
+    const recent = state.spin.trail.filter(({ time }) => e.timeStamp - time < FLICK_MS);
+    state.spin.trail = [...recent, { x: e.clientX, time: e.timeStamp }];
   }
 
   function endSpin(e, cancelled) {
@@ -63,8 +64,9 @@ function createInput(state, view, moves, canvas) {
     if (state.spin) moveSpin(e);
     if (!state.playing) return;
     if (!state.drag) {
-      const hovering = !state.game.done && e.pointerType !== 'touch' && view.pieceAt(e.clientX, e.clientY, state.game.pieces) >= 0;
-      canvas.style.cursor = hovering ? 'grab' : '';
+      const canGrab = !state.game.done && e.pointerType !== 'touch';
+      const isOnPiece = canGrab && view.pieceAt(e.clientX, e.clientY, state.game.pieces) >= 0;
+      canvas.style.cursor = isOnPiece ? 'grab' : '';
       return;
     }
     if (e.pointerId !== state.drag.id) return;
@@ -98,12 +100,16 @@ function createInput(state, view, moves, canvas) {
       return;
     }
     view.showGhost(piece, null, null);
-    if (spot && !cancelled) moves.put(piece, spot);
-    else if (!cancelled || !moves.undoLift(piece, before)) {
-      if (at && !cancelled) moves.shakeBlockers(piece, Rules.lineUp(piece, state.game.pieces[piece].o, view.dropPoint(at)));
-      state.selected = piece;
-      moves.show();
+    if (cancelled) {
+      if (moves.undoLift(piece, before)) return;
+    } else if (spot) {
+      moves.put(piece, spot);
+      return;
+    } else if (at) {
+      moves.shakeBlockers(piece, Rules.lineUp(piece, state.game.pieces[piece].o, view.dropPoint(at)));
     }
+    state.selected = piece;
+    moves.show();
   }
   canvas.addEventListener('pointerup', (e) => endDrag(e, false));
   canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
@@ -112,8 +118,9 @@ function createInput(state, view, moves, canvas) {
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     if (!state.playing || state.game.done) return;
-    const piece = state.drag?.lifted ? state.drag.piece : view.pieceAt(e.clientX, e.clientY, state.game.pieces);
-    if (piece >= 0 && !(state.drag && !state.drag.lifted)) moves.reorient('flip-sideways', { piece });
+    if (state.drag && !state.drag.lifted) return;
+    const piece = state.drag?.piece ?? view.pieceAt(e.clientX, e.clientY, state.game.pieces);
+    if (piece >= 0) moves.reorient('flip-sideways', { piece });
   });
 
   // --- Keyboard -------------------------------------------------------------------------------
@@ -126,7 +133,8 @@ function createInput(state, view, moves, canvas) {
   // Outline the board only when it was reached with Tab, not on every key press.
   document.addEventListener('keyup', (e) => { if (e.key === 'Tab') canvas.classList.add('tabbed'); });
   canvas.addEventListener('blur', () => canvas.classList.remove('tabbed'));
-  // Space and Enter press a button reached with Tab. One that was clicked also keeps the focus, but then they're for the piece.
+  // Space and Enter press a button reached with Tab. One that was clicked also keeps the focus, but then they're for
+  // the piece.
   let tabbing = false;
   let spaceTaken = false;
   document.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabbing = true; }, true);
@@ -137,36 +145,45 @@ function createInput(state, view, moves, canvas) {
     spaceTaken = false;
   });
   document.addEventListener('keydown', (e) => {
-    if (!state.playing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    const pressed = e.key.toLowerCase();
-    if (pressed === 'r') {
+    if (!state.playing || e.ctrlKey || e.metaKey || e.altKey || Page.isDialogOpen()) return;
+    if (e.key.toLowerCase() === 'r') {
       if (!e.repeat) $('reset').click(); // Also works once solved.
-      return;
-    }
-    if (state.game.done) return;
-    const onButton = tabbing && e.target.closest('button');
-    if (KEYS[pressed]) moves.reorient(...KEYS[pressed]);
-    else if (state.drag) return;
-    else if (ARROWS[e.key]) {
-      e.preventDefault();
-      const [dx, dy] = ARROWS[e.key];
-      if (moves.overBoard()) moves.carry(dx, dy);
-      else if (dx) moves.pickBeside(dx);
-    } else if (/^[1-8]$/.test(e.key)) {
-      moves.pick(Number(e.key) - 1);
-    } else if (pressed === 'h') {
-      if (!e.repeat && Settings.hints) moves.hint(); // Not while the button is hidden.
-    } else if (e.key === ' ' && !onButton) {
-      e.preventDefault();
-      spaceTaken = true;
-      if (!e.repeat) moves.toggleHover();
-    } else if (e.key === 'Enter' && !onButton) {
-      e.preventDefault();
-      if (!e.repeat) moves.place();
-    } else if (e.key === 'Escape') {
-      moves.backToStage();
+    } else if (!state.game.done) {
+      pressKey(e);
     }
   });
+
+  function pressKey(e) {
+    const pressed = e.key.toLowerCase();
+    if (KEYS[pressed]) {
+      moves.reorient(...KEYS[pressed]);
+      return;
+    }
+    if (state.drag) return;
+    if (ARROWS[e.key]) pressArrow(e);
+    else if (e.key === ' ' || e.key === 'Enter') pressMainKey(e);
+    else if (e.key === 'Escape') moves.backToStage();
+    else if (/^[1-8]$/.test(e.key)) moves.pick(Number(e.key) - 1);
+    else if (pressed === 'h' && !e.repeat && Settings.hints) moves.hint(); // Not while the button is hidden.
+  }
+
+  function pressArrow(e) {
+    e.preventDefault();
+    const [dx, dy] = ARROWS[e.key];
+    if (moves.overBoard()) moves.carry(dx, dy);
+    else if (dx) moves.pickBeside(dx);
+  }
+
+  // Space lifts a piece or sends it back, and Enter puts it down.
+  function pressMainKey(e) {
+    if (tabbing && e.target.closest('button')) return;
+    e.preventDefault();
+    const isSpace = e.key === ' ';
+    if (isSpace) spaceTaken = true;
+    if (e.repeat) return;
+    if (isSpace) moves.toggleHover();
+    else moves.place();
+  }
 
   // --- Buttons --------------------------------------------------------------------------------
   for (const id of Object.keys(moves.TURNS)) $(id).addEventListener('click', () => moves.reorient(id));
@@ -174,8 +191,9 @@ function createInput(state, view, moves, canvas) {
 
   // The real button follows the red key in the scene, and tells it when it's pressed.
   const reset = $('reset');
-  // So do the buttons around the board, which grow and shrink along with it.
-  const [tools, results] = ['.tools.playing', '.tools.solved'].map((name) => document.querySelector(name));
+  // The buttons around the board follow it too, and grow and shrink along with it.
+  const tools = document.querySelector('.tools.playing');
+  const results = document.querySelector('.tools.solved');
   function follow(element, { left, top, square }) {
     element.style.transform = `translate(${left}px, ${top}px)`;
     element.style.setProperty('--square', `${square}px`);
@@ -193,7 +211,9 @@ function createInput(state, view, moves, canvas) {
   reset.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') view.touchReset({ hover: true }); });
   reset.addEventListener('pointerdown', () => view.touchReset({ press: true }));
   reset.addEventListener('pointerup', () => view.touchReset({ press: false }));
-  for (const type of ['pointerleave', 'pointercancel']) reset.addEventListener(type, () => view.touchReset({ hover: false, press: false }));
+  for (const type of ['pointerleave', 'pointercancel']) {
+    reset.addEventListener(type, () => view.touchReset({ hover: false, press: false }));
+  }
   reset.addEventListener('click', () => {
     view.tapReset();
     moves.resetGame();

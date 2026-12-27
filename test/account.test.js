@@ -17,7 +17,8 @@ async function openSignedIn(date = TODAY) {
   await page.server.signIn('ann');
   return page;
 }
-const saved = ({ server }, part) => [...server.records].filter(([key]) => key.includes(`/${part}/`)).map(([, data]) => data);
+const saved = ({ server }, part) => [...server.records]
+  .filter(([key]) => key.includes(`/${part}/`)).map(([, data]) => data);
 const results = (page) => saved(page, 'dailyResults');
 const solutions = (page) => saved(page, 'solutions');
 
@@ -40,8 +41,9 @@ test('only fields that firestore.rules allows are sent', async () => {
   const [forResults, forSolutions] = [...rules.matchAll(/hasOnly\(\[([^\]]+)\]/g)].map(([, list]) => list.match(/\w+/g));
   assert.equal(results(page).length, 1);
   assert.equal(solutions(page).length, 2);
-  for (const record of results(page)) assert.deepEqual(Object.keys(record).filter((name) => !forResults.includes(name)), []);
-  for (const record of solutions(page)) assert.deepEqual(Object.keys(record).filter((name) => !forSolutions.includes(name)), []);
+  const extrasIn = (records, allowed) => records.flatMap(Object.keys).filter((name) => !allowed.includes(name));
+  assert.deepEqual(extrasIn(results(page), forResults), []);
+  assert.deepEqual(extrasIn(solutions(page), forSolutions), []);
   assert.equal(solutions(page)[0].hints, 999);
   assert.ok(!('hints' in solutions(page)[1]));
 });
@@ -283,7 +285,8 @@ test('a solve made offline is sent when the connection is back', async () => {
 
 // --- Reading it back ------------------------------------------------------------------
 
-const addResult = ({ server }, dateKey, data) => server.records.set(`users/ann/dailyResults/${dateKey}`, { dateKey, durationMs: 90000, ...data });
+const addResult = ({ server }, dateKey, data) => server.records
+  .set(`users/ann/dailyResults/${dateKey}`, { dateKey, durationMs: 90000, ...data });
 
 test('an old result without a solution still has its time', async () => {
   const page = await openPage({ date: TODAY });
@@ -828,7 +831,8 @@ for (const [name, date, solves, look] of [
     await openLibrary(refreshed);
     assert.equal(looks(refreshed, day), look, 'after a refresh');
     const { localStorage } = page.storages;
-    const inNewTab = await openPage({ date, before: { server: page.server, storages: { ...(await openPage({ date })).storages, localStorage } } });
+    const { sessionStorage } = (await openPage({ date })).storages;
+    const inNewTab = await openPage({ date, before: { server: page.server, storages: { localStorage, sessionStorage } } });
     await openLibrary(inNewTab);
     assert.ok(isUnsolved(inNewTab));
   });

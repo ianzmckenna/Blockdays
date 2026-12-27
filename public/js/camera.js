@@ -17,8 +17,8 @@ function createCamera(canvas, layout, rendering, wake) {
   const TURN = 2 * Math.PI;
 
   const camera = new THREE.PerspectiveCamera(PLAY.fov, 1, 1, 1000);
-  // `shift` slides the finished picture sideways, in halves of the screen, so the board looks the same beside the title as
-  // over it. `rise` slides it up.
+  // `shift` slides the finished picture sideways, in halves of the screen, so the board looks the same beside the title
+  // as over it. `rise` slides it up.
   const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0, shift: 0, rise: 0, fov: PLAY.fov };
   const goal = { ...view };
   let mode = 'intro'; // or 'play', or 'solved'
@@ -46,59 +46,78 @@ function createCamera(canvas, layout, rendering, wake) {
     camera.updateMatrixWorld();
   }
 
-  // Finds the closest camera that keeps a box inside the free part of the screen, looking at it from an angle. The rest
-  // of the angle makes the picture bigger or smaller than that, and moves it. Given a camera to start `from`, only
-  // moves it up or down, until the box is in the middle.
-  function frameBox({ left, right, bottom, top, height }, { tilt, fov, yaw = 0, size = 1, moveRight = 0, moveUp = 0 }, from = null) {
-    const box = [];
-    for (const x of [left, right]) for (const y of [bottom, top]) for (const z of [TABLE, height]) box.push(new THREE.Vector3(x, y, z));
-    const h = canvas.clientHeight;
-    const lowest = -1 + (2 * insets.bottom) / h;
-    const highest = 1 - (2 * insets.top) / h;
-    const w = canvas.clientWidth;
-    const leftmost = -1 + (2 * insets.left) / w;
-    const rightmost = 1 - (2 * insets.right) / w;
-    const v = {
-      tilt, yaw, fov, distance: 40, x: 0, y: 0, shift: (leftmost + rightmost) / 2 + 2 * moveRight, rise: 2 * moveUp, ...from,
-    };
+  // The box around some points on the screen, whose edges are at -1 and 1. `near` is how far the closest point is.
+  function boxAround(points) {
+    const box = { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity, near: Infinity };
     const p = new THREE.Vector3();
+    for (const point of points) {
+      box.near = Math.min(box.near, -p.copy(point).applyMatrix4(camera.matrixWorldInverse).z);
+      p.copy(point).project(camera);
+      box.left = Math.min(box.left, p.x);
+      box.right = Math.max(box.right, p.x);
+      box.bottom = Math.min(box.bottom, p.y);
+      box.top = Math.max(box.top, p.y);
+    }
+    return box;
+  }
+
+  // The part of the screen to stay in, measured the same way.
+  function freeArea() {
+    const { clientWidth, clientHeight } = canvas;
+    return {
+      left: -1 + (2 * insets.left) / clientWidth,
+      right: 1 - (2 * insets.right) / clientWidth,
+      bottom: -1 + (2 * insets.bottom) / clientHeight,
+      top: 1 - (2 * insets.top) / clientHeight,
+    };
+  }
+
+  // Finds the closest camera that keeps an area of the scene inside the free part of the screen, looking at it from an
+  // angle. The rest of the angle makes the picture bigger or smaller than that, and moves it. Given a camera to start
+  // `from`, only moves it up or down, until the area is in the middle.
+  function frameArea(area, { tilt, fov, yaw = 0, size = 1, moveRight = 0, moveUp = 0 }, from = null) {
+    const corners = [area.left, area.right].flatMap((x) => (
+      [area.bottom, area.top].flatMap((y) => [TABLE, area.height].map((z) => new THREE.Vector3(x, y, z)))));
+    const free = freeArea();
+    const v = {
+      tilt, yaw, fov, distance: 40, x: 0, y: 0,
+      shift: (free.left + free.right) / 2 + 2 * moveRight,
+      rise: 2 * moveUp,
+      ...from,
+    };
     for (let i = 0; i < 60; i++) {
       aim(v);
-      let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity;
-      let near = Infinity; // from the camera to the closest corner
-      for (const corner of box) {
-        near = Math.min(near, -p.copy(corner).applyMatrix4(camera.matrixWorldInverse).z);
-        p.copy(corner).project(camera);
-        l = Math.min(l, p.x); r = Math.max(r, p.x);
-        b = Math.min(b, p.y); t = Math.max(t, p.y);
-      }
+      const { left, right, bottom, top, near } = boxAround(corners);
       // Going by the closest corner, which moves the most, each step falls short rather than going too far.
       const unit = Math.tan(degToRad(fov) / 2) * near;
-      const up = ((b + t) / 2 - v.rise - (lowest + highest) / 2) * unit;
+      const up = ((bottom + top) / 2 - v.rise - (free.bottom + free.top) / 2) * unit;
       v.y += up / Math.cos(tilt);
       if (from) continue;
-      v.x += ((l + r) / 2 - v.shift) * unit * camera.aspect;
-      const scale = Math.max((r - l) / (0.98 * (rightmost - leftmost)), (t - b) / (highest - lowest)) / size;
-      v.distance += up * Math.tan(tilt) + near * (scale - 1); // It's measured along the view to the table, which `up` moves.
+      v.x += ((left + right) / 2 - v.shift) * unit * camera.aspect;
+      const wide = (right - left) / (0.98 * (free.right - free.left));
+      const tall = (top - bottom) / (free.top - free.bottom);
+      const scale = Math.max(wide, tall) / size;
+      // The distance is measured along the view to the table, which `up` moves.
+      v.distance += up * Math.tan(tilt) + near * (scale - 1);
     }
     return v;
   }
 
   function frameIntro() {
     const { cameraHeight, cameraTurn, fieldOfView, size, moveRight, moveUp } = layout.intro;
-    return frameBox(layout.introArea(), {
+    return frameArea(layout.introArea(), {
       tilt: degToRad(90 - cameraHeight), yaw: degToRad(cameraTurn), fov: fieldOfView, size, moveRight, moveUp,
     });
   }
 
   function frameMode() {
     if (mode === 'intro') return frameIntro();
-    const play = frameBox(layout.playArea(), PLAY);
+    const play = frameArea(layout.playArea(), PLAY);
     if (mode !== 'solved') return play;
     // Once solved, there are no pieces left around the board, so it takes the middle at the same size,
     // or a bit smaller if it has to make room for the button under it.
-    const { distance } = frameBox(layout.solvedArea(), PLAY);
-    return frameBox(layout.solvedArea(), PLAY, { ...play, x: 0, distance: Math.max(play.distance, distance) });
+    const { distance } = frameArea(layout.solvedArea(), PLAY);
+    return frameArea(layout.solvedArea(), PLAY, { ...play, x: 0, distance: Math.max(play.distance, distance) });
   }
 
   function relayout() {
@@ -179,7 +198,8 @@ function createCamera(canvas, layout, rendering, wake) {
       spinSpeed = pull * fade - SPIN.home * yaw;
       view.yaw = yaw;
       if (Math.abs(yaw) < 0.0005 && Math.abs(spinSpeed) < 0.005) {
-        view.yaw = spinSpeed = 0;
+        view.yaw = 0;
+        spinSpeed = 0;
         homing = false;
       }
       return true;
@@ -247,7 +267,9 @@ function createCamera(canvas, layout, rendering, wake) {
   // The line from the player's eye through a point on the page.
   function castFrom(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), camera);
+    const x = ((clientX - r.left) / r.width) * 2 - 1;
+    const y = 1 - ((clientY - r.top) / r.height) * 2;
+    ray.setFromCamera(new THREE.Vector2(x, y), camera);
     return ray;
   }
   function pointAt(clientX, clientY, z = HELD_Z) {
@@ -269,17 +291,11 @@ function createCamera(canvas, layout, rendering, wake) {
   // The box around some points in the scene, measured from the canvas's corner, as the buttons over it are. Leave out
   // where the canvas is: Safari counts it as shifted while zoomed in, but the buttons already shift along with it.
   function areaOf(points) {
-    const xs = [];
-    const ys = [];
-    const p = new THREE.Vector3();
-    for (const point of points) {
-      p.copy(point).project(camera);
-      xs.push(((p.x + 1) / 2) * canvas.clientWidth);
-      ys.push(((1 - p.y) / 2) * canvas.clientHeight);
-    }
-    const left = Math.min(...xs);
-    const top = Math.min(...ys);
-    return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+    const { left, right, bottom, top } = boxAround(points);
+    const { clientWidth, clientHeight } = canvas;
+    const toX = (x) => ((x + 1) / 2) * clientWidth;
+    const toY = (y) => ((1 - y) / 2) * clientHeight;
+    return { left: toX(left), top: toY(top), width: toX(right) - toX(left), height: toY(bottom) - toY(top) };
   }
 
   return {

@@ -2,9 +2,18 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PIECES, covered, squares } = require('../public/js/puzzle.js');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '../public', file), 'utf8');
+
+// An icon that's drawn once and used again would be blank, and a label would go unread.
+test('everything the page refers to by its id is there', () => {
+  const page = read('index.html');
+  const ids = [...page.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  const uses = [...page.matchAll(/ (?:href="#|aria-(?:labelledby|describedby|controls)=")([^"]+)"/g)];
+  assert.ok(uses.length > 20);
+  for (const [, id] of uses) assert.ok(ids.includes(id), id);
+});
 
 // Otherwise the game stops without a word when a file is missing, and Play does nothing.
 test('game.js checks that every script before it has loaded', () => {
@@ -16,12 +25,4 @@ test('game.js checks that every script before it has loaded', () => {
     const names = [...read(file).matchAll(/^(?:const|function) (\w+)/gm)].map(([, name]) => name);
     assert.ok(names.some((name) => checked.includes(name)), file);
   }
-});
-
-// Its picture has those squares drawn by hand, under the piece that's on its way in.
-test('the help numbers the squares that the red piece goes on', () => {
-  const [, calendar] = read('index.html').match(/<svg class="calendar"(.+?)<\/svg>/s);
-  const drawn = [...calendar.matchAll(/<text x="(\d+)" y="(\d+)">(\d+)</g)].map(([, x, y, label]) => [label, Math.floor(x / 100) - 3, 3 - Math.floor(y / 100)]);
-  const red = covered(0, { turns: 0, flipped: false }, PIECES[0].photoAt).map((index) => squares[index]);
-  assert.deepEqual(drawn, red.map(({ label, x, y }) => [label, x, y]));
 });

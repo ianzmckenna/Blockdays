@@ -40,18 +40,31 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 - A solution first found with hints stays marked that way, even if it's found again without any.
 - Each solution has the date it was solved on the player's device, which decides the badge.
 - Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or records.
-- Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`.
+- Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`. They only accept boards that are in the [generated lists of solutions](#solution-history-data), so those have to be there first.
 - Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account.
 - When players share a browser, each solve only goes to the account it was made with, or else to the first one that signs in.
+- Signing out takes the account's solves out of the browser, and off the board. Any that haven't been sent yet wait there for that player to sign in again.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
 ## Tests
 
-The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
+The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 24 or newer, and nothing else installed. GitHub runs them with the version in [.node-version](.node-version) before every deploy:
 
 ```sh
 npm test
 ```
+
+## Lint rules
+
+[ESLint](https://eslint.org) looks for likely mistakes in the scripts and styles, and keeps them easy to read. The rules are in [eslint.config.mjs](eslint.config.mjs), and GitHub checks them for every pull request. They need `npm install` once:
+
+```sh
+npm run lint
+```
+
+`npm run lint:fix` also fixes what it can, such as spacing.
+
+The scripts share names instead of importing them, so that the game opens from a file. For a new file in [public/js](public/js), add the name it shares to `PAGE_GLOBALS` in eslint.config.mjs and to `parts` in [public/js/game.js](public/js/game.js).
 
 ## Files
 
@@ -64,6 +77,7 @@ npm test
 - [public/js/motion.js](public/js/motion.js) - when and how the pieces move. The constants at the top change the feel.
 - [public/js/resetKey.js](public/js/resetKey.js) - the Reset Game key.
 - [public/js/settings.js](public/js/settings.js) - the player's settings. It loads first, so the page never appears in the wrong colors.
+- [public/js/dates.js](public/js/dates.js) - dates as text, such as `2026-12-22`, and the number of each puzzle.
 - [public/js/store.js](public/js/store.js) - saved solves, streaks, and found solutions.
 - [public/js/account.js](public/js/account.js) - Google sign-in, and saving to and reading from the account.
 - [public/js/game.js](public/js/game.js) - starts the game and connects its parts. It has the state they share, the timer, and going between the opening screen and a puzzle.
@@ -73,6 +87,7 @@ npm test
 - [public/js/board.js](public/js/board.js) - flat pictures of a solved board, for the results, the profile, and the help.
 - [public/js/dialogs.js](public/js/dialogs.js) - opening and closing dialogs, the help, and the settings.
 - [public/js/results.js](public/js/results.js) - the results of a solved puzzle, and sharing them.
+- [public/js/records.js](public/js/records.js) - what the account's records say about a day or a solution, such as its best time and its looks in the calendar.
 - [public/js/calendars.js](public/js/calendars.js) - the calendar that the profile and the library share, and the library.
 - [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the profile with the solutions for each day, and the statistics.
 - [public/js/profileMotion.js](public/js/profileMotion.js) - how the profile and the calendar move once they've loaded, when a day or the calendar's key opens and closes, and between months and a day's solutions.
@@ -98,11 +113,13 @@ npm test
 
 Solutions are stored as board strings: one character per cell, with rows separated by `/`. A digit is the id of the piece covering that cell (see `SAVED_IDS` in [account.js](public/js/account.js)), and `.` is a blocked date cell. Records saved before this format hold a `canonicalKey` instead, which [account.js](public/js/account.js) converts when reading.
 
-The solution generator writes one metadata document per recurring puzzle day at `puzzleSolutions/{MM-DD}`. The game doesn't read it, since it counts solutions itself. The solutions themselves are a list of board strings in `puzzleSolutions/{MM-DD}/solutions/all`, which clients cannot read.
+The solution generator writes one metadata document per recurring puzzle day at `puzzleSolutions/{MM-DD}`. The solutions themselves are a list of board strings in `puzzleSolutions/{MM-DD}/solutions/all`. The game reads neither, since it finds solutions itself, and clients aren't allowed to. The lists are for [firestore.rules](firestore.rules), which refuse any board that isn't in its day's list. **Without a day's list, nothing can be saved for that day**, so after changing the pieces, the calendar, or how boards are written, generate the lists again before deploying the rules. The generator only writes to Firestore with `--upload`.
 
 Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record remains the immutable first completion time for that calendar year. A discovery that used hints also has their number, as `hints`. Later replay attempts can add unique discoveries without replacing that first time.
 
 ## Deploying to Firebase Hosting
+
+The `Content-Security-Policy` in [firebase.json](firebase.json) lists the only places the site can load things from. Anything new from another address has to be added there, including another `authDomain` in [account.js](public/js/account.js), under `frame-src`. It only applies once deployed, and not with `http-server`.
 
 This project is configured for Firebase Hosting. The repo already includes host config files: [firebase.json](firebase.json) and [.firebaserc](.firebaserc). There are two methods of deployment set up for this project:
 
@@ -112,7 +129,7 @@ The repo includes actions to preview on PRs and deploy on merge:
    - [.github/workflows/firebase-hosting-pull-request.yml](.github/workflows/firebase-hosting-pull-request.yml)
    - [.github/workflows/firebase-hosting-merge.yml](.github/workflows/firebase-hosting-merge.yml)
 
-Pushing a commit to the `main` branch will automatically update the deployed site with the commit. There are ways to deploy to preview links by deploying to separate branches in the repository. Please see [here](https://firebase.google.com/docs/hosting/github-integration) for more details.
+Pushing a commit to the `main` branch will automatically update the deployed site with the commit, but not the Firestore rules. There are ways to deploy to preview links by deploying to separate branches in the repository. Please see [here](https://firebase.google.com/docs/hosting/github-integration) for more details.
 
 This is the preferred method of deployment, as it synchronizes the versions between GitHub and Firebase.
 
@@ -143,12 +160,14 @@ Follow these steps to connect your local environment and deploy:
 
 5. Deploy to hosting
    ```sh
-   firebase deploy
+   firebase deploy --only hosting
    ```
+   Without `--only hosting`, this deploys the [firestore.rules](firestore.rules) in your checkout too, over the live ones.
 
-8. Firestore rules
-   - Development rule included: [firestore.rules](firestore.rules)
-   - Update rules before production use.
+6. Deploy the Firestore rules, only when they've changed
+   ```sh
+   firebase deploy --only firestore:rules
+   ```
 
 ## Contributing
 

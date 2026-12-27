@@ -2,110 +2,97 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
-    }
-
     function owns(userId) {
-      return signedIn() && request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId;
     }
 
-    function validDateKey(value) {
+    function isWithin(value, least, most) {
+      return value is int && value >= least && value <= most;
+    }
+
+    // Such as "2026-12-22".
+    function isDateKey(value) {
       return value is string && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
     }
 
-    function validPuzzleDayKey(value) {
+    // Such as "12-22".
+    function isDayKey(value) {
       return value is string && value.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
     }
 
-    // One character per cell: piece id 0-7, or "." for a blocked date cell.
-    // Keep in sync with toBoard in public/js/account.js
-    function validBoard(value) {
-      return value is string
-        && value.matches('^[0-7.]{6}/[0-7.]{6}/([0-7.]{7}/){4}[0-7.]{3}$');
+    // A real date that has begun somewhere in the world. Time zones are at most 14 hours ahead of UTC,
+    // and the 15th hour allows for a device clock that runs fast.
+    // Solves can arrive long after their date, since they wait while there's no connection.
+    function isPastDate(value) {
+      let month = int(value[5:7]);
+      let day = int(value[8:10]);
+      let date = timestamp.date(int(value[0:4]), month, day);
+      return isDateKey(value)
+        && date.month() == month
+        && date.day() == day
+        && date <= request.time + duration.value(15, 'h');
     }
 
-    function validDailyResult(userId, dateKey) {
-      return owns(userId)
-        && request.resource.data.keys().hasOnly([
-          'dateKey',
-          'durationMs',
-          'completedAt',
-          'puzzleMonth',
-          'puzzleDay',
-          'timezone',
-          'board'
+    // Up to a week, in ms.
+    function isDuration(value) {
+      return isWithin(value, 0, 604800000);
+    }
+
+    // Whether the solution generator has this board in its list for that day. Without the list, nothing
+    // for that day can be saved, so generate the lists before deploying these rules.
+    // Boards have to be written the way toBoard in public/js/account.js does.
+    function isSolution(dayKey, board) {
+      return board in get(/databases/$(database)/documents/puzzleSolutions/$(dayKey)/solutions/all).data.boards;
+    }
+
+    function isDailyResult(data, dateKey) {
+      return data.keys().hasOnly([
+          'dateKey', 'durationMs', 'completedAt', 'puzzleMonth', 'puzzleDay', 'timezone', 'board'
         ])
-        && request.resource.data.dateKey == dateKey
-        && validDateKey(request.resource.data.dateKey)
-        && request.resource.data.durationMs is int
-        && request.resource.data.durationMs >= 0
-        && request.resource.data.durationMs <= 604800000
-        && request.resource.data.puzzleMonth is int
-        && request.resource.data.puzzleMonth >= 1
-        && request.resource.data.puzzleMonth <= 12
-        && request.resource.data.puzzleDay is int
-        && request.resource.data.puzzleDay >= 1
-        && request.resource.data.puzzleDay <= 31
-        && request.resource.data.timezone is string
-        && request.resource.data.timezone.size() > 0
-        && request.resource.data.timezone.size() <= 64
-        && (!('board' in request.resource.data)
-          || validBoard(request.resource.data.board));
+        && data.dateKey == dateKey
+        && isPastDate(dateKey)
+        && int(dateKey[0:4]) >= 2025 // the game's first year
+        && data.completedAt == request.time
+        && isDuration(data.durationMs)
+        && data.puzzleMonth == int(dateKey[5:7])
+        && data.puzzleDay == int(dateKey[8:10])
+        && data.timezone is string
+        && isWithin(data.timezone.size(), 1, 64)
+        && isSolution(dateKey[5:10], data.board);
     }
 
-    function validSolutionDiscovery(userId, puzzleDayKey, solutionId) {
-      return owns(userId)
-        && validPuzzleDayKey(puzzleDayKey)
-        && request.resource.data.keys().hasOnly([
-          'puzzleDayKey',
-          'board',
-          'dateKey',
-          'durationMs',
-          'completedAt',
-          'hints',
-          'solvedOn'
+    function isDiscovery(data, dayKey, solutionId) {
+      return data.keys().hasOnly([
+          'puzzleDayKey', 'board', 'dateKey', 'durationMs', 'completedAt', 'hints', 'solvedOn'
         ])
-        && request.resource.data.puzzleDayKey == puzzleDayKey
-        && validBoard(request.resource.data.board)
-        && solutionId == request.resource.data.board.replace('/', '~')
-        && request.resource.data.dateKey is string
-        && validDateKey(request.resource.data.dateKey)
-        && request.resource.data.durationMs is int
-        && request.resource.data.durationMs >= 0
-        && request.resource.data.durationMs <= 604800000
-        && (!('hints' in request.resource.data)
-          || (request.resource.data.hints is int
-            && request.resource.data.hints >= 1
-            && request.resource.data.hints <= 999))
-        && (!('solvedOn' in request.resource.data)
-          || validDateKey(request.resource.data.solvedOn));
+        && isDayKey(dayKey)
+        && data.puzzleDayKey == dayKey
+        && solutionId == data.board.replace('/', '~')
+        && isPastDate(data.dateKey)
+        && data.dateKey[5:10] == dayKey
+        && data.completedAt == request.time
+        && isDuration(data.durationMs)
+        && (!('hints' in data) || isWithin(data.hints, 1, 999))
+        && (!('solvedOn' in data) || isPastDate(data.solvedOn))
+        && isSolution(dayKey, data.board);
     }
 
+    // Players only see their own records, and can add to them, but never change or delete any.
     match /users/{userId} {
       allow read: if owns(userId);
-      allow create, update, delete: if false;
 
       match /dailyResults/{dateKey} {
         allow read: if owns(userId);
-        allow create: if validDailyResult(userId, dateKey);
-        allow update, delete: if false;
+        allow create: if owns(userId) && isDailyResult(request.resource.data, dateKey);
       }
 
-      match /solutionDiscoveries/{puzzleDayKey}/solutions/{solutionId} {
+      match /solutionDiscoveries/{dayKey}/solutions/{solutionId} {
         allow read: if owns(userId);
-        allow create: if validSolutionDiscovery(userId, puzzleDayKey, solutionId);
-        allow update, delete: if false;
+        allow create: if owns(userId) && isDiscovery(request.resource.data, dayKey, solutionId);
       }
     }
 
-    match /puzzleSolutions/{puzzleDayKey} {
-      allow read: if validPuzzleDayKey(puzzleDayKey);
-      allow write: if false;
-    }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    // Anything that no rule allows is refused. This includes puzzleSolutions, which only the solution generator
+    // and these rules use.
   }
 }
