@@ -412,7 +412,7 @@ dialog h2 { margin: 0 0 16px; padding: 0 32px; font: 700 34px/1.1 var(--display)
   --cell: 28px;
   position: relative;
   width: calc(7 * var(--cell));
-  margin: calc(16px + 0.4 * var(--cell)) auto calc(14px + 2 * var(--cell)); /* room for the frame, and for the piece under it */
+  margin: calc(16px + 0.4 * var(--cell)) auto calc(10px + 2 * var(--cell)); /* room for the frame, and for the piece under it */
 }
 #example svg { position: absolute; inset: 0; overflow: visible; }
 #example-board { --cell: inherit; }
@@ -445,9 +445,12 @@ dialog h2 { margin: 0 0 16px; padding: 0 32px; font: 700 34px/1.1 var(--display)
 #help .lead { margin-bottom: 20px; text-align: center; text-wrap: balance; }
 
 /* Pictures of the buttons, with their keys under them. */
-.turns { --tool: 48px; --column: 52px; display: flex; justify-content: center; gap: 56px; }
+.turns { --tool: 48px; --column: 52px; display: flex; justify-content: center; gap: 40px; }
 .turns > div { display: grid; grid-template-columns: repeat(2, var(--column)); justify-items: center; gap: 8px 14px; }
-.turns strong { order: 1; grid-column: span 2; font: 16px/1.2 var(--label); }
+.turns > :has(.hint) { grid-template-columns: var(--tool); }
+.no-hints .turns > :has(.hint) { display: none; }
+.turns .hint { background: var(--hint); color: var(--on-yellow); }
+.turns strong { order: 1; grid-column: 1 / -1; font: 16px/1.2 var(--label); }
 .turns .tool { pointer-events: none; }
 .keys { display: flex; align-items: center; justify-content: center; gap: 3px; }
 kbd {
@@ -478,13 +481,17 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 .shortcuts .keys { margin-bottom: 8px; }
 .shortcuts .keys:has(+ .keys) { margin-bottom: 3px; } /* the up arrow, over the others */
 .shortcuts :nth-child(even) > .keys > kbd { padding: 0 9px; } /* Space and Enter */
-@media (max-width: 440px) { .shortcuts { justify-content: space-evenly; } } /* on two rows */
+@media (max-width: 440px) {
+  .shortcuts { justify-content: space-evenly; } /* on two rows */
+  .turns { --tool: min(48px, 11vw); gap: 8px; }
+  .turns > div { column-gap: 4px; }
+}
 @media (hover: none) {
   .shortcuts, .turns .keys, .pointer .cursor { display: none; }
   .pointer .finger { display: block; }
   #example { --cell: 27px; margin-bottom: calc(16px + 2.44 * var(--cell)); } /* The finger reaches lower. */
-  .turns { --tool: min(54px, 14vw); --column: var(--tool); gap: min(36px, 9vw); }
-  .turns > div { gap: 9px 10px; }
+  .turns { --tool: min(54px, 11vw); --column: var(--tool); gap: min(36px, 4.5vw); }
+  .turns > div { gap: 9px min(10px, 2vw); }
 }
 
 #results-title { margin-bottom: 6px; } /* keeps the date right below it */

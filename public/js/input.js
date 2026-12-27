@@ -154,6 +154,8 @@ function createInput(state, view, moves, canvas) {
       else if (dx) moves.pickBeside(dx);
     } else if (/^[1-8]$/.test(e.key)) {
       moves.pick(Number(e.key) - 1);
+    } else if (pressed === 'h') {
+      if (!e.repeat && Settings.hints) moves.hint(); // Not while the button is hidden.
     } else if (e.key === ' ' && !onButton) {
       e.preventDefault();
       spaceTaken = true;
