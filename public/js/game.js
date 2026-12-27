@@ -122,6 +122,11 @@
     timer.tick();
   }
 
+  // Opens the same puzzle again, or today's if it's a new day.
+  function reopen() {
+    load(isOutdated() ? Dates.today() : state.key);
+  }
+
   function start() {
     if (isOutdated()) load(Dates.today());
     else followTabs();
@@ -144,7 +149,7 @@
   // Returns to the opening screen. The puzzle stays open, to continue from there, unless it's a new day.
   function goBack() {
     timer.tick();
-    load(isOutdated() ? Dates.today() : state.key);
+    reopen();
     state.playing = false;
     canvas.style.cursor = '';
     document.body.classList.add('intro');
@@ -155,7 +160,7 @@
   // Shows the solve if another tab has solved the same puzzle, unless it's been started here too.
   function followTabs() {
     if (state.drag || state.carried || !moves.isBehind()) return;
-    load(state.key);
+    reopen();
     if (!state.playing) return;
     moves.frameBoard();
     moves.show();
@@ -167,7 +172,7 @@
     if (Account.state !== 'ready' || !game.done || !game.first?.uid || game.first.uid === Account.user?.uid) return;
     if ($('results').open) dialogs.close();
     state.game = null; // Or else it would stay open.
-    load(state.key);
+    reopen();
     if (!state.playing) return;
     moves.frameBoard();
     moves.show();
