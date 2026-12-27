@@ -167,22 +167,23 @@ function useSessionStorage() {
   const items = new Map();
   globalThis.sessionStorage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, String(value)) };
 }
-const solveToday = (Store) => {
+const solveToday = (Store) => { // without an account
+  Store.addSolve({ dateKey: '2026-12-22', solvedOn: '2026-12-22', hints: 0 });
   Store.addSolution('2026-12-22', 'a');
   Store.queue({ key: '2026-12-22', board: 'a', daily: true });
   Store.setDay('2026-12-22', solvedOn('2026-12-22'));
 };
-const everything = (Store) => [Boolean(Store.day('2026-12-22')?.first), Store.foundCount('2026-12-22'), Store.pending().length];
+const everything = (Store) => [Boolean(Store.day('2026-12-22')?.first), Store.foundCount('2026-12-22'), Store.pending().length, Store.solves.length];
 
 test('a solve made while signed out lasts until the tab is closed', () => {
   const Store = openStore();
   useSessionStorage();
   Store.setSignedOut(true);
   solveToday(Store);
-  assert.deepEqual(everything(Store), [true, 1, 1]);
-  assert.deepEqual(everything(reopenStore()), [true, 1, 1], 'after a refresh');
+  assert.deepEqual(everything(Store), [true, 1, 1, 1]);
+  assert.deepEqual(everything(reopenStore()), [true, 1, 1, 1], 'after a refresh');
   const reopened = reopenInNewTab();
-  assert.deepEqual(everything(reopened), [false, 0, 0]);
+  assert.deepEqual(everything(reopened), [false, 0, 0, 0]);
   assert.equal(reopened.day('2026-12-22'), undefined);
 });
 
@@ -192,17 +193,18 @@ test('signing in before the tab is closed keeps the solve', () => {
   Store.setSignedOut(true);
   solveToday(Store);
   Store.setSignedOut(false);
-  assert.deepEqual(everything(Store), [true, 1, 1]);
-  assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1]);
+  // From then on, the calendar has it from the account.
+  assert.deepEqual(everything(Store), [true, 1, 1, 0]);
+  assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1, 0]);
 });
 
-test('signed-in solves outlast the tab', () => {
+test('signed-in solves outlast the tab, but not in the calendar of a signed-out player', () => {
   const Store = openStore();
   useSessionStorage();
   solveToday(Store);
   Store.setSignedOut(false);
   Store.setSignedOut(true);
-  assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1]);
+  assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1, 0]);
 });
 
 test('solves saved before signed-out ones were dropped are still there', () => {
@@ -267,12 +269,12 @@ test('signing in while the browser is out of space keeps the solve for the tab',
   const { setItem } = localStorage;
   localStorage.setItem = () => { throw new Error('full'); };
   Store.setSignedOut(false);
-  assert.deepEqual(everything(Store), [true, 1, 1]);
+  assert.deepEqual(everything(Store), [true, 1, 1, 1]);
   Store = reopenStore();
-  assert.deepEqual(everything(Store), [true, 1, 1], 'after a refresh');
+  assert.deepEqual(everything(Store), [true, 1, 1, 1], 'after a refresh');
   localStorage.setItem = setItem;
   Store.setSignedOut(false);
-  assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1]);
+  assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1, 0]);
 });
 
 test('the day’s result waits next to the same board found with hints', () => {

@@ -34,7 +34,7 @@ const LOOK_TEXTS = {
   'beaten hintless on-time starred': 'solved on the day without hints',
 };
 
-// --- What the account has about a day ---------------------------------------------------
+// --- What's known about a day ----------------------------------------------------------
 const resultsOf = (results, dayKey) => results.filter((result) => result.dateKey.slice(5) === dayKey);
 // Older solutions only have the time they were saved.
 function solvedOn(record) {
@@ -45,7 +45,8 @@ const isOnTime = (record) => solvedOn(record) === record.dateKey;
 
 // --- The calendar -----------------------------------------------------------------------
 // There's only one calendar, which moves into the profile or the library when that opens. It has the days that the
-// player's account says are solved. In the library, they all look unsolved while nobody's signed in, and until they've loaded.
+// player's account says are solved, or while nobody's signed in, the ones solved in this tab.
+// The library also looks that way until the account's days have loaded.
 // `motion` is from profileMotion.js.
 function createCalendar(motion) {
   const { MONTHS } = Puzzle;
@@ -133,7 +134,7 @@ function createCalendar(motion) {
   // How a day looks, as classes: 'beaten' once it's solved, with 'hintless' and 'on-time' for each
   // that any solution was, and 'starred' if one was both.
   function lookOf(dayKey) {
-    const records = found.get(dayKey) ?? [];
+    const records = (arrived ? found.get(dayKey) : resultsOf(Store.solves, dayKey)) ?? [];
     // The account only has results for puzzles solved on their own day, without hints.
     const isStarred = (arrived && resultsOf(history, dayKey).length > 0) || records.some((record) => !record.hints && isOnTime(record));
     if (isStarred) return 'beaten hintless on-time starred';

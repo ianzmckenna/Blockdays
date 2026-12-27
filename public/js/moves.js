@@ -287,6 +287,7 @@ function createMoves(state, view, timer, onSolved) {
     const isFirst = !first || (first.uid && first.uid !== uid) || (first.hints > 0 && !hints);
     Account.record({ key: state.key, owner, time, hints, on, daily: isFirst && !hints && state.key === on });
     state.game.first = isFirst ? { time, hints, on, ...(uid && { uid }) } : first;
+    if (!uid) Store.addSolve({ dateKey: state.key, solvedOn: on, hints });
     Store.setDay(state.key, state.game);
     known = savedCopy();
     const puzzle = state.key;
