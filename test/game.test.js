@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { openGame } = require('../testing/fakePage.js');
+const Puzzle = require('../public/js/puzzle.js');
 
 const TODAY = '2026-12-22';
 const at = (day, hour) => new Date(2026, 11, day, hour).getTime();
@@ -153,16 +154,25 @@ test('starting over in one tab leaves the solve and its results open in another'
 
 // --- The help ---------------------------------------------------------------------------
 
-test('the help shows a solved January 1, except on January 1', () => {
+test('the help shows solution #001 for January 1, except on January 1', () => {
   const pictureOn = (date) => {
     const game = openGame({ clock: { now: date.getTime() } });
     game.$('play').click();
     game.$('open-help').click();
     const tiles = game.$('example-board').children;
     assert.equal(tiles.filter((tile) => tile.className === 'piece').length, 8);
-    // The page has the first piece on its way in, to the bottom right.
-    const { '--x': x, '--y': y, '--width': width, '--height': height } = tiles[0].style;
-    assert.deepEqual([x, y, width, height], [4, 4, 3, 2]);
+    // The page has the first piece on its way in, to the bottom left, on its side.
+    const placeOf = ({ style }) => [style['--x'], style['--y'], style['--width'], style['--height'], style.transform];
+    assert.deepEqual(placeOf(tiles[0]), [-0.5, 4.5, 3, 2, 'rotate(90deg)']);
+    if (date.getMonth() !== 0) {
+      const first = Puzzle.locate(Puzzle.listSolutions(0, 1)[0]);
+      first.forEach(({ o, at }, i) => {
+        const { rows } = Puzzle.PIECES[i];
+        const [width, height] = [rows[0].length, rows.length];
+        assert.deepEqual(placeOf(tiles[i]), [at.x + 3.5 - width / 2, 3.5 - at.y - height / 2, width, height,
+          `rotate(${o.turns * 90}deg)${o.flipped ? ' scaleX(-1)' : ''}`]);
+      });
+    }
     return tiles.filter((tile) => tile.className === 'date-tile').map((tile) => tile.textContent);
   };
   assert.deepEqual(pictureOn(new Date(2026, 11, 22, 8)), ['Jan', '1']);

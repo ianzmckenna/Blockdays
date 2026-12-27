@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { PIECES, covered, squares } = require('../public/js/puzzle.js');
+const { covered, listSolutions, locate, squares } = require('../public/js/puzzle.js');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '../public', file), 'utf8');
 
@@ -22,6 +22,7 @@ test('game.js checks that every script before it has loaded', () => {
 test('the help numbers the squares that the red piece goes on', () => {
   const [, calendar] = read('index.html').match(/<svg class="calendar"(.+?)<\/svg>/s);
   const drawn = [...calendar.matchAll(/<text x="(\d+)" y="(\d+)">(\d+)</g)].map(([, x, y, label]) => [label, Math.floor(x / 100) - 3, 3 - Math.floor(y / 100)]);
-  const red = covered(0, { turns: 0, flipped: false }, PIECES[0].photoAt).map((index) => squares[index]);
-  assert.deepEqual(drawn, red.map(({ label, x, y }) => [label, x, y]));
+  const red = locate(listSolutions(0, 1)[0])[0];
+  const goesOn = covered(0, red.o, red.at).sort((a, b) => a - b).map((index) => squares[index]);
+  assert.deepEqual(drawn, goesOn.map(({ label, x, y }) => [label, x, y]));
 });

@@ -24,16 +24,16 @@ function createDialogs(state, timer) {
   };
 
   // --- Help ------------------------------------------------------------------------------------------
-  // The solved board in the help, arranged as in the photo.
-  // That's a solution for January 1, so show some other day's that day. The red piece, which the page
+  // The solved board in the help: solution #001 for January 1, written out because listing them all takes a while.
+  // It would give that date away, so show some other day's that day. The red piece, which the page
   // shows on its way in, goes in the same place either way.
   function drawExample() {
-    const photo = Puzzle.PIECES.map((p, piece) => ({ piece, o: { turns: 0, flipped: false }, at: p.photoAt }));
-    const [red] = photo;
+    const january = Puzzle.locate('.11666221667.211577223357400355740035444003').map((place, piece) => ({ piece, ...place }));
+    const [red] = january;
     const isSpoiler = state.month === 0 && state.day === 1;
     Board.draw($('example-board'), {
       month: isSpoiler ? 6 : 0, day: 1, labels: true,
-      placements: isSpoiler ? [red, ...Puzzle.solve(6, 1, [red]).sort((a, b) => a.piece - b.piece)] : photo,
+      placements: isSpoiler ? [red, ...Puzzle.solve(6, 1, [red]).sort((a, b) => a.piece - b.piece)] : january,
     });
   }
 

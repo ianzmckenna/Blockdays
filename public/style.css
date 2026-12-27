@@ -416,25 +416,27 @@ dialog h2 { margin: 0 0 16px; padding: 0 32px; font: 700 34px/1.1 var(--display)
   --cell: 28px;
   position: relative;
   width: calc(7 * var(--cell));
-  margin: calc(16px + 0.5 * var(--cell)) auto calc(10px + 2 * var(--cell)); /* room for the frame, and for the piece under it */
+  margin: calc(16px + 0.5 * var(--cell)) auto calc(3 * var(--cell)); /* room for the frame, and for the piece under it */
 }
 #example svg { position: absolute; inset: 0; overflow: visible; }
 #example-board { --cell: inherit; margin: 0; }
 .calendar { fill: #b4b4b4; font: 30px var(--label); text-anchor: middle; } /* close to the ones in shapes.js */
 .dark .calendar { fill: #9496a0; }
+.pointer { width: calc(3 * var(--cell)); } /* narrow, so the dialog doesn't scroll sideways when this is away */
 .pointer path { stroke-linejoin: round; }
 .pointer .cursor { fill: #121212; stroke: #fff; stroke-width: 9; }
 .pointer .finger { display: none; fill: #fff; stroke: #121212; }
-/* The red piece, which comes first, and what's holding it. They wait under the board, and drag into place over and over. */
+/* The red piece, which comes first, and what's holding it. They wait under the board's short last row, and drag into place over and over. */
 #example-board .piece:first-child, .pointer {
   --shadow: none;
-  --away: calc(0.22 * var(--cell)) calc(2.62 * var(--cell));
+  --away: calc(4 * var(--cell)) calc(2.5 * var(--cell));
   z-index: 1;
   translate: var(--away);
   filter: var(--shadow);
 }
-#example-board .piece:first-child { --shadow: drop-shadow(calc(0.2 * var(--cell)) calc(0.26 * var(--cell)) 0 rgb(0 0 0 / 0.2)); }
-.dark #example-board .piece:first-child { --shadow: drop-shadow(calc(0.2 * var(--cell)) calc(0.26 * var(--cell)) 0 rgb(0 0 0 / 0.45)); }
+/* The piece has a quarter turn, and its shadow turns with it, so this falls to the bottom right. */
+#example-board .piece:first-child { --shadow: drop-shadow(calc(0.26 * var(--cell)) calc(-0.2 * var(--cell)) 0 rgb(0 0 0 / 0.2)); }
+.dark #example-board .piece:first-child { --shadow: drop-shadow(calc(0.26 * var(--cell)) calc(-0.2 * var(--cell)) 0 rgb(0 0 0 / 0.45)); }
 :root:not(.calm) :is(#example-board .piece:first-child, .pointer) { animation: drag-in 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
 @keyframes drag-in {
   0%, 12%, 100% { translate: var(--away); filter: var(--shadow); }
@@ -487,8 +489,6 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 @media (hover: none) {
   .shortcuts, .turns .keys, .pointer .cursor { display: none; }
   .pointer .finger { display: block; }
-  /* As big as fits on a 320x568 phone without scrolling. The finger reaches lower. */
-  #example { --cell: 29px; margin-bottom: calc(16px + 2.44 * var(--cell)); }
   .turns { --tool: min(54px, 11vw); --column: var(--tool); gap: min(36px, 4.5vw); }
   .turns > div { gap: 9px min(10px, 2vw); }
 }
