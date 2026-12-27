@@ -184,13 +184,35 @@ test('signing in before the tab is closed keeps the solve', () => {
   assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1, 0]);
 });
 
-test('signed-in solves outlast the tab, but not in the calendar of a signed-out player', () => {
+test('signed-in solves outlast the tab, but not in the calendar', () => {
   const Store = openStore();
   useSessionStorage();
   solveToday(Store);
-  Store.setSignedOut(false);
-  Store.setSignedOut(true);
+  Store.setSignedOut(false, 'ann');
   assert.deepEqual(everything(reopenInNewTab()), [true, 1, 1, 0]);
+});
+
+for (const next of [undefined, 'bob']) {
+  test(`an account’s solves leave the browser with it, except to be sent later: then ${next ?? 'nobody'} signs in`, () => {
+    const Store = openStore();
+    useSessionStorage();
+    solveToday(Store);
+    Store.setSignedOut(false, 'ann');
+    Store.setSignedOut(!next, next);
+    assert.deepEqual(everything(Store), [false, 0, 1, 0]);
+    assert.deepEqual(Store.pending().map(({ uid }) => uid), ['ann']);
+    assert.deepEqual([savedData().days, savedData().found], [{}, {}]);
+  });
+}
+
+test('solves made without an account stay when someone else’s leave', () => {
+  const [mine, anns] = [solvedOn('2025-12-22'), solvedOn('2026-12-20')];
+  anns.first.uid = 'ann';
+  const Store = openStore({ days: { '2025-12-22': mine, '2026-12-20': anns }, found: { '12-22': ['a'], '12-20': ['b'] }, pending: [] });
+  useSessionStorage();
+  Store.setSignedOut(true);
+  assert.deepEqual(savedData().days, { '2025-12-22': mine });
+  assert.deepEqual(savedData().found, { '12-22': ['a'] });
 });
 
 test('solves saved before signed-out ones were dropped are still there', () => {

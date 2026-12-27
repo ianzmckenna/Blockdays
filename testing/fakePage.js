@@ -206,7 +206,8 @@ async function openPage({ date, before }) {
 
 // Opens the whole game, with game.js, but without the 3D scene or accounts, in a tab of its own.
 // `localStorage` is what it shares with the other tabs. `clock.now` is the time, in ms.
-function openGame({ clock, localStorage = createStorage() }) {
+// With a `server` from createFirebase, it has accounts after all, once its `load` event is fired.
+function openGame({ clock, localStorage = createStorage(), server }) {
   const document = createDocument();
   const listeners = {};
   let tick;
@@ -214,7 +215,8 @@ function openGame({ clock, localStorage = createStorage() }) {
   let view;
   let moves;
   const context = vm.createContext({
-    document, localStorage, sessionStorage: createStorage(), location: { protocol: 'file:', hostname: '', search: '' }, navigator: {},
+    document, localStorage, sessionStorage: createStorage(), location: { protocol: server ? 'https:' : 'file:', hostname: '', search: '' }, navigator: {},
+    firebase: server?.firebase,
     matchMedia: () => ({ matches: false, addEventListener() {} }), Image: class {}, console, structuredClone, URLSearchParams,
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
     Date: class extends Date { constructor(...parts) { super(...(parts.length ? parts : [clock.now])); } },
@@ -255,4 +257,4 @@ function openGame({ clock, localStorage = createStorage() }) {
   };
 }
 
-module.exports = { openPage, openGame, settle };
+module.exports = { openPage, openGame, createFirebase, settle };

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { openGame } = require('../testing/fakePage.js');
+const { openGame, createFirebase, settle } = require('../testing/fakePage.js');
 const Puzzle = require('../public/js/puzzle.js');
 
 const TODAY = '2026-12-22';
@@ -98,6 +98,47 @@ test('an unfinished puzzle from when they were saved is left out, but its solve 
   assert.equal(game.elapsed, 0);
   assert.equal(game.pieces.length, 8);
   assert.equal(game.first.time, 60);
+});
+
+// --- Accounts ---------------------------------------------------------------------------
+
+async function openWithAccounts() {
+  const server = createFirebase();
+  const game = openGame({ clock: { now: at(22, 8) }, server });
+  game.fire('load');
+  await settle();
+  return { ...game, server };
+}
+
+test('signing out takes the account’s solve off the board, and closes its results', async () => {
+  const game = await openWithAccounts();
+  await game.server.signIn('ann');
+  game.$('play').click();
+  game.wait(20);
+  game.place(8);
+  await settle();
+  game.$('open-results').click();
+  assert.ok(game.$('results').open);
+  await game.server.signIn(null);
+  assert.ok(!game.$('results').open);
+  assert.equal(game.state.game.done, false);
+  assert.equal(game.state.game.order.length, 0);
+  assert.equal(game.state.game.elapsed, 0);
+  assert.equal(savedDay(game), undefined);
+  game.$('go-back').click();
+  assert.equal(game.$('play').textContent, 'Play');
+});
+
+test('signing in keeps a solve made while signed out on the board, and signing out keeps an unfinished puzzle', async () => {
+  const game = await openWithAccounts();
+  game.$('play').click();
+  game.place(8);
+  await game.server.signIn('ann');
+  assert.equal(game.state.game.done, true);
+  game.moves.resetGame();
+  game.place(3);
+  await game.server.signIn(null);
+  assert.equal(game.state.game.order.length, 3);
 });
 
 // --- More than one tab ------------------------------------------------------------------

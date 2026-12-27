@@ -8,7 +8,15 @@
 // Solves wait in Store until they're uploaded, so none are lost while offline. While signed out, they only wait until
 // the tab is closed. Each solve only goes to the account it was made with, or else to the first one that signs in.
 const Account = (() => {
-  const SDK = 'https://www.gstatic.com/firebasejs/11.9.0/';
+  const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';
+  // The files, in the order they have to run, with their hashes. The browser refuses a file that doesn't match,
+  // so another version needs new ones. For each file:
+  //   curl -s https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js | openssl dgst -sha384 -binary | openssl base64 -A
+  const SDK_FILES = {
+    app: 'sha384-+qAK62g9QN3/svEPVxD7iHwif8nebCQV1sf/iTpd2MAi6+M44jT/dtvLhVKmWuwg',
+    auth: 'sha384-K+SxO5bp1Ly6lZn4IFTEJfX5qYj0HF1mKtpUWL7YolF8aUpkBaOIiYnzqd8CGtcT',
+    firestore: 'sha384-1D+psA9+eBh0sZb1dZzMtrc8jF+cpBwReO4zJHZjsV8DapiJu8UfYWk9i47mMDeo',
+  };
   const CONFIG = {
     apiKey: 'AIzaSyD8vf03TFtULQHlWaFl_r8GiRGM0BF4q-s', // Identifies the project. It isn't a secret.
     authDomain: 'www.blockdays.net', // The site's own domain, which Google's sign-in screen shows.
@@ -191,9 +199,11 @@ const Account = (() => {
   }
   const signOut = () => auth.signOut();
 
-  const loadScript = (name) => new Promise((resolve, reject) => {
+  const loadScript = ([name, hash]) => new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = `${SDK}firebase-${name}-compat.js`;
+    script.integrity = hash;
+    script.crossOrigin = 'anonymous'; // Hashes are only checked with this.
     script.async = false; // They have to run in order.
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Couldn’t load ${script.src}`));
@@ -202,7 +212,7 @@ const Account = (() => {
 
   async function connect() {
     try {
-      await Promise.all(['app', 'auth', 'firestore'].map(loadScript));
+      await Promise.all(Object.entries(SDK_FILES).map(loadScript));
       firebase.initializeApp(CONFIG);
       auth = firebase.auth();
       db = firebase.firestore();

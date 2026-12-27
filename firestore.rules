@@ -20,30 +20,44 @@ service cloud.firestore {
       return value is string && value.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
     }
 
+    // A real date that has begun somewhere in the world. Clocks are at most 14 hours ahead of UTC.
+    // Solves can arrive long after their date, since they wait while there's no connection.
+    function isPastDate(value) {
+      let month = int(value[5:7]);
+      let day = int(value[8:10]);
+      let date = timestamp.date(int(value[0:4]), month, day);
+      return isDateKey(value)
+        && date.month() == month
+        && date.day() == day
+        && date <= request.time + duration.value(14, 'h');
+    }
+
     // Up to a week, in ms.
     function isDuration(value) {
       return isWithin(value, 0, 604800000);
     }
 
-    // One character per square: the piece on it, from 0 to 7, or "." for the two date squares.
-    // Keep in sync with toBoard in public/js/account.js.
-    function isBoard(value) {
-      return value is string
-        && value.matches('^[0-7.]{6}/[0-7.]{6}/([0-7.]{7}/){4}[0-7.]{3}$');
+    // Whether the solution generator has this board in its list for that day. Without the list, nothing
+    // for that day can be saved, so generate the lists before deploying these rules.
+    // Boards have to be written the way toBoard in public/js/account.js does.
+    function isSolution(dayKey, board) {
+      return board in get(/databases/$(database)/documents/puzzleSolutions/$(dayKey)/solutions/all).data.boards;
     }
 
     function isDailyResult(data, dateKey) {
       return data.keys().hasOnly([
           'dateKey', 'durationMs', 'completedAt', 'puzzleMonth', 'puzzleDay', 'timezone', 'board'
         ])
-        && isDateKey(data.dateKey)
         && data.dateKey == dateKey
+        && isPastDate(dateKey)
+        && int(dateKey[0:4]) >= 2025 // the game's first year
+        && data.completedAt == request.time
         && isDuration(data.durationMs)
-        && isWithin(data.puzzleMonth, 1, 12)
-        && isWithin(data.puzzleDay, 1, 31)
+        && data.puzzleMonth == int(dateKey[5:7])
+        && data.puzzleDay == int(dateKey[8:10])
         && data.timezone is string
         && isWithin(data.timezone.size(), 1, 64)
-        && (!('board' in data) || isBoard(data.board));
+        && isSolution(dateKey[5:10], data.board);
     }
 
     function isDiscovery(data, dayKey, solutionId) {
@@ -52,12 +66,14 @@ service cloud.firestore {
         ])
         && isDayKey(dayKey)
         && data.puzzleDayKey == dayKey
-        && isBoard(data.board)
         && solutionId == data.board.replace('/', '~')
-        && isDateKey(data.dateKey)
+        && isPastDate(data.dateKey)
+        && data.dateKey[5:10] == dayKey
+        && data.completedAt == request.time
         && isDuration(data.durationMs)
         && (!('hints' in data) || isWithin(data.hints, 1, 999))
-        && (!('solvedOn' in data) || isDateKey(data.solvedOn));
+        && (!('solvedOn' in data) || isPastDate(data.solvedOn))
+        && isSolution(dayKey, data.board);
     }
 
     // Players only see their own records, and can add to them, but never change or delete any.
@@ -75,11 +91,7 @@ service cloud.firestore {
       }
     }
 
-    // How many solutions each day has. The solutions themselves, under these, can't be read.
-    match /puzzleSolutions/{dayKey} {
-      allow read: if isDayKey(dayKey);
-    }
-
-    // Anything that no rule allows is refused.
+    // Anything that no rule allows is refused. This includes puzzleSolutions, which only the solution generator
+    // and these rules use.
   }
 }
