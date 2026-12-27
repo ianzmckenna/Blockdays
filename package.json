@@ -1,8 +1,17 @@
 {
   "scripts": {
+    "lint": "eslint",
+    "lint:fix": "eslint --fix",
     "test": "node --test"
   },
   "dependencies": {
     "firebase-admin": "^14.2.0"
+  },
+  "devDependencies": {
+    "@eslint/css": "^2.0.1",
+    "@eslint/js": "^10.0.0",
+    "@stylistic/eslint-plugin": "^6.1.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1"
   }
 }
