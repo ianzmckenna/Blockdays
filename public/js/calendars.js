@@ -9,14 +9,19 @@ const daysOf = (m) => Array.from({ length: new Date(2024, m + 1, 0).getDate() },
 function drawMonth(grid, m, { lookOf, onPick, textOf, today, playing }) {
   const { MONTHS } = Puzzle;
   const dayKeys = daysOf(m);
-  // The same month keeps its buttons, and so the player's place, and any animation they're in.
+  // The same month keeps its buttons, and so the player's place, and any animation they're in. Days that are still
+  // turning up keep them for another month too, since that's quicker: see turnMonth in profileMotion.js.
   if (grid.children[0]?.dataset.day !== dayKeys[0]) {
-    grid.replaceChildren();
+    if (!grid.classList.contains('turning')) grid.replaceChildren();
+    while (grid.children.length > dayKeys.length) grid.children[grid.children.length - 1].remove();
     for (const [i, dayKey] of dayKeys.entries()) {
-      const button = Page.add(grid, 'button');
-      Page.add(button, 'span', '', i + 1); // which today's circle goes around
+      let button = grid.children[i];
+      if (!button) {
+        button = Page.add(grid, 'button');
+        Page.add(button, 'span', '', i + 1); // which today's circle goes around
+        button.addEventListener('click', () => onPick(button.dataset.day));
+      }
       button.dataset.day = dayKey;
-      button.addEventListener('click', () => onPick(dayKey));
     }
   }
   for (const [i, dayKey] of dayKeys.entries()) {

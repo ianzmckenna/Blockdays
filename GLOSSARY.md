@@ -272,3 +272,4 @@ Say which one you mean.
 | **Tool** | A button under the row (`.tool`); an admin panel (`tool` in game.js) |
 | **Turn** | Rotating a piece; going to another month, day page or solution (`turnMonth`, `turnPage`, `turnSolution`) |
 | **View** | The whole scene (`view` in game.js, moves.js and input.js); only the camera (`view` in scene.js, motion.js and resetKey.js) |
+| **Wave** | The shimmer while the days load; the days turning to another month, one after another (`wave` in profileMotion.js) |

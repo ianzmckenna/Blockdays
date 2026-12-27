@@ -7,25 +7,28 @@ function createProfileMotion() {
   const EASE = 'cubic-bezier(.3, 0, .1, 1)';
   const EASE_OUT = 'cubic-bezier(.2, .7, .2, 1)';
 
-  // Plays one set of animations at a time. The next one, or `stop`, finishes the last at once, so quick taps never wait.
+  // Plays sets of animations. `stop` finishes them at once, for the next one to start over, so quick taps never wait.
   function createStage() {
-    let stop = () => {};
+    const playing = new Set(); // what finishes each set
     // `build` is given `move`, to animate an element for some milliseconds, and `after`, for what to do at the end.
+    // `start` is a time from performance.now, or else it starts with the next frame, whenever that comes.
     function play(build) {
       const moves = [];
       const endings = [];
       const finish = () => {
-        stop = () => {};
+        if (!playing.delete(finish)) return;
         moves.forEach((animation) => animation.cancel());
         endings.forEach((ending) => ending());
       };
-      stop = finish;
-      build((element, frames, duration, { delay = 0, easing = EASE } = {}) => {
-        moves.push(element.animate(frames, { duration, delay, easing, fill: 'both' }));
+      playing.add(finish);
+      build((element, frames, duration, { delay = 0, easing = EASE, fill = 'both', start } = {}) => {
+        const animation = element.animate(frames, { duration, delay, easing, fill });
+        if (start !== undefined) animation.startTime = start;
+        moves.push(animation);
       }, (ending) => endings.push(ending));
-      Promise.allSettled(moves.map((animation) => animation.finished)).then(() => { if (stop === finish) finish(); });
+      Promise.allSettled(moves.map((animation) => animation.finished)).then(finish);
     }
-    return { play, stop: () => stop() };
+    return { play, stop: () => playing.forEach((finish) => finish()), get isPlaying() { return playing.size > 0; } };
   }
   const page = createStage();
   const month = createStage();
@@ -57,7 +60,8 @@ function createProfileMotion() {
   // `change` shows the day's page, or the profile again if `opening` is false.
   function turnPage(dayKey, opening, change) {
     page.stop();
-    solution.stop(); // The copies can't have it halfway.
+    month.stop(); // The copies can't have these halfway.
+    solution.stop();
     if (Settings.calm) {
       change();
       return;
@@ -111,11 +115,41 @@ function createProfileMotion() {
   }
 
   // --- Turning the days around --------------------------------------------------------------
-  // `oldGrid` is a copy of the calendar as it was, and `by` is which way the days turn, as in turnMonth.
+  // The days of one month turn away, and those of the next turn up in their place. While they're still doing that, they
+  // can already turn on to another month, so each wave of turning days can follow right behind the last.
+  // `by` is which way they turn, as in turnMonth, and `delayOf` is when each day sets off.
+  const TURN_AWAY = 150;
+  const TURN_UP = 190;
+  const LEAST_SHOWN = 60; // how long a day at least shows a month, when a wave from the other side catches up with the last
+  let flips = []; // when each day has one month make way for the next, for the latest wave, by performance.now
+  let wave = null; // that wave: when it began, and `by`
+  function playMonth(build) {
+    const mark = () => $('history-month').classList.toggle('turning', month.isPlaying);
+    month.play((move, after) => {
+      mark();
+      after(mark);
+      build(move, after);
+    });
+  }
+  // Just past edge on, the back of a day is hidden. Exactly edge on, it would be a thin line.
+  const turned = (degrees) => ({ transform: `perspective(260px) rotateY(${degrees}deg)` });
   function turnDays(move, oldGrid, grid, by, delayOf) {
-    const turned = (degrees) => ({ transform: `perspective(260px) rotateY(${degrees * by}deg)` });
-    [...oldGrid.children].forEach((day, i) => move(day, [turned(0), turned(-90)], 150, { delay: delayOf(i), easing: 'ease-in' }));
-    [...grid.children].forEach((day, i) => move(day, [turned(90), turned(0)], 190, { delay: delayOf(i) + 150, easing: EASE_OUT }));
+    const now = performance.now();
+    wave = { start: now, by };
+    for (let i = 0; i < 31; i++) { // One of the months may have fewer days.
+      const last = flips[i] ?? 0;
+      flips[i] = Math.max(now + delayOf(i) + TURN_AWAY, last + LEAST_SHOWN);
+      // It can't turn away before it has begun to turn up. It goes on from however far it has come.
+      const duration = Math.min(TURN_AWAY, flips[i] - last);
+      const day = oldGrid.children[i];
+      if (day) move(day, [turned(-91 * by)], duration, { delay: flips[i] - now - duration, easing: 'ease-in', fill: 'forwards', start: now });
+    }
+    turnUp(move, grid);
+  }
+  // `from` is the first day that isn't turning up yet.
+  function turnUp(move, grid, from = 0) {
+    const now = performance.now();
+    [...grid.children].forEach((day, i) => i >= from && move(day, [turned(91 * wave.by), turned(0)], TURN_UP, { delay: flips[i] - now, easing: EASE_OUT, start: now }));
   }
   // Puts a copy of an element in its place, until the end.
   function addOld(after, old, current, className) {
@@ -138,6 +172,7 @@ function createProfileMotion() {
       return;
     }
     month.stop();
+    flips = [];
     // If it's there before the dialog is, it looks like it always was.
     if (Settings.calm || !dialog.open || dialog.getAnimations().some(({ animationName }) => animationName === 'rise')) {
       change();
@@ -153,7 +188,7 @@ function createProfileMotion() {
     change();
     placeOver(oldGrid, grid);
 
-    month.play((move, after) => {
+    playMonth((move, after) => {
       // The wave stops where it is.
       if (wasBlank) [...oldGrid.children].forEach((day, i) => Object.assign(day.style, { animation: 'none', background: dayColors[i] }));
       addOld(after, oldGrid, grid, 'old-month');
@@ -172,34 +207,57 @@ function createProfileMotion() {
 
   // --- Between months -----------------------------------------------------------------------
   // The days turn around in a wave, with the other month on their backs. `by` is 1 for a later month, or -1 for an
-  // earlier one, which `change` shows.
+  // earlier one, which `change` shows. Quick clicks each send a wave, and all of them play out.
+  // Sooner than this after the last wave, in ms, the backs of its days can't be seen yet, so they just get the newest month
+  // instead, on the same buttons. That way there are only ever a few waves at once, however fast the clicks are.
+  const WAVE_GAP = 90;
   let isTurning = false; // while `change` runs
+  function showOther(change) {
+    isTurning = true;
+    change();
+    isTurning = false;
+  }
+  let oldName = null;
   function turnMonth(by, change) {
-    month.stop();
     if (Settings.calm) {
+      month.stop();
       change();
       return;
     }
     const grid = $('history-month');
     const name = $('history-name');
     const help = $('key-open');
-    const oldGrid = grid.cloneNode(true);
-    const oldName = name.cloneNode(true);
+    const isFollowing = month.isPlaying; // right behind another wave
+    if (isFollowing && performance.now() - wave.start < WAVE_GAP) {
+      const { length } = grid.children;
+      showOther(change);
+      if (grid.children.length > length) playMonth((move) => turnUp(move, grid, length)); // It has more days.
+      return;
+    }
+    const oldGrid = grid.cloneNode(false);
+    oldGrid.append(...grid.children); // the days themselves, since they may still be turning
+    if (!isFollowing) oldName = name.cloneNode(true);
     const wasHelpHidden = help.hidden;
     const helpLeft = help.getBoundingClientRect().left;
-    isTurning = true;
-    change();
-    isTurning = false;
-    placeOver(oldGrid, grid);
+    showOther(change);
 
-    month.play((move, after) => {
-      addOld(after, oldGrid, grid, 'old-month');
-      addOld(after, oldName, name, 'old-name');
-      move(oldName, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
-      move(name, { opacity: [0, 1], transform: [`translateX(${16 * by}px)`, 'none'] }, 240, { delay: 100, easing: EASE_OUT });
-      // The question mark is next to the name, which has another width now.
+    playMonth((move, after) => {
       if (wasHelpHidden) move(help, { opacity: [0, 1] }, 240, { easing: 'linear' });
-      else move(help, { transform: [`translateX(${helpLeft - help.getBoundingClientRect().left}px)`, 'none'] }, 340);
+      placeOver(oldGrid, grid);
+      addOld(after, oldGrid, grid, 'old-month');
+      if (isFollowing) {
+        // The names would pile up, so there's only the newest, with the question mark right beside it.
+        oldName?.remove();
+        const transform = [`translateX(${16 * by}px)`, 'none'];
+        move(name, { opacity: [0.4, 1], transform }, 160, { easing: EASE_OUT });
+        move(help, { transform }, 160, { easing: EASE_OUT });
+      } else {
+        addOld(after, oldName, name, 'old-name');
+        move(oldName, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
+        move(name, { opacity: [0, 1], transform: [`translateX(${16 * by}px)`, 'none'] }, 240, { delay: 100, easing: EASE_OUT });
+        // The question mark is next to the name, which has another width now.
+        if (!wasHelpHidden) move(help, { transform: [`translateX(${helpLeft - help.getBoundingClientRect().left}px)`, 'none'] }, 340);
+      }
 
       // From the side of the button that was pressed, and a little later in each week.
       turnDays(move, oldGrid, grid, by, (i) => ((by > 0 ? 6 - (i % 7) : i % 7) + Math.floor(i / 7)) * 24);
