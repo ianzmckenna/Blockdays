@@ -200,7 +200,10 @@ const Puzzle = (() => {
     });
   }
 
-  return { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions, listSolutions, locate };
+  // Solution #001 for January 1, for the opening screen and the help. Written out because listing them all takes a while.
+  const JANUARY_1 = '.11666221667.211577223357400355740035444003';
+
+  return { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions, listSolutions, locate, JANUARY_1 };
 })();
 
 if (typeof module !== 'undefined') module.exports = Puzzle;

@@ -24,11 +24,11 @@ function createDialogs(state, timer) {
   };
 
   // --- Help ------------------------------------------------------------------------------------------
-  // The solved board in the help: solution #001 for January 1, written out because listing them all takes a while.
+  // The solved board in the help: solution #001 for January 1.
   // It would give that date away, so show some other day's that day. The red piece, which the page
   // shows on its way in, goes in the same place either way.
   function drawExample() {
-    const january = Puzzle.locate('.11666221667.211577223357400355740035444003').map((place, piece) => ({ piece, ...place }));
+    const january = Puzzle.locate(Puzzle.JANUARY_1).map((place, piece) => ({ piece, ...place }));
     const [red] = january;
     const isSpoiler = state.month === 0 && state.day === 1;
     Board.draw($('example-board'), {
