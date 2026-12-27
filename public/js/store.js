@@ -89,6 +89,13 @@ const Store = (() => {
     return keyFor(date);
   };
 
+  // The puzzle's number, which is the same in any year: 1 to 365 for the days of a common year, and 366 for February 29.
+  function numberFor(key) {
+    const dayKey = key.slice(5);
+    if (dayKey === '02-29') return 366;
+    return Math.round((dateFor(`2025-${dayKey}`) - dateFor('2025-01-01')) / 864e5) + 1; // rounded for changes of the clock
+  }
+
   // The date to play for a day such as '12-22', whatever the year: today if it's today's puzzle,
   // or else the last one that was solved, or else the last time that day came around.
   function lastDate(dayKey) {
@@ -157,7 +164,7 @@ const Store = (() => {
   }
 
   return {
-    keyFor, dateFor, today, shift, lastDate, streaks, addSolution, addSolve, queue, unqueue, pending, setDay, setSignedOut, refresh,
+    keyFor, dateFor, today, shift, numberFor, lastDate, streaks, addSolution, addSolve, queue, unqueue, pending, setDay, setSignedOut, refresh,
     day: (key) => visit.days[key] ?? data.days[key],
     foundCount: (key) => allFound(key.slice(5)).length,
     get solves() { return visit.solves; },

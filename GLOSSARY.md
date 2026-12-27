@@ -62,7 +62,7 @@ The first screen: the pieces hover over the board, and the splash is beside or b
 | **Play button** | Says Play, Continue or See Puzzle. | `#play` | — |
 | **Library button** | Opens the library. | `#splash-library` | — |
 | **Splash date** | The date to play. | `#splash-date` | — |
-| **Puzzle number** | The day of the year, such as No. 356. | `#splash-number` | `dayOfYear` |
+| **Puzzle number** | The day of the year, such as No. 356, not counting February 29, which is No. 366. | `#splash-number` | `Store.numberFor` |
 | **Sway** | The board slowly turning by itself. | `swayAngle`, `swayed` | `liveliness`, `lively` |
 | **Bob** | The pieces going up and down. | `bobHeight`, `bobbed` | "hovering" |
 | **Spin** | The player turning the board, by a drag or a flick. | `SPIN`, `spinBy` | `flickSpin`, `yaw`, "turned the opening screen" |
