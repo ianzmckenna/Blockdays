@@ -147,7 +147,7 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
-| **Results** | The Puzzle solved! dialog. | `#results`, `createResults` | — |
+| **Results** | The Solved! dialog. | `#results`, `createResults` | — |
 | **Solve block** | The board picture, the time and the hints. | `.solve`, `#results-board`, `#results-time`, `#results-hints` | — |
 | **Results rows** | Solution, Your order and Found for this date. | `.results-rows` | — |
 | **Solution number** | Such as #047. | `#results-number`, `solutionLabel` | `number` |
