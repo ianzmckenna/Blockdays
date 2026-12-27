@@ -147,7 +147,7 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
-| **Results** | The Puzzle solved! dialog. | `#results`, `createResults` | — |
+| **Results** | The Solved! dialog. | `#results`, `createResults` | — |
 | **Solve block** | The board picture, the time and the hints. | `.solve`, `#results-board`, `#results-time`, `#results-hints` | — |
 | **Results rows** | Solution, Your order and Found for this date. | `.results-rows` | — |
 | **Solution number** | Such as #047. | `#results-number`, `solutionLabel` | `number` |
@@ -212,9 +212,9 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | Term | How it looks | What it means | Other names |
 | --- | --- | --- | --- |
 | **`beaten`** | Pale yellow | Solved on any date, even with hints | "Solved", `--page-color` |
-| **`hintless`** | Bright yellow | Solved without hints | "No hints", "without hints" |
-| **`on-time`** | Two tabs on top | Solved on its own date | "On the day", "On its own date", `isOnTime`, `daily` |
-| **`starred`** | A star | One solution was both | "Both in one solution" |
+| **`hintless`** | Bright yellow | Solved without hints | "Solved without hints" |
+| **`on-time`** | Two tabs on top | Solved on its own date | "Solved on the day", `isOnTime`, `daily` |
+| **`starred`** | A star | One solution was both | "On the day without hints" |
 
 ### Library
 
@@ -272,3 +272,4 @@ Say which one you mean.
 | **Tool** | A button under the row (`.tool`); an admin panel (`tool` in game.js) |
 | **Turn** | Rotating a piece; going to another month, day page or solution (`turnMonth`, `turnPage`, `turnSolution`) |
 | **View** | The whole scene (`view` in game.js, moves.js and input.js); only the camera (`view` in scene.js, motion.js and resetKey.js) |
+| **Wave** | The shimmer while the days load; the days turning to another month, one after another (`wave` in profileMotion.js) |
