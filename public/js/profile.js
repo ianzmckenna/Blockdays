@@ -275,7 +275,7 @@ function createProfile(state, dialogs, calendar, motion) {
     // The same for screen readers, in one go.
     tell([news, count > 1 && `${shown + 1} of ${count}.`, `Solution ${solutionLabel(solution.number)},`,
       `${$('day-time').textContent}.`, `${$('day-badge').ariaLabel}.`].filter(Boolean).join(' '));
-    for (const id of ['solution-back', 'solution-next']) $(id).style.visibility = count > 1 ? '' : 'hidden';
+    for (const id of ['solution-back', 'solution-next']) $(id).disabled = count < 2;
     $('day-dots').replaceChildren();
     if (count > MOST_DOTS) $('day-dots').textContent = `${shown + 1} of ${count}`;
     else if (count > 1) solutions.forEach((_, i) => add($('day-dots'), 'span', i === shown ? 'current' : ''));
