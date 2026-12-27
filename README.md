@@ -47,7 +47,7 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 
 ## Tests
 
-The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
+The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 24 or newer, and nothing else installed. GitHub runs them with the version in [.node-version](.node-version) before every deploy:
 
 ```sh
 npm test
@@ -55,7 +55,7 @@ npm test
 
 ## Lint rules
 
-[ESLint](https://eslint.org) looks for likely mistakes in the scripts and styles, and keeps them easy to read. The rules are in [eslint.config.mjs](eslint.config.mjs), and GitHub checks them for every pull request. They need `npm install` once, with Node.js 22.13 or newer:
+[ESLint](https://eslint.org) looks for likely mistakes in the scripts and styles, and keeps them easy to read. The rules are in [eslint.config.mjs](eslint.config.mjs), and GitHub checks them for every pull request. They need `npm install` once:
 
 ```sh
 npm run lint
@@ -126,7 +126,7 @@ The repo includes actions to preview on PRs and deploy on merge:
    - [.github/workflows/firebase-hosting-pull-request.yml](.github/workflows/firebase-hosting-pull-request.yml)
    - [.github/workflows/firebase-hosting-merge.yml](.github/workflows/firebase-hosting-merge.yml)
 
-Pushing a commit to the `main` branch will automatically update the deployed site with the commit. There are ways to deploy to preview links by deploying to separate branches in the repository. Please see [here](https://firebase.google.com/docs/hosting/github-integration) for more details.
+Pushing a commit to the `main` branch will automatically update the deployed site with the commit, but not the Firestore rules. There are ways to deploy to preview links by deploying to separate branches in the repository. Please see [here](https://firebase.google.com/docs/hosting/github-integration) for more details.
 
 This is the preferred method of deployment, as it synchronizes the versions between GitHub and Firebase.
 
@@ -157,12 +157,14 @@ Follow these steps to connect your local environment and deploy:
 
 5. Deploy to hosting
    ```sh
-   firebase deploy
+   firebase deploy --only hosting
    ```
+   Without `--only hosting`, this deploys the [firestore.rules](firestore.rules) in your checkout too, over the live ones.
 
-8. Firestore rules
-   - Development rule included: [firestore.rules](firestore.rules)
-   - Update rules before production use.
+6. Deploy the Firestore rules, only when they've changed
+   ```sh
+   firebase deploy --only firestore:rules
+   ```
 
 ## Contributing
 
