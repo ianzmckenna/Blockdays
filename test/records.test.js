@@ -14,7 +14,7 @@ test('records are found by their day, in any year', () => {
 });
 
 test('older records are on time by when they were saved', () => {
-  const savedAt = (...parts) => ({ dateKey: KEY, completedAt: { toDate: () => new Date(...parts) } });
+  const savedAt = (...parts) => ({ dateKey: KEY, completedAt: new Date(...parts).getTime() });
   assert.ok(Records.isOnTime(onTheDay));
   assert.ok(!Records.isOnTime(later));
   assert.ok(Records.isOnTime(savedAt(2026, 11, 22, 23)));

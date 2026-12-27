@@ -10,9 +10,9 @@ import path from 'node:path';
 // file in public/js is there for. Anything else at the top of a file is only for that file.
 const PAGE_GLOBALS = [
   'THREE', 'Settings', 'Dates', 'Puzzle', 'Shapes', 'createLayout', 'createRendering', 'createCamera', 'createResetKey',
-  'moveSpring', 'createMotion', 'createScene', 'Store', 'Account', 'Rules', 'Page', 'Board', 'createDialogs',
-  'createResults', 'Records', 'createCalendar', 'createLibrary', 'createProfileMotion', 'createProfile', 'createMoves',
-  'createInput',
+  'moveSpring', 'createMotion', 'createScene', 'Store', 'Account', 'SavedHistory', 'Rules', 'Page', 'Board',
+  'createDialogs', 'createResults', 'Records', 'createCalendar', 'createLibrary', 'createProfileMotion', 'createProfile',
+  'createMoves', 'createInput',
 ];
 const ADMIN_GLOBALS = ['createAdminPanel', 'takeOverScene', 'LightingAdmin', 'IntroAdmin'];
 

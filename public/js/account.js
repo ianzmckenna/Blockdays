@@ -88,7 +88,7 @@ const Account = (() => {
   //   state = 'saving', 'saved', 'known' (already in the account), or 'failed'
   //   daily = whether it was for the day's first solve, or just another solution
   const statuses = new Map();
-  let uploaded = 0; // how many solves were sent since the page opened
+  const sentDays = []; // the day of each solve that was sent since the page opened, such as '12-22'
 
   const isFor = (uid) => (solve) => !solve.uid || solve.uid === uid;
 
@@ -152,7 +152,7 @@ const Account = (() => {
       try {
         result = await upload(uid, solve) ? 'saved' : 'known';
         Store.unqueue(solve);
-        uploaded++;
+        sentDays.push(Dates.dayOf(solve.key));
       } catch (error) {
         console.warn('Couldn’t save a solve to the account:', error);
         result = 'failed';
@@ -175,10 +175,21 @@ const Account = (() => {
 
   // --- Reading ------------------------------------------------------------------
   // From the server, because without a connection the default is to say there's nothing.
-  const readAll = async (collection) => (await collection.orderBy('dateKey').get({ source: 'server' })).docs
-    .map((doc) => ({ ...doc.data(), board: boardOf(doc.data()) }));
-  const results = () => readAll(resultsOf(user.uid));
-  const solutions = (dayKey) => readAll(solutionsOf(user.uid, dayKey));
+  // What's still on its way there is left out, since it may be refused.
+  const readAll = async (query) => (await query.get({ source: 'server' })).docs
+    .filter((doc) => !doc.metadata.hasPendingWrites)
+    .map((doc) => recordOf(doc.id, doc.data()));
+  // Only what the page uses, in a form that can be kept as text. `completedAt` is in ms.
+  const recordOf = (id, data) => {
+    const { dateKey, durationMs, hints, solvedOn, completedAt } = data;
+    const savedAt = completedAt?.toMillis?.() ?? null;
+    return { id, dateKey, durationMs, hints, solvedOn, board: boardOf(data), completedAt: savedAt };
+  };
+  // `since` leaves out the results saved before that time, in ms. The rules make that the server's time.
+  const results = (since) => readAll(since
+    ? resultsOf(user.uid).where('completedAt', '>=', new Date(since)).orderBy('completedAt')
+    : resultsOf(user.uid).orderBy('dateKey'));
+  const solutions = (dayKey) => readAll(solutionsOf(user.uid, dayKey).orderBy('dateKey'));
 
   // --- Signing in ---------------------------------------------------------------
   // Resolves to a message if it didn't work.
@@ -240,6 +251,6 @@ const Account = (() => {
     get user() { return user; },
     // Until it's connected, a player who was signed in the last time most likely still is.
     get isSignedIn() { return Boolean(user) || (state === 'loading' && Store.signedOut === false); },
-    get uploaded() { return uploaded; },
+    get sentDays() { return sentDays; },
   };
 })();
