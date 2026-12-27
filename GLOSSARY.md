@@ -181,7 +181,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | --- | --- | --- | --- |
 | **Profile main** | Everything except the day page. | `.profile-main` | "the profile", "the rest of the profile" |
 | **Player row** | The player's name, their email and Sign out. | `.player`, `#player-name`, `#player-status` | — |
-| **Stats** | The four **stat cards** at the top: Solved, Current streak, Best time and Longest streak. | `#history-stats`, `.stat-cards` | `drawFigures`, "the figures", "The numbers at the top of the profile" |
+| **Stats** | The four **stat cards** at the top: Solved, Current streak, Best time and Best streak. | `#history-stats`, `.stat-cards` | `drawFigures`, "the figures", "The numbers at the top of the profile" |
 
 **Calendar**, which the library shares
 
