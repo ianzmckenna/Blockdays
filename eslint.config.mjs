@@ -91,7 +91,7 @@ export default defineConfig([
       'no-unused-vars': ['error', {
         ignoreRestSiblings: true,
         argsIgnorePattern: '^_',
-        varsIgnorePattern: `^(_|firebaseConfig|${[...PAGE_GLOBALS, ...ADMIN_GLOBALS].join('|')})$`,
+        varsIgnorePattern: `^(_|${[...PAGE_GLOBALS, ...ADMIN_GLOBALS].join('|')})$`,
       }],
     },
   },

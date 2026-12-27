@@ -38,8 +38,8 @@ service cloud.firestore {
       return isWithin(value, 0, 604800000);
     }
 
-    // Whether the solution generator has this board in its list for that day. Without the list, nothing
-    // for that day can be saved, so generate the lists before deploying these rules.
+    // Whether this board is in the list of solutions for that day. Without the list, nothing
+    // for that day can be saved, so all 366 lists have to be there before deploying these rules.
     // Boards have to be written the way toBoard in public/js/account.js does.
     function isSolution(dayKey, board) {
       return board in get(/databases/$(database)/documents/puzzleSolutions/$(dayKey)/solutions/all).data.boards;
@@ -92,7 +92,7 @@ service cloud.firestore {
       }
     }
 
-    // Anything that no rule allows is refused. This includes puzzleSolutions, which only the solution generator
-    // and these rules use.
+    // Anything that no rule allows is refused. This includes puzzleSolutions, which only these rules
+    // use.
   }
 }
