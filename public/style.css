@@ -652,7 +652,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 .profile-face button { transform-origin: 0 0; transition: none; }
 .day-solution { margin-top: 24px; }
 .day-solution p { margin: 0; }
-.day-picture { display: flex; align-items: center; justify-content: space-between; margin: 14px -14px; }
+.day-picture { display: flex; align-items: center; justify-content: space-between; margin: 14px -14px 24px; }
 .day-picture .board { --cell: clamp(24px, (100vw - 154px) / 8, 34px); }
 #day-label { display: flex; align-items: center; justify-content: center; gap: 10px; }
 #day-badge { --size: 36px; }
@@ -938,6 +938,7 @@ label.setting { cursor: pointer; }
 }
 @media (max-width: 359.98px) {
   .found-cards dd { font-size: 22px; } /* so that a day with hundreds of solutions fits */
+  .day-picture { margin-bottom: 14px; }
 }
 
 /* eslint-disable css/no-important -- over everything above */
