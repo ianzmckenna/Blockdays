@@ -157,6 +157,19 @@
     moves.show();
   }
 
+  // An account's solves leave the browser with it (see store.js), and so does the one on the board.
+  function leaveSolve() {
+    const { game } = state;
+    if (Account.state !== 'ready' || !game.done || !game.first?.uid || game.first.uid === Account.user?.uid) return;
+    if ($('results').open) dialogs.close();
+    state.game = null; // Or else it would stay open.
+    load(state.key);
+    if (!state.playing) return;
+    moves.frameBoard();
+    moves.show();
+  }
+  Account.onChange(leaveSolve);
+
   // Goes to today's puzzle when the player comes back on a new day, unless they're in the middle of one.
   function catchUp() {
     const isBusy = state.playing && !state.game.done && (state.game.order.length || state.drag || state.carried);
