@@ -29,6 +29,7 @@ async function openDay(page, dayKey = TODAY.slice(5)) {
   await settle();
 }
 const plainText = ({ textContent }) => textContent.replaceAll('\u00a0', ' ');
+const solveText = ({ $ }) => `${$('day-time').textContent}, ${$('day-hints').textContent}`;
 const badge = ({ $ }, id = 'day-badge') => $(id).className.replace('badge', '').trim();
 const figures = ({ $ }) => Object.fromEntries($('history-stats').children.map(({ children: [name, value] }) => [name.textContent, value.textContent]));
 
@@ -73,7 +74,7 @@ for (const when of ['signed in', 'signed out']) {
     assert.deepEqual(solutions(page).map(({ hints }) => hints), [2]);
     await openDay(page);
     assert.equal(figures(page)['Current streak'], '1');
-    assert.equal(plainText(page.$('day-time')), '1:40, 2 hints');
+    assert.equal(solveText(page), '1:40, 2 hints');
     assert.equal(badge(page), 'beaten on-time');
     assert.equal(page.$('day-best').textContent, '0:50');
   });
@@ -91,9 +92,9 @@ test('library solves are never the day’s result', async () => {
 
 test('a solution’s badge looks like its day would, and is empty with hints on another day', async () => {
   for (const [date, hints, look, label, time] of [
-    [TODAY, 0, 'beaten hintless on-time starred', 'Solved on the day without hints', '1:00, no hints'],
+    [TODAY, 0, 'beaten hintless on-time starred', 'Solved on the day without hints', '1:00, No hints'],
     [TODAY, 1, 'beaten on-time', 'Solved on the day', '1:00, 1 hint'],
-    ['2026-12-20', 0, 'beaten hintless', 'Solved without hints', '1:00, no hints'],
+    ['2026-12-20', 0, 'beaten hintless', 'Solved without hints', '1:00, No hints'],
     ['2026-12-20', 2, '', 'Solved on another day with hints', '1:00, 2 hints'],
   ]) {
     const page = await openSignedIn(date);
@@ -101,7 +102,7 @@ test('a solution’s badge looks like its day would, and is empty with hints on 
     await openDay(page, date.slice(5));
     assert.equal(badge(page), look);
     assert.equal(page.$('day-badge').ariaLabel, label);
-    assert.equal(plainText(page.$('day-time')), time);
+    assert.equal(solveText(page), time);
   }
 });
 
@@ -350,7 +351,7 @@ test('a result without a time doesn’t stop the day from loading', async () => 
   await page.play(0, { time: 0 });
   for (const key of page.server.records.keys()) if (key.includes('/solutions/')) page.server.records.delete(key);
   await openDay(page);
-  assert.equal(plainText(page.$('day-time')), '0:00, no hints');
+  assert.equal(solveText(page), '0:00, No hints');
 });
 
 test('the day stays on the same solution when the history loads late', async () => {
