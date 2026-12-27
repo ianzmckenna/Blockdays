@@ -228,7 +228,7 @@ function createProfileMotion() {
       return;
     }
     const grid = $('history-month');
-    const statsNow = () => [...dialog.querySelectorAll('.stat-cards > div')];
+    const statsNow = () => [...dialog.querySelectorAll('#history-stats > div')];
     const colorsOf = (elements) => elements.map((element) => getComputedStyle(element).backgroundColor);
     const wasBlank = grid.classList.contains('loading');
     const oldGrid = grid.cloneNode(true);
@@ -329,7 +329,7 @@ function createProfileMotion() {
       return;
     }
     const board = $('day-board');
-    const text = $('day-text');
+    const texts = [$('day-label'), $('day-text')];
     const dots = $('day-dots');
     const isMoving = ({ o, at }, i) => {
       const old = from[i];
@@ -337,10 +337,10 @@ function createProfileMotion() {
     };
     const moving = to.map((_, i) => i).filter((i) => isMoving(to[i], i));
     const oldPieces = moving.map((i) => board.children[i].cloneNode(true));
-    const oldText = text.cloneNode(true);
+    const oldTexts = texts.map((text) => text.cloneNode(true));
     const oldDot = [...dots.children].findIndex((dot) => dot.classList.contains('current'));
     change();
-    placeOver(oldText, text);
+    texts.forEach((text, i) => placeOver(oldTexts[i], text));
 
     solution.play((move, after) => {
       for (const piece of oldPieces) {
@@ -355,7 +355,7 @@ function createProfileMotion() {
         move(board.children[i], { opacity: [0, 1] }, 90, { delay, easing: 'linear' });
       });
 
-      slideText(move, after, oldText, text, 'old-text', by);
+      texts.forEach((text, i) => slideText(move, after, oldTexts[i], text, 'old-text', by));
       const newDot = [...dots.children].findIndex((dot) => dot.classList.contains('current'));
       if (oldDot < 0 || newDot < 0) return; // It's in words.
       const [on, off] = [newDot, oldDot].map((i) => getComputedStyle(dots.children[i]).backgroundColor);

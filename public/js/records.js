@@ -6,11 +6,26 @@
 const Records = (() => {
   const onDay = (records, dayKey) => records.filter((record) => Dates.dayOf(record.dateKey) === dayKey);
 
+  // When a record was saved, or null if that isn't known, or it's still to be sent: see noteUnsent in savedHistory.js.
+  function savedAt({ completedAt }) {
+    const saved = new Date(completedAt ?? NaN);
+    return Number.isNaN(saved.getTime()) ? null : saved;
+  }
   // Older solutions only have the time they were saved.
   function solvedOn(record) {
-    return record.solvedOn ?? (record.completedAt && Dates.keyFor(new Date(record.completedAt)));
+    const saved = savedAt(record);
+    return record.solvedOn ?? (saved && Dates.keyFor(saved));
   }
   const isOnTime = (record) => solvedOn(record) === record.dateKey;
+
+  // When a puzzle was solved: the date's key, and the moment, if that's known. Records only have the moment they were
+  // saved, which can be on a later date if the player was offline or signed out. Results, which don't have `solvedOn`,
+  // are always from the puzzle's own date.
+  function whenSolved(record, isResult) {
+    const saved = savedAt(record);
+    const on = isResult ? record.dateKey : solvedOn(record);
+    return { on, at: saved && Dates.keyFor(saved) === on ? saved : null };
+  }
 
   // In seconds, or null if none of them has a time.
   function bestTime(records) {
@@ -47,7 +62,7 @@ const Records = (() => {
     return wasOnTime ? STARRED : 'beaten hintless';
   }
 
-  return { onDay, isOnTime, bestTime, LOOK_TEXTS, lookOfDay, lookOfSolution };
+  return { onDay, isOnTime, whenSolved, bestTime, LOOK_TEXTS, lookOfDay, lookOfSolution };
 })();
 
 if (typeof module !== 'undefined') module.exports = Records;
