@@ -138,7 +138,7 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Help** | The How To Play dialog. | `#help`, `seenHelp` | "How To Play", "How to play" |
-| **Example** | The board picture of January 1, or of July 1 on January 1. | `#example`, `#example-board`, `drawExample` | "in the photo" |
+| **Example** | The board picture of January 1's solution #001, or of July 1 on January 1. | `#example`, `#example-board`, `drawExample` | — |
 | **Pointer** | The arrow or finger that drags the red piece in. | `.pointer` | — |
 | **Turns** | The pictures of the tools, with their keys. | `.turns` | — |
 | **Shortcuts** | The rest of the keyboard keys. | `.shortcuts` | `#keys` (all the keys, for screen readers) |
