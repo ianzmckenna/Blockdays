@@ -561,9 +561,9 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 .profile-layer { position: absolute; z-index: 1; left: 0; width: 100%; pointer-events: none; }
 .profile-layer > * { position: absolute; top: 0; width: 100%; }
 .profile-copy { overflow: hidden; }
-.profile-lifted { filter: drop-shadow(0 2px 8px rgb(0 0 0 / 0.3)); }
-.profile-lifted .profile-copy { background: var(--card); }
-.profile-tint { position: absolute; inset: 0; }
+.profile-lifted .profile-copy { background: var(--card); transform-origin: 0 0; }
+.profile-front { position: absolute; inset: 0; }
+.profile-front button { transform-origin: 0 0; transition: none; }
 .day-solution { margin-top: 32px; text-align: center; }
 .day-solution p { margin: 0; }
 .day-picture { display: flex; align-items: center; justify-content: space-between; margin: 0 -14px 14px; }

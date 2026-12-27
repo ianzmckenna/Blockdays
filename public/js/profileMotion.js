@@ -33,25 +33,26 @@ function createProfileMotion() {
   const solution = createStage();
 
   // --- Between the profile and a day ------------------------------------------------------
-  // Where a day is in the calendar, from the corner of the dialog.
+  // Where a day is in the calendar, from the corner of the dialog, and a copy of it.
   function placeOf(dayKey) {
     const button = $('history-month').querySelector(`[data-day="${dayKey}"]`);
     const { left, top, width, height } = button.getBoundingClientRect();
     const corner = $('profile').getBoundingClientRect();
-    return { left: left - corner.left, top: top - corner.top, width, height, color: getComputedStyle(button).backgroundColor };
+    return { left: left - corner.left, top: top - corner.top, width, height, face: button.cloneNode(true) };
   }
 
-  // A copy of the profile or the day's page, over the dialog, as it was when scrolled down that far.
-  function addCopy(parent, pane, scrolled, height) {
+  // A copy of the profile or the day's page, over the dialog, as it was at that width and when scrolled down that far.
+  function addCopy(parent, pane, { width, scrolled }, height) {
     const copy = add(parent, 'div', 'profile-copy');
     copy.inert = true;
     copy.style.height = `${height}px`;
     const inside = add(copy, 'div');
+    inside.style.width = `${width}px`;
     inside.style.padding = getComputedStyle($('profile')).padding;
     inside.style.marginTop = `${-scrolled}px`;
     pane.style.display = 'block';
     inside.append(pane);
-    return { copy, inside };
+    return copy;
   }
 
   // `change` shows the day's page, or the profile again if `opening` is false.
@@ -66,47 +67,61 @@ function createProfileMotion() {
     const pane = () => dialog.querySelector(dialog.classList.contains('on-day') ? '.history-day' : '.profile-main');
     let day = opening && placeOf(dayKey);
     const old = pane().cloneNode(true);
+    // Only one of the two may have a scroll bar, which leaves it less width.
+    const view = () => ({ width: dialog.clientWidth, scrolled: dialog.scrollTop });
     const oldHeight = dialog.offsetHeight;
-    const oldScroll = dialog.scrollTop;
+    const oldView = view();
     change();
     day ||= placeOf(dayKey);
     const newHeight = dialog.offsetHeight;
     const height = Math.max(oldHeight, newHeight);
-    // Hiding the scroll bar would make everything wider for a moment.
-    const hasScrollBar = dialog.offsetWidth > dialog.clientWidth;
+    const newView = view();
+    const closeButton = dialog.querySelector('.close');
+    const closeRight = parseFloat(getComputedStyle(closeButton).right) + dialog.offsetWidth - dialog.clientWidth;
 
     page.play((move, after) => {
       dialog.classList.add('moving');
-      dialog.style.scrollbarGutter = hasScrollBar ? 'stable' : '';
+      closeButton.style.right = `${closeRight}px`; // where it is once the scroll bar is back
       const layer = add(dialog, 'div', 'profile-layer');
       layer.style.top = `${dialog.scrollTop}px`;
       after(() => {
         layer.remove();
         dialog.classList.remove('moving');
-        dialog.style.scrollbarGutter = '';
+        closeButton.style.right = '';
       });
-      const duration = opening ? 400 : 340;
       const way = (small, large) => (opening ? [small, large] : [large, small]);
-      if (oldHeight !== newHeight) move(dialog, { height: [`${oldHeight}px`, `${newHeight}px`] }, duration);
-      if (opening) {
-        move(addCopy(layer, old, oldScroll, height).copy, { opacity: [1, 0.25] }, duration);
-        move(pane(), { opacity: [0, 0] }, duration); // The copy that grows stands in for it.
-      }
+      // The page grows to the size of the profile, and the dialog then takes on the page's own height. On the way back, the
+      // page first gets as tall as the profile. The second starts while the first is slowing down, so that it's one motion.
+      const isResizing = oldHeight !== newHeight;
+      const duration = 380;
+      const resizing = isResizing ? 320 : 0;
+      const delay = isResizing && !opening ? 130 : 0;
+      const easing = 'cubic-bezier(.4, 0, .2, 1)';
+      if (isResizing) move(dialog, { height: [`${oldHeight}px`, `${newHeight}px`] }, resizing, { delay: opening ? 210 : 0, easing });
+      const now = pane().cloneNode(true);
+      move(pane(), { opacity: [0, 0] }, delay + duration + resizing); // The copies stand in for it.
+      const [profile, dayPage] = opening ? [[old, oldView], [now, newView]] : [[now, newView], [old, oldView]];
+      move(addCopy(layer, ...profile, height), { opacity: way(1, 0.35) }, duration, { delay, easing });
 
+      // It's all one card, which scales as a whole. Its front is the day as it is in the calendar, on its color.
       const lifted = add(layer, 'div', 'profile-lifted');
-      const { copy, inside } = addCopy(lifted, opening ? pane().cloneNode(true) : old, opening ? 0 : oldScroll, height);
-      const tint = add(copy, 'div', 'profile-tint');
-      tint.style.background = day.color;
-      const right = layer.offsetWidth - day.left - day.width;
-      const bottom = height - day.top - day.height;
-      // The copies are as tall as the taller of the two, but the day's page may be shorter.
-      const below = height - (opening ? newHeight : oldHeight);
-      move(copy, { clipPath: way(`inset(${day.top}px ${right}px ${bottom}px ${day.left}px round ${day.width * 0.22}px)`, `inset(0px 0px ${below}px 0px round 10px)`) }, duration);
-      // It only has the day's color while it's small.
-      move(tint, { opacity: way(1, 0) }, duration * (opening ? 0.35 : 0.5), { delay: opening ? 0 : duration * 0.35, easing: 'linear' });
-      inside.style.transformOrigin = `${day.left + day.width / 2}px ${day.top + day.height / 2}px`;
-      move(inside, { opacity: way(0, 1), transform: way('scale(.82)', 'none') }, duration * 0.7, { delay: opening ? duration * 0.15 : 0 });
-      if (!opening) move(lifted, { opacity: [1, 1, 0] }, duration, { easing: 'linear' });
+      const copy = addCopy(lifted, ...dayPage, height);
+      const scale = day.width / layer.offsetWidth;
+      const front = add(copy, 'div', 'profile-front month');
+      front.append(day.face);
+      front.style.background = getComputedStyle(day.face).backgroundColor;
+      Object.assign(day.face.style, { width: `${day.width}px`, height: `${day.height}px`, transform: `scale(${1 / scale})` });
+      move(copy, {
+        transform: way(`translate(${day.left}px, ${day.top}px) scale(${scale})`, 'translate(0px, 0px) scale(1)'),
+        clipPath: way(`inset(0px 0px ${height - day.height / scale}px 0px round ${(day.width * 0.22) / scale}px)`, 'inset(0px 0px 0px 0px round 10px)'),
+      }, duration, { delay, easing });
+      // The number is mostly gone before the page comes through, so that they're hardly on top of each other.
+      const fade = (element, start, end) => move(element, { opacity: way(1, 0) }, duration * (end - start),
+        { delay: delay + duration * (opening ? start : 0.85 - end), easing: 'ease-in-out' });
+      fade(day.face, 0.05, 0.35);
+      fade(front, 0.15, 0.6);
+      const shadow = (strength) => `drop-shadow(0 2px 8px rgb(0 0 0 / ${strength}))`;
+      move(lifted, { filter: way(shadow(0), shadow(0.3)) }, duration * 0.3, { delay: delay + (opening ? 0 : duration * 0.7), easing: 'linear' });
     });
   }
 
