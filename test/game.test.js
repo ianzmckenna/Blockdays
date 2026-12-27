@@ -196,3 +196,8 @@ test('the help shows solution #001 for January 1, except on January 1', () => {
   assert.deepEqual(pictureOn(new Date(2027, 0, 1, 8)), ['Jul', '1']);
   assert.deepEqual(pictureOn(new Date(2027, 6, 1, 8)), ['Jan', '1']);
 });
+
+test('the help has every month and day on its calendar, under the pieces', () => {
+  const texts = openGame({ clock: { now: Date.now() } }).$('example-calendar').children;
+  assert.deepEqual(texts.map((text) => [text.textContent, text.style.gridColumn]), Puzzle.squares.map(({ label, x }) => [label, x + 4]));
+});

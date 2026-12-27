@@ -411,17 +411,30 @@ dialog h2 { margin: 0 0 16px; padding: 0 32px; font: 700 34px/1.1 var(--display)
   text-transform: uppercase;
 }
 
-/* The help. Its numbers and pointer are drawn with 100 units to a square. */
+/* The help. Its pointer is drawn with 100 units to a square. */
 #example {
   --cell: 28px;
+  isolation: isolate; /* keeps the board and calendar, which are behind the pieces, in front of the dialog */
   position: relative;
   width: calc(7 * var(--cell));
   margin: calc(16px + 0.5 * var(--cell)) auto calc(3 * var(--cell)); /* room for the frame, and for the piece under it */
 }
 #example svg { position: absolute; inset: 0; overflow: visible; }
 #example-board { --cell: inherit; margin: 0; }
-.calendar { fill: #b4b4b4; font: 30px var(--label); text-anchor: middle; } /* close to the ones in shapes.js */
-.dark .calendar { fill: #9496a0; }
+#example-board::before, #example-calendar { z-index: -1; }
+#example-calendar {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(7, var(--cell));
+  grid-auto-rows: var(--cell);
+  color: #b4b4b4; /* close to the ones in shapes.js */
+  font: calc(0.3 * var(--cell))/var(--cell) var(--label);
+  text-align: center;
+  text-transform: uppercase;
+}
+.dark #example-calendar { color: #9496a0; }
+#example-board .date-tile { border-radius: 24%; background-color: #1c1c1c; } /* covers the calendar's own text while the picture loads */
 .pointer { width: calc(3 * var(--cell)); } /* narrow, so the dialog doesn't scroll sideways when this is away */
 .pointer path { stroke-linejoin: round; }
 .pointer .cursor { fill: #121212; stroke: #fff; stroke-width: 9; }
