@@ -59,7 +59,7 @@ The first screen: the pieces hover over the board, and the splash is beside or b
 | **Splash** | The text and buttons, without the 3D scene. | `#splash` | "the title", `--title` |
 | **Title** | The big "Blockdays". | `#splash h1` | — |
 | **Tagline** | "Block out everything but today." | `.tagline` | — |
-| **Play button** | Says Play, Continue or See Puzzle. | `#play` | — |
+| **Play button** | Says Play, Continue or Admire. | `#play` | — |
 | **Library button** | Opens the library. | `#splash-library` | — |
 | **Splash date** | The date to play. | `#splash-date` | — |
 | **Puzzle number** | The day of the year, such as No. 356, not counting February 29, which is No. 366. | `#splash-number` | `Store.numberFor` |

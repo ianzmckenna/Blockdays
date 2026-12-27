@@ -109,7 +109,7 @@ test('a tab without any moves shows what another tab solved', () => {
   assert.equal(one.state.game.order.length, 0);
   two.place(8);
   one.fire('storage');
-  assert.equal(one.$('play').textContent, 'See Puzzle');
+  assert.equal(one.$('play').textContent, 'Admire');
   assert.equal(one.state.game.done, true);
 });
 
