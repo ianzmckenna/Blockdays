@@ -28,7 +28,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Solve** | One time that a player finished a puzzle. | `addSolve`, `pending` | `record`, `first`, "completion", "attempts" |
 | **Result** | The account's record of a player's first solve of a puzzle on its own day, without hints. | `dailyResults`, `Account.results` | `history`, `daily`, `wins`, "the day's result" |
 | **History** | Everything an account has saved. | `loadHistory`, `#history` | "past solves", "player history" |
-| **Hint** | Places a piece, or points out one in the way. | `#hint`, `Rules.hint` | "light bulb" |
+| **Hint** | Places a piece, or points out one in the way. | `#hint`, `Rules.hint` | — |
 | **Player** | Whoever is playing, signed in or not. | `.player` | `user`, `uid` |
 
 ### The page
@@ -39,7 +39,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Dialog** | A box that opens over a screen. | `dialog`, `createDialogs` | "page" ("a page to sign in"), "screens" ("the account screens") |
 | **Scene** | Everything in 3D. | `#scene`, `createScene` | `canvas`, `view`, "the picture", "Puzzle board" |
 | **Table** | The surface under the board, which only shows shadows. | `TABLE`, `fitTable` | — |
-| **Wide screen** | A window at least 560px wide and at least 5:4. | `WIDE` | "if the screen is wide" |
+| **Wide screen** | A window at least 560px wide and at least 5:4. | `WIDE` | "on wide screens" |
 | **Beside** | The layout on a wide screen: the splash or the pieces are to the left of the board. | `BESIDE` | `isBeside`, "on its left" |
 | **Below** | The layout on any other screen: the splash or the pieces are under the board. | `BELOW` | "under it" |
 | **Dark theme** | The dark colors. | `Settings.dark`, `.dark` | `darkness`, `DARK_COLORS` |
@@ -93,19 +93,19 @@ Up to 700px wide, the header is tighter, with the date under the name. The code 
 | **Row** | The small pieces waiting under the stage. | `ROW`, spot `'row'` | `waiting`, `line`, "lined up" |
 | **Held** | Over the board but not placed, by either of the next two. | spot `'held'`, `heldAt` | `overBoard`, `HELD_Z`, "hovering", "floats" |
 | **Dragged** | Held with a mouse or finger. | `state.drag`, `body.dragging` | `lifted`, `lift` |
-| **Carried** | Held with the keyboard. | `state.carried`, `carry` | `toggleHover` |
+| **Carried** | Held with the keyboard. | `state.carried`, `carry` | `toggleHover`, "Lift" (in the help) |
 | **Placed** | On its squares on the board. | `put`, `placedPieces`, spot `'board'` | `place`, "land" |
 | **Ghost** | The outline that shows where a held piece would land. | `showGhost` | `footprint`, `buildFootprintGeometry` |
-| **Turn** | Rotating a piece a quarter turn. | `turnLeft`, `turnRight`, `#turn-left`, `#turn-right` | `reorient`, "Rotate left", "Rotate right" |
-| **Flip sideways** | Turning a piece over, left to right. | `flipSideways`, `#flip-sideways` | "flip left or right" |
-| **Flip over** | Turning a piece over, top to bottom. | `flipOver`, `#flip-over` | "Flip upside down", "flip forward or backward" |
+| **Turn** | Rotating a piece a quarter turn. | `turnLeft`, `turnRight`, `#turn-left`, `#turn-right` | `reorient`, "Rotate" (in the help), "Rotate left", "Rotate right" |
+| **Flip sideways** | Turning a piece over, left to right. | `flipSideways`, `#flip-sideways` | "Flip" (in the help), "flip it left or right" |
+| **Flip over** | Turning a piece over, top to bottom. | `flipOver`, `#flip-over` | "Flip" (in the help), "Flip upside down", "flip it forward or backward" |
 | **Shake** | A piece or date tile showing that it's in the way. | `shake`, `shakeBlockers` | `nudge`, `blockers`, `blame` |
 
 **Controls**
 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
-| **Tools** | The five round buttons under the row, with the hint in the middle. | `.tools.playing`, `.tool` | `TURNS` (without the hint), "round buttons", "buttons under the pieces", "buttons around the board" |
+| **Tools** | The five round buttons under the row, with the hint in the middle. | `.tools.playing`, `.tool` | `TURNS` (without the hint), "round buttons", "buttons around the board" |
 | **Reset key** | The red Reset Game key on the table. | `createResetKey`, `KEY`, `#reset` | `resetGame`, "red key", "Reset Game key" |
 | **Footer** | Can't be seen. It only keeps the scene off the edges of the screen. | `footer` | — |
 
@@ -139,9 +139,10 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 | --- | --- | --- | --- |
 | **Help** | The How To Play dialog. | `#help`, `seenHelp` | "How To Play", "How to play" |
 | **Example** | The board picture of January 1's solution #001, or of July 1 on January 1. | `#example`, `#example-board`, `drawExample` | — |
-| **Pointer** | The arrow or finger that drags the red piece in. | `.pointer` | — |
+| **Example calendar** | The empty board under the example's pieces, with every month and day. | `#example-calendar` | — |
+| **Pointer** | The arrow that drags the red piece in, or a finger on touchscreens. | `.pointer` | `.cursor`, `.finger` |
 | **Turns** | The pictures of the tools, with their keys. | `.turns` | — |
-| **Shortcuts** | The rest of the keyboard keys. | `.shortcuts` | `#keys` (all the keys, for screen readers) |
+| **Shortcuts** | The rest of the keyboard keys. Touchscreens don't show any. | `.shortcuts` | `#keys` (all the keys, for screen readers) |
 
 ### Results
 
@@ -191,7 +192,10 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Pager** | The month's name, with an arrow on either side. | `.pager`, `#history-back`, `#history-next` | `.month-title`, `#history-name`, `turnMonth` |
 | **Month** | The grid of days. | `.month`, `#history-month`, `drawMonth` | `grid` |
 | **Day**, or **day cell** | One day in the grid. | `#history-month button` | "day buttons", "the cell", "calendar page" |
-| **Key** | The bubble that explains the days' looks. | `#month-key`, `showKey` | `#month-looks`, "bubble" |
+| **Today** | The day with its number in a circle. | `.today`, `Dates.today` | "today's circle" |
+| **Playing** | The day with a border, whose puzzle is open. | `.playing` | "the day being played" |
+| **Today button** | Goes to today's month. It's only there in other months. | `#go-today`, `goToToday` | — |
+| **Key** | The bubble that explains today, playing and the days' looks. | `#month-key`, `showKey` | `#month-looks`, "bubble" |
 | **Key button** | The question mark that opens it. | `#key-open` | "question mark" |
 | **Note** | The line under the days. | `#history-note` | — |
 | **Wave** | The shimmer over the days and stats while they load. | `wave`, `.loading` | `isWaiting`, "blank" |
@@ -201,13 +205,15 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Day page** | Everything about the picked day. | `#history-day`, `.on-day`, `openDay` | "the day's page", "A day in the profile", `turnPage` |
+| **Picked day** | The day it's about. | `historyDay` | `.current`, "the day that was open" |
+| **Back button** | Goes back to profile main. | `#day-back` | — |
 | **Day rows** | Best time (no hints) and Found for this date. | `#day-best`, `#day-found` | `.results-rows` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
 | **Badge** | The small square beside its number, with the looks of a day. | `#day-badge`, `Records.lookOfSolution` | — |
 | **Dots** | Which solution is on show. | `#day-dots` | Words, such as 2 of 9, for more than `MOST_DOTS` |
 
-**Looks**, for a day or a badge
+**Looks**, for a day or a badge, from `Records.lookOfDay` and `Records.lookOfSolution`
 
 | Term | How it looks | What it means | Other names |
 | --- | --- | --- | --- |
@@ -252,22 +258,24 @@ Say which one you mean.
 | **Board** | The 3D board; a board picture (`.board`); a solution saved as text (`board` in account.js) |
 | **Calendar** | The month of days in the profile and library; the puzzle's board, in puzzle.js, shapes.js and the help |
 | **Cell** | A day in the calendar; a square of the board; one block of a piece |
+| **Current** | The picked day in the calendar, and the dot of the solution on show (both `.current`); the streak that's still going ("Current streak") |
 | **Day** | A day in any year; a day's button in the calendar; a game for one date (`Store.day`) |
 | **Done**, **solved**, **beaten** | All mean solved: `done` for the game, `'solved'` for the screen, `beaten` for a day |
 | **First** | The first solve of a date (`first`); solution #001 (`first` in rules.js) |
 | **Hint** | The hint button; a tooltip in the admin panels (`hint`) |
 | **History** | What an account has saved; its results only (`history` in calendars.js); parts of the profile and calendar (`history-…` ids) |
 | **Hover** | A held piece over the board; the pieces on the intro; the mouse over a button |
-| **Key** | The calendar's key; the Reset key; a date (`state.key`); a keyboard key (`#keys`) |
+| **Key** | The calendar's key; the Reset key; a date (`state.key`); a keyboard key (`#keys`, `.keys`) |
+| **Lift** | Starting to drag a piece (`lift`); holding a piece with the keyboard, in the help |
 | **Page** | The web page (`--page`); the day page; the look of a solved day (`--page-color`) |
 | **Place** | Putting a piece down (`place` in moves.js); where a piece belongs (`placesFor`) |
+| **Playing** | Being on the play screen (`state.playing`, `.tools.playing`); the calendar's day whose puzzle is open (`.playing`), even from the intro |
 | **Results** | The dialog; the account's records (`Account.results`); the rows on the day page (`.results-rows`) |
 | **Row** | The waiting pieces; a line of a dialog (`.results-rows`); a line of the board (`ROW_LENGTHS`) |
 | **Spin** | The player turning the intro; a date tile turning in the celebration (`tile.spin`) |
 | **Stage** | Where the selected piece lies; a set of animations (`createStage` in profileMotion.js) |
 | **Stats** | The profile's cards (`#history-stats`); the statistics dialog (`#stats`) |
 | **Title** | "Blockdays" on the splash; the whole splash, in comments; the heading of a dialog; the calendar's month (`.month-title`) |
-| **Tool** | A button under the row (`.tool`); an admin panel, in comments |
-| **Turn** | Rotating a piece; going to another month, day page or solution (`turnMonth`, `turnPage`, `turnSolution`) |
+| **Turn** | Rotating a piece; rotating or flipping one (`TURNS`, `.turns`); going to another month, day page or solution (`turnMonth`, `turnPage`, `turnSolution`) |
 | **View** | The whole scene (`view` in game.js, moves.js and input.js); only the camera (`view` in scene.js, motion.js and resetKey.js) |
 | **Wave** | The shimmer while the days load; the days turning to another month, one after another (`wave` in profileMotion.js) |
