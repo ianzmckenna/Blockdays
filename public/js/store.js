@@ -9,7 +9,8 @@
 // signedOut = whether the player was signed out when that was last known, or null if it never was
 //
 // While the player is signed out, new solves are kept apart in `visit`, which has the same days, found, and
-// pending. The browser drops it when the tab is closed. Signing in before then moves it in with the rest.
+// pending, and solves = [{ dateKey, solvedOn, hints }], for the calendar.
+// The browser drops it when the tab is closed. Signing in before then moves it in with the rest.
 //
 // Other tabs save to the same place, so every change starts from what's saved there now.
 const Store = (() => {
@@ -21,8 +22,9 @@ const Store = (() => {
     try { globalThis[storage].setItem(KEY, JSON.stringify(value)); return true; } catch { return false; } // Play on without saving.
   };
   const noSolves = () => ({ days: {}, found: {}, pending: [] });
+  const noVisit = () => ({ ...noSolves(), solves: [] });
   let data = read('localStorage', { ...noSolves(), seenHelp: false, signedOut: null });
-  let visit = read('sessionStorage', noSolves());
+  let visit = read('sessionStorage', noVisit());
 
   let isSaved = true; // whether the last change could be saved. If not, this tab knows more than the browser does.
   function refresh() {
@@ -70,7 +72,7 @@ const Store = (() => {
     });
     // If that couldn't be saved, the tab still has them after a refresh.
     if (value || !isSaved) return;
-    visit = noSolves();
+    visit = noVisit();
     write('sessionStorage', visit);
   }
 
@@ -124,6 +126,11 @@ const Store = (() => {
     });
   }
 
+  // A solve made without an account, for the calendar.
+  function addSolve(solve) {
+    change(() => { visit.solves.push(solve); });
+  }
+
   // The day's result is a solve of its own, even if the same board was already found with hints.
   const sameSolve = (a, b) => a.key === b.key && a.board === b.board && Boolean(a.daily) === Boolean(b.daily) && a.uid === b.uid;
   function addTo(solves, solve) {
@@ -150,9 +157,10 @@ const Store = (() => {
   }
 
   return {
-    keyFor, dateFor, today, shift, lastDate, streaks, addSolution, queue, unqueue, pending, setDay, setSignedOut, refresh,
+    keyFor, dateFor, today, shift, lastDate, streaks, addSolution, addSolve, queue, unqueue, pending, setDay, setSignedOut, refresh,
     day: (key) => visit.days[key] ?? data.days[key],
     foundCount: (key) => allFound(key.slice(5)).length,
+    get solves() { return visit.solves; },
     get signedOut() { return data.signedOut; },
     get seenHelp() { return data.seenHelp; },
     set seenHelp(value) { change(() => { data.seenHelp = value; }); },

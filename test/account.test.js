@@ -741,9 +741,36 @@ test('the library has the same days as the profile, but picking one plays it', a
   assert.ok(!page.$('history-month').children[19].ariaPressed);
 });
 
-test('while signed out, every day in the library looks unsolved, and can be played', async () => {
+for (const [name, date, solves, look] of [
+  ['with hints on another day', LIBRARY_DAY, [{ hints: 1 }], 'beaten'],
+  ['without hints on another day', LIBRARY_DAY, [{}], 'beaten hintless'],
+  ['with hints on the day', TODAY, [{ hints: 1 }], 'beaten on-time'],
+  ['with hints and then without on the day', TODAY, [{ hints: 1 }, {}], 'beaten hintless on-time starred'],
+]) {
+  test(`while signed out, a day solved ${name} looks like it in the library until the tab is closed`, async () => {
+    const page = await openPage({ date });
+    for (const [i, solve] of solves.entries()) await page.play(i, solve);
+    const day = Number(date.slice(8));
+    await openLibrary(page);
+    assert.equal(looks(page, day), look);
+    assert.equal(looks(page, 5), '');
+    assert.equal(page.$('key-open').hidden, false);
+    assert.equal(page.$('history-month').classList.contains('loading'), false);
+    const refreshed = await openPage({ date, before: page });
+    await openLibrary(refreshed);
+    assert.equal(looks(refreshed, day), look, 'after a refresh');
+    const { localStorage } = page.storages;
+    const inNewTab = await openPage({ date, before: { server: page.server, storages: { ...(await openPage({ date })).storages, localStorage } } });
+    await openLibrary(inNewTab);
+    assert.ok(isUnsolved(inNewTab));
+  });
+}
+
+test('while signed out, unfinished puzzles look unsolved in the library, and any day can be played', async () => {
   const page = await openPage({ date: TODAY });
-  await page.play(0);
+  const [{ o, at }] = page.Puzzle.locate(page.Puzzle.listSolutions(11, 22)[0]);
+  page.state.game.pieces[0].o = o;
+  page.moves.put(0, at);
   await openLibrary(page);
   assert.ok(isUnsolved(page));
   page.$('history-back').click();
@@ -752,16 +779,22 @@ test('while signed out, every day in the library looks unsolved, and can be play
   assert.deepEqual(page.played, ['2026-11-03']);
 });
 
-test('signing out while the library is open makes its days look unsolved', async () => {
-  const page = await openSignedIn();
+test('signing in and out while the library is open goes between the session’s days and the account’s', async () => {
+  const page = await openPage({ date: TODAY });
+  addResult(page, '2025-12-03');
   await page.play(0);
   await openLibrary(page);
-  assert.ok(!isUnsolved(page));
+  assert.equal(looks(page, 22), 'beaten hintless on-time starred');
+  assert.equal(looks(page, 3), '');
+  await page.server.signIn('ann');
+  assert.equal(looks(page, 22), 'beaten hintless on-time starred');
+  assert.equal(looks(page, 3), 'beaten hintless on-time starred');
   await page.server.signIn(null);
   assert.ok(isUnsolved(page));
   assert.equal(page.$('library').open, true);
-  await page.server.signIn('ann');
-  assert.equal(looks(page, 22), 'beaten hintless on-time starred');
+  await page.play(1, { hints: 1 });
+  await openLibrary(page);
+  assert.equal(looks(page, 22), 'beaten on-time');
 });
 
 test('the library looks like it does while signed out until its days have loaded, or if they can’t be', async () => {
