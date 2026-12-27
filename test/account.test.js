@@ -852,7 +852,8 @@ test('the library has the same days as the profile, but picking one plays it', a
 
   // The same day in the profile opens its page, and doesn't look picked in the library afterwards.
   await openDay(page, LIBRARY_DAY.slice(5));
-  assert.equal(page.$('day-name').textContent, 'December 20');
+  assert.equal(page.$('day-name-text').textContent, 'December 20');
+  assert.equal(page.$('day-name-text').dataset.short, 'Dec 20');
   assert.equal(page.$('profile').open, true);
   assert.equal(page.played.length, 1);
   await openLibrary(page);

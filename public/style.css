@@ -639,6 +639,31 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 /* The day picked in the profile, which takes the profile's place. */
 #day-back { position: absolute; top: 12px; left: 12px; } /* mirrors the close button */
 #profile:not(.on-day) .history-day, #profile.on-day .profile-main { display: none; }
+/* The day's name is on one line, with a short month, such as Sep 30, if the whole one doesn't fit. Only the first line
+   shows. The whole name is on it, unless it's too wide to go beside the empty item in front, and wraps. The short one is
+   always as far above the whole one as that item is high, so then it's the one on the first line. */
+#day-name {
+  --drop: 2em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
+  justify-content: center;
+  height: 1.3em; /* a line, and some room for the ends of letters such as y */
+  margin-bottom: calc(16px - 0.2em);
+  overflow: hidden;
+  white-space: nowrap;
+}
+#day-name::before { content: ''; height: var(--drop); }
+#day-name-text { position: relative; flex: none; }
+#day-name-text::before {
+  content: attr(data-short);
+  content: attr(data-short) / ''; /* Screen readers only get the whole name. */
+  position: absolute;
+  top: calc(-1 * var(--drop));
+  left: 50%;
+  transform: translateX(-50%);
+}
 /* While one turns into the other, profileMotion.js puts copies of them over the dialog. */
 #profile.moving { overflow: hidden; }
 #profile.moving .close { z-index: 2; }
