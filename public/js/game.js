@@ -9,8 +9,8 @@
   const parts = [
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Store, () => Account,
-    () => Rules, () => Page, () => Board, () => createDialogs, () => createResults, () => createLibrary,
-    () => createProfileMotion, () => createProfile, () => createMoves, () => createInput,
+    () => Rules, () => Page, () => Board, () => createDialogs, () => createResults, () => createCalendar,
+    () => createLibrary, () => createProfileMotion, () => createProfile, () => createMoves, () => createInput,
   ];
   try {
     parts.forEach((part) => part());
@@ -78,9 +78,11 @@
 
   // --- Parts --------------------------------------------------------------------------------------
   const dialogs = createDialogs(timer);
-  const profile = createProfile(state, dialogs);
+  const motion = createProfileMotion();
+  const calendar = createCalendar(motion);
+  const profile = createProfile(state, dialogs, calendar, motion);
   const results = createResults(state, dialogs, profile);
-  const library = createLibrary(state, dialogs, (key) => {
+  const library = createLibrary(state, dialogs, calendar, (key) => {
     load(key);
     start();
   });

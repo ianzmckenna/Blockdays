@@ -102,16 +102,6 @@ test('lastDate falls back to the last time the day came around', () => {
   assert.equal(Store.lastDate('02-29'), '2024-02-29');
 });
 
-test('progress counts every year, and solved beats started', () => {
-  const Store = openStore({ days: {
-    '2025-07-04': solvedOn('2025-07-04'), '2026-07-04': started, '2026-07-05': started, '2026-07-06': untouched,
-  } });
-  assert.equal(Store.progress('07-04'), 'solved');
-  assert.equal(Store.progress('07-05'), 'started');
-  assert.equal(Store.progress('07-06'), '');
-  assert.equal(Store.progress('07-07'), '');
-});
-
 test('streaks run up to today', () => {
   const Store = openStore();
   assert.deepEqual(Store.streaks(new Set()), { streak: 0, longest: 0 });
@@ -181,7 +171,8 @@ const solveToday = (Store) => {
   Store.queue({ key: '2026-12-22', board: 'a', daily: true });
   Store.setDay('2026-12-22', solvedOn('2026-12-22'));
 };
-const everything = (Store) => [Boolean(Store.day('2026-12-22')?.first), Store.foundCount('2026-12-22'), Store.pending().length, Store.progress('12-22')];
+const progress = (Store, key) => (Store.day(key)?.first ? 'solved' : Store.day(key)?.order.length ? 'started' : '');
+const everything = (Store) => [Boolean(Store.day('2026-12-22')?.first), Store.foundCount('2026-12-22'), Store.pending().length, progress(Store, '2026-12-22')];
 
 test('a solve made while signed out lasts until the tab is closed', () => {
   const Store = openStore();
@@ -224,7 +215,7 @@ test('solves saved before signed-out ones were dropped are still there', () => {
   Store.setSignedOut(true);
   Store.setDay('2026-12-20', solvedOn('2026-12-20'));
   const reopened = reopenInNewTab();
-  assert.equal(reopened.progress('12-20'), 'solved');
+  assert.equal(progress(reopened, '2026-12-20'), 'solved');
   assert.equal(reopened.foundCount('2026-12-20'), 1);
   assert.equal(reopened.pending().length, 1);
 });
@@ -257,10 +248,10 @@ test('an unfinished replay outlasts the signed-out solve before it', () => {
   Store.setSignedOut(true);
   solveToday(Store);
   Store.setDay('2026-12-22', { ...started, first: solvedOn('2026-12-22').first });
-  assert.equal(reopenStore().progress('12-22'), 'solved', 'after a refresh');
+  assert.equal(progress(reopenStore(), '2026-12-22'), 'solved', 'after a refresh');
   const reopened = reopenInNewTab();
   assert.deepEqual(reopened.day('2026-12-22'), started);
-  assert.equal(reopened.progress('12-22'), 'started');
+  assert.equal(progress(reopened, '2026-12-22'), 'started');
 });
 
 test('a signed-out replay of a date that was kept leaves only the earlier solve', () => {
@@ -288,7 +279,7 @@ test('tabs keep each other’s solves', () => {
   assert.deepEqual(everything(reopenStore()), [true, 1, 1, 'solved']);
   // An old copy of the same date doesn't undo the solve either.
   two.setDay('2026-12-22', started);
-  assert.equal(reopenStore().progress('12-22'), 'solved');
+  assert.equal(progress(reopenStore(), '2026-12-22'), 'solved');
 });
 
 test('a solve that was uploaded in one tab doesn’t come back from another', () => {

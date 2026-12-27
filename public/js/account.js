@@ -223,6 +223,8 @@ const Account = (() => {
     onChange: (listener) => listeners.push(listener),
     get state() { return state; },
     get user() { return user; },
+    // Until it's connected, a player who was signed in the last time most likely still is.
+    get isSignedIn() { return Boolean(user) || (state === 'loading' && Store.signedOut === false); },
     get uploaded() { return uploaded; },
   };
 })();

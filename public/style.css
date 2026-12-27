@@ -20,7 +20,6 @@
 @property --soft { syntax: '<color>'; inherits: true; initial-value: #f4f4f4; }
 @property --hover { syntax: '<color>'; inherits: true; initial-value: rgb(0 0 0 / 0.07); }
 @property --tool-hover { syntax: '<color>'; inherits: true; initial-value: #ededed; }
-@property --started { syntax: '<color>'; inherits: true; initial-value: #dfeaf5; }
 @property --beaten { syntax: '<color>'; inherits: true; initial-value: #fdf0bd; }
 @property --hint { syntax: '<color>'; inherits: true; initial-value: #ffec9e; }
 @property --hint-hover { syntax: '<color>'; inherits: true; initial-value: #ffe278; }
@@ -36,7 +35,7 @@
   --fade: 0.4s; /* how long switching themes takes */
   --darkness: 0; /* 1 in the dark theme. rendering.js follows it, to fade along with the page. */
   transition: var(--fade);
-  transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --soft, --hover, --tool-hover, --started, --beaten,
+  transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --soft, --hover, --tool-hover, --beaten,
     --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line; /* "all" would leave variables out. */
   --page: #fcfcfc;
   --card: #fff; /* dialogs and buttons */
@@ -48,7 +47,6 @@
   --soft: #f4f4f4;
   --hover: rgb(0 0 0 / 0.07);
   --tool-hover: #ededed;
-  --started: #dfeaf5;
   --beaten: #fdf0bd;
   --hint: #ffec9e;
   --hint-hover: #ffe278;
@@ -76,7 +74,6 @@
   --soft: #34353a;
   --hover: rgb(255 255 255 / 0.1);
   --tool-hover: #3b3c41;
-  --started: #34506b;
   --beaten: #a39052;
   --hint: var(--yellow);
   --hint-hover: #f9da70;
@@ -487,7 +484,6 @@ kbd {
 /* The day picked in the profile, which takes the profile's place. */
 #day-back { position: absolute; top: 12px; left: 12px; } /* mirrors the close button */
 #profile:not(.on-day) .history-day, #profile.on-day .profile-main { display: none; }
-#history-month .current:not(:focus-visible) { box-shadow: none; }
 /* While one turns into the other, profileMotion.js puts copies of them over the dialog. */
 #profile.moving { overflow: hidden; }
 #profile.moving .close { z-index: 2; }
@@ -561,10 +557,8 @@ label.setting { cursor: pointer; }
   font-family: var(--label);
   font-size: 15px;
 }
-.month button.started { background: var(--started); border-color: var(--started); }
-.month button.solved { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
-.month button.current { box-shadow: 0 0 0 2px var(--ink); }
-/* In the profile, a day is a calendar page: brighter without hints, with tabs if it was solved on the day itself,
+.month .current:focus-visible { box-shadow: 0 0 0 2px var(--ink); } /* the day that was open in the profile */
+/* A solved day is a calendar page: brighter without hints, with tabs if it was solved on the day itself,
    and a star if one solution was both. The key and the solutions' badges have the same pages. */
 #history-month { margin-top: 18px; } /* leaves the tabs behind the bubble, once it's open */
 #history-month button { transition: background-color 0.2s, border-color 0.2s; } /* for solves that load late */
