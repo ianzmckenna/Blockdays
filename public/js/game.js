@@ -114,7 +114,7 @@
     $('date').textContent = long;
     $('splash-date').textContent = long;
     $('splash-number').textContent = `No. ${Store.numberFor(state.key)}`;
-    $('play').textContent = state.game.done ? 'See Puzzle' : state.game.order.length ? 'Continue' : 'Play';
+    $('play').textContent = state.game.done ? 'Admire' : state.game.order.length ? 'Continue' : 'Play';
     timer.tick();
   }
 
