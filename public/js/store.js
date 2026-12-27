@@ -73,11 +73,15 @@ const Store = (() => {
   // What was solved with an account leaves the browser once that player signs out, so that it isn't there for the
   // next one. The account has it. Solves that still have to be sent stay in `pending` until that player is back.
   function forgetOthers(uid) {
-    for (const [key, { first }] of Object.entries(data.days)) {
-      if (!first?.uid || first.uid === uid) continue;
-      delete data.days[key];
-      const dayKey = Dates.dayOf(key);
-      if (!Object.keys(data.days).some((other) => Dates.dayOf(other) === dayKey)) delete data.found[dayKey];
+    // This visit has some too, if they couldn't be saved with the rest.
+    for (const kept of [data, visit]) {
+      const { days, found, solves } = kept;
+      const theirs = Object.keys(days).filter((key) => days[key].first?.uid && days[key].first.uid !== uid);
+      for (const key of theirs) delete days[key];
+      if (solves) kept.solves = solves.filter(({ dateKey }) => !theirs.includes(dateKey));
+      // It isn't known who found which solution, so a day keeps them all while anyone else's solve of it is here.
+      const solved = Object.keys(days).filter((key) => days[key].first).map(Dates.dayOf);
+      for (const dayKey of theirs.map(Dates.dayOf)) if (!solved.includes(dayKey)) delete found[dayKey];
     }
   }
 
