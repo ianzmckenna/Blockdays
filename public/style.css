@@ -553,11 +553,11 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 
 #results-title { margin-bottom: 4px; } /* keeps the date right below it */
 .results-date { margin: 0; color: var(--muted); font-size: 17px; text-align: center; }
-.solve { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0; }
-.solve .board { --cell: 30px; }
+.solve { --cell: 30px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0; }
+.solve .board { --cell: inherit; }
 .solve-text { display: grid; justify-items: end; }
-.solve-text p { margin: 0; color: var(--muted); font-size: 15px; }
-.solve-text strong { font: 700 48px/1.05 var(--display); }
+.solve-text p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.2; }
+.solve-text strong { font: 700 48px/1.05 var(--label); }
 .solve-text .badge { --size: 40px; margin-top: 10px; }
 .order-name { margin: 0 0 7px; color: var(--muted); font-size: 13.5px; line-height: 1.25; }
 #results .found-cards { margin: 18px 0 14px; }
@@ -931,7 +931,10 @@ label.setting { cursor: pointer; }
 
 @media (max-width: 480px) {
   dialog { padding: 26px 22px 24px; }
-  .solve .board { --cell: clamp(12px, (100vw - 218px) / 8, 26px); } /* leaves room beside it for the time */
+  .solve { --cell: clamp(12px, (100vw - 218px) / 8, 26px); } /* leaves room beside the board for the number */
+  /* These shrink with the board, for the text to never be taller than it. */
+  .solve-text strong { font-size: min(40px, 2.8 * var(--cell)); }
+  .solve-text .badge { --size: min(34px, 2.7 * var(--cell)); margin-top: min(8px, 0.6 * var(--cell)); }
   .stat-cards div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; }
   .found-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } /* room for the bar */
   .found-cards div { align-items: stretch; padding-inline: 12px; }
