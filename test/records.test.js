@@ -22,6 +22,15 @@ test('older records are on time by when they were saved', () => {
   assert.ok(!Records.isOnTime({ dateKey: KEY }));
 });
 
+test('when a puzzle was solved only has the moment if it was saved on the same date', () => {
+  const saved = new Date(2026, 11, 25, 8, 14);
+  const completedAt = { toDate: () => saved };
+  assert.deepEqual(Records.whenSolved({ ...later, completedAt }), { on: '2026-12-25', at: saved });
+  assert.deepEqual(Records.whenSolved({ ...onTheDay, completedAt }), { on: KEY, at: null });
+  assert.deepEqual(Records.whenSolved({ dateKey: KEY, completedAt }), { on: '2026-12-25', at: saved });
+  assert.deepEqual(Records.whenSolved({ dateKey: KEY, completedAt }, true), { on: KEY, at: null });
+});
+
 test('the best time is in seconds, and leaves out records without one', () => {
   assert.equal(Records.bestTime([{ durationMs: 90000 }, { durationMs: 61500 }, {}, { durationMs: 0 }]), 61.5);
   assert.equal(Records.bestTime([{}]), null);
