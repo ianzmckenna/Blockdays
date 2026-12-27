@@ -282,8 +282,9 @@ function createProfile(state, dialogs, calendar, motion) {
   }
 
   function turnSolution(by) {
+    const from = solutions[shown];
     shown = (shown + by + solutions.length) % solutions.length;
-    drawDay();
+    motion.turnSolution(by, locate(from.owners), locate(solutions[shown].owners), drawDay);
   }
 
   function drawAccount() {
