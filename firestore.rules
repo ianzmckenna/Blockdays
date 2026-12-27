@@ -18,11 +18,23 @@ service cloud.firestore {
       return value is string && value.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
     }
 
-    // One character per cell: piece id 0-7, or "." for a blocked date cell.
-    // Keep in sync with toBoard in public/js/account.js
-    function validBoard(value) {
-      return value is string
-        && value.matches('^[0-7.]{6}/[0-7.]{6}/([0-7.]{7}/){4}[0-7.]{3}$');
+    // A real date that has begun somewhere in the world. Clocks are at most 14 hours ahead of UTC.
+    // Solves can arrive long after their date, since they wait while there's no connection.
+    function validPastDate(value) {
+      let month = int(value[5:7]);
+      let day = int(value[8:10]);
+      let date = timestamp.date(int(value[0:4]), month, day);
+      return validDateKey(value)
+        && date.month() == month
+        && date.day() == day
+        && date <= request.time + duration.value(14, 'h');
+    }
+
+    // Whether the solution generator has this board in its list for that day. Without the list, nothing
+    // for that day can be saved, so generate the lists before deploying these rules.
+    // Boards have to be written the way toBoard in public/js/account.js does.
+    function isSolution(puzzleDayKey, board) {
+      return board in get(/databases/$(database)/documents/puzzleSolutions/$(puzzleDayKey)/solutions/all).data.boards;
     }
 
     function validDailyResult(userId, dateKey) {
@@ -37,21 +49,18 @@ service cloud.firestore {
           'board'
         ])
         && request.resource.data.dateKey == dateKey
-        && validDateKey(request.resource.data.dateKey)
+        && validPastDate(dateKey)
+        && int(dateKey[0:4]) >= 2025 // the game's first year
+        && request.resource.data.completedAt == request.time
         && request.resource.data.durationMs is int
         && request.resource.data.durationMs >= 0
         && request.resource.data.durationMs <= 604800000
-        && request.resource.data.puzzleMonth is int
-        && request.resource.data.puzzleMonth >= 1
-        && request.resource.data.puzzleMonth <= 12
-        && request.resource.data.puzzleDay is int
-        && request.resource.data.puzzleDay >= 1
-        && request.resource.data.puzzleDay <= 31
+        && request.resource.data.puzzleMonth == int(dateKey[5:7])
+        && request.resource.data.puzzleDay == int(dateKey[8:10])
         && request.resource.data.timezone is string
         && request.resource.data.timezone.size() > 0
         && request.resource.data.timezone.size() <= 64
-        && (!('board' in request.resource.data)
-          || validBoard(request.resource.data.board));
+        && isSolution(dateKey[5:10], request.resource.data.board);
     }
 
     function validSolutionDiscovery(userId, puzzleDayKey, solutionId) {
@@ -67,10 +76,10 @@ service cloud.firestore {
           'solvedOn'
         ])
         && request.resource.data.puzzleDayKey == puzzleDayKey
-        && validBoard(request.resource.data.board)
         && solutionId == request.resource.data.board.replace('/', '~')
-        && request.resource.data.dateKey is string
-        && validDateKey(request.resource.data.dateKey)
+        && validPastDate(request.resource.data.dateKey)
+        && request.resource.data.dateKey[5:10] == puzzleDayKey
+        && request.resource.data.completedAt == request.time
         && request.resource.data.durationMs is int
         && request.resource.data.durationMs >= 0
         && request.resource.data.durationMs <= 604800000
@@ -79,7 +88,8 @@ service cloud.firestore {
             && request.resource.data.hints >= 1
             && request.resource.data.hints <= 999))
         && (!('solvedOn' in request.resource.data)
-          || validDateKey(request.resource.data.solvedOn));
+          || validPastDate(request.resource.data.solvedOn))
+        && isSolution(puzzleDayKey, request.resource.data.board);
     }
 
     match /users/{userId} {
@@ -99,11 +109,7 @@ service cloud.firestore {
       }
     }
 
-    match /puzzleSolutions/{puzzleDayKey} {
-      allow read: if validPuzzleDayKey(puzzleDayKey);
-      allow write: if false;
-    }
-
+    // This includes puzzleSolutions, which only the solution generator and these rules use.
     match /{document=**} {
       allow read, write: if false;
     }
