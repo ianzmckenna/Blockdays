@@ -139,10 +139,12 @@ function createProfileMotion() {
       Object.assign(day.face.style, { borderColor: 'transparent', backgroundColor: 'transparent' }); // The front has its color.
       move(day.face, { transform: way(`${place} scale(1)`, `translate(0px, 0px) scale(${1 / scale})`) }, duration);
       // The number is mostly gone before the page comes through, so that they're hardly on top of each other.
-      const fade = (element, start, end) => move(element, { opacity: way(1, 0) }, duration * (end - start),
-        { delay: duration * (opening ? start : 0.85 - end), easing: 'ease-in-out' });
-      fade(day.face, 0.05, 0.35);
-      fade(front, 0.15, 0.6);
+      // The window moves the most at the start, both ways. So the fades come early when opening, late when going back,
+      // and the window looks much the same at each size.
+      const fade = (element, [start, end]) => move(element, { opacity: way(1, 0) }, duration * (end - start),
+        { delay: duration * start, easing: 'ease-in-out' });
+      fade(day.face, opening ? [0.065, 0.158] : [0.5, 0.8]);
+      fade(front, opening ? [0.096, 0.304] : [0.25, 0.7]);
       const shadow = (strength) => `drop-shadow(0 2px 8px rgb(0 0 0 / ${strength}))`;
       const shadowDelay = opening ? 0 : duration * 0.7;
       move(lifted, { filter: way(shadow(0), shadow(0.3)) }, duration * 0.3, { delay: shadowDelay, easing: 'linear' });
