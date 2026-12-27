@@ -4,7 +4,8 @@
 // `calendar` is from calendars.js, and `motion` from profileMotion.js.
 function createProfile(state, dialogs, calendar, motion) {
   const { MONTHS, countSolutions, listSolutions, locate } = Puzzle;
-  const { $, add, clockText, solutionLabel, hintText, drawFigures } = Page;
+  const { $, add, clockText, solutionLabel, hintText, drawFigures, drawBadge } = Page;
+  const NBSP = '\u00a0'; // keeps words on the same line
   const MOST_DOTS = 8; // With more solutions than this, they're counted in words instead.
 
   // --- Signing in and saving ----------------------------------------------------------
@@ -77,7 +78,7 @@ function createProfile(state, dialogs, calendar, motion) {
   let historyDay = ''; // the day picked in the calendar, such as '12-22'
   let { uid } = SavedHistory; // whose account this is from, which may be known before it's connected
   let accountState = ''; // Account.state, when that last changed
-  let solutions = null; // what the account has for that day, once loaded: { number, owners, time, hints, look }
+  let solutions = null; // what the account has for that day, once loaded: { number, owners, time, hints, when, look }
   let solutionsProblem = false;
   let shown = 0; // which of them is on show
   let scrolled = 0; // how far down the profile was when a day was picked
@@ -158,7 +159,7 @@ function createProfile(state, dialogs, calendar, motion) {
 
   function playerStatus() {
     const { player } = SavedHistory;
-    if (!player) return '\u00a0'; // keeps its line
+    if (!player) return NBSP; // keeps its line
     if (calendar.hasProblem) return 'Your history couldn’t be loaded.';
     return player.email || 'Signed in with Google';
   }
@@ -233,6 +234,7 @@ function createProfile(state, dialogs, calendar, motion) {
         owners,
         time: best ?? (first.durationMs / 1000 || 0),
         hints,
+        when: Records.whenSolved(first, wins.includes(first)),
         look: Records.lookOfSolution(hints, wins.length > 0 || found.some(Records.isOnTime)),
       };
     }).filter(({ number }) => number).sort((a, b) => b.look.includes('starred') - a.look.includes('starred'));
@@ -261,7 +263,8 @@ function createProfile(state, dialogs, calendar, motion) {
     const { month, day } = Dates.monthAndDay(historyDay);
     const total = countSolutions(month, day);
     const results = Records.onDay(SavedHistory.results, historyDay);
-    $('day-name').textContent = `${MONTHS[month]} ${day}`;
+    $('day-name-text').textContent = `${MONTHS[month]} ${day}`;
+    $('day-name-text').dataset.short = `${MONTHS[month].slice(0, 3)} ${day}`; // for when that doesn't fit: see style.css
     $('day-best').textContent = bestText(results);
     $('day-found').textContent = `${solutionsProblem ? '?' : solutions?.length ?? '…'} of ${total}`;
     $('day-bar').style.setProperty('--found', (solutions?.length ?? 0) / total);
@@ -291,19 +294,23 @@ function createProfile(state, dialogs, calendar, motion) {
     return results.length ? 'You solved this, but the solution wasn’t saved.' : 'No solutions yet.';
   }
 
-  function drawSolution({ number, owners, time, hints, look }, news) {
+  function drawSolution({ number, owners, time, hints, when, look }, news) {
     const count = solutions.length;
-    const label = `Solution ${solutionLabel(number)}`;
-    const timeText = clockText(time) + (hints ? ` (${hintText(hints)})` : '');
-    const badgeText = Records.LOOK_TEXTS[look].replace('s', 'S');
+    const dateText = when.on ? Dates.shortTextOf(when.on) : '';
+    const clock = when.at && Dates.clockOf(when.at);
     Board.draw($('day-board'), { ...Dates.monthAndDay(historyDay), placements: locate(owners) });
-    $('day-number').textContent = label;
-    $('day-badge').className = `badge ${look}`;
-    $('day-badge').ariaLabel = badgeText;
-    $('day-time').textContent = timeText;
+    $('day-number').textContent = solutionLabel(number);
+    const badgeText = drawBadge($('day-badge'), look);
+    $('day-time').textContent = clockText(time);
+    $('day-hints').textContent = hintText(hints).replace('no', 'No');
+    $('day-date').textContent = dateText;
+    $('day-solved').textContent = dateText && (clock ? `Solved${NBSP}@ ${clock}` : 'Solved');
     // The same for screen readers, in one go.
-    tell([news, count > 1 && `${shown + 1} of ${count}.`, `${label},`, `${timeText}.`, `${badgeText}.`]
-      .filter(Boolean).join(' '));
+    tell([
+      news, count > 1 && `${shown + 1} of ${count}.`, `Solution ${solutionLabel(number)},`,
+      `${clockText(time)}, ${hintText(hints)}.`,
+      dateText && `Solved ${dateText}${clock ? ` at ${clock}` : ''}.`, `${badgeText}.`,
+    ].filter(Boolean).join(' '));
 
     for (const id of ['solution-back', 'solution-next']) $(id).disabled = count < 2;
     $('day-dots').replaceChildren();

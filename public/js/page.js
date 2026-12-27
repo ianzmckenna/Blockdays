@@ -51,5 +51,13 @@ const Page = (() => {
     }
   }
 
-  return { $, isDialogOpen, add, paint, clockText, solutionLabel, hintText, untilTomorrow, drawFigures };
+  // Gives a solution's badge one of the looks from Records, and returns that in words.
+  function drawBadge(badge, look) {
+    const text = Records.LOOK_TEXTS[look].replace('s', 'S');
+    badge.className = `badge ${look}`;
+    badge.ariaLabel = text;
+    return text;
+  }
+
+  return { $, isDialogOpen, add, paint, clockText, solutionLabel, hintText, untilTomorrow, drawFigures, drawBadge };
 })();

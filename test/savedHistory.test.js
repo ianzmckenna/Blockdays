@@ -498,5 +498,5 @@ test('an unsent solve doesn’t change how a solution was first found', async ()
   page.$('history-month').children[21].click();
   await settle();
   assert.match(page.$('day-found').textContent, /^1 of /);
-  assert.match(page.$('day-time').textContent, /hint/);
+  assert.match(page.$('day-hints').textContent, /^2 hints$/);
 });
