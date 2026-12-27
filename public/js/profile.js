@@ -257,7 +257,8 @@ function createProfile(state, dialogs, calendar, motion) {
     const { month, day } = Dates.monthAndDay(historyDay);
     const total = countSolutions(month, day);
     const results = Records.onDay(calendar.history, historyDay);
-    $('day-name').textContent = `${MONTHS[month]} ${day}`;
+    $('day-name-text').textContent = `${MONTHS[month]} ${day}`;
+    $('day-name-text').dataset.short = `${MONTHS[month].slice(0, 3)} ${day}`; // for when that doesn't fit: see style.css
     $('day-best').textContent = bestText(results);
     $('day-found').textContent = `${solutionsProblem ? '?' : solutions?.length ?? '…'} of ${total}`;
     $('day-bar').style.setProperty('--found', (solutions?.length ?? 0) / total);
