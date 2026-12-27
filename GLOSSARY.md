@@ -24,7 +24,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Square** | One of the board's 43 places: 12 months and 31 days. | `Puzzle.squares` | `cell`, `cells`, `cellLabel` |
 | **Piece** | One of the eight blocks. | `PIECES` | `actor` (a piece or a date tile that moves), `shapes` |
 | **Date tiles** | The two dark tiles that cover the date being played. | `tiles`, `.date-tile` | `dateSquares`, `buildBlockedGeometry`, "blocked date", "blocked squares" |
-| **Solution** | An arrangement of all eight pieces that solves a day. | `listSolutions`, `solutions` | `owners`, `owner`, `board`, `found`, `discoveries`, `solutionDiscoveries`, `answer`, "arrangement" |
+| **Solution** | An arrangement of all eight pieces that solves a day. | `listSolutions`, `solutions` | `owners`, `owner`, `board`, `found`, `discoveries`, `solutionDiscoveries`, `answer` |
 | **Solve** | One time that a player finished a puzzle. | `addSolve`, `pending` | `record`, `first`, "completion", "attempts" |
 | **Result** | The account's record of a player's first solve of a puzzle on its own day, without hints. | `dailyResults`, `Account.results` | `history`, `daily`, `wins`, "the day's result" |
 | **History** | Everything an account has saved. | `loadHistory`, `#history` | "past solves", "player history" |
@@ -63,6 +63,7 @@ The first screen: the pieces hover over the board, and the splash is beside or b
 | **Library button** | Opens the library. | `#splash-library` | — |
 | **Splash date** | The date to play. | `#splash-date` | — |
 | **Puzzle number** | The day of the year, such as No. 356, not counting February 29, which is No. 366. | `#splash-number` | `Dates.numberFor` |
+| **June 31** | How the pieces over the board are arranged: for a date that doesn't exist, so they never give one away. | `JUNE_31` | — |
 | **Sway** | The board slowly turning by itself. | `swayAngle`, `swayed` | `liveliness`, `lively` |
 | **Bob** | The pieces going up and down. | `bobHeight`, `bobbed` | "hovering" |
 | **Spin** | The player turning the board, by a drag or a flick. | `SPIN`, `spinBy` | `flickSpin`, `yaw`, "turned the opening screen" |
@@ -211,7 +212,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Day rows** | Best time (no hints) and Found for this date. | `#day-best`, `#day-found` | `.results-rows` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
-| **Badge** | The small square beside its number, with the looks of a day. | `#day-badge`, `Records.lookOfSolution` | — |
+| **Badge** | The small square beside its number, with the looks of a day. It's empty for a solution found with hints on another day. | `#day-badge`, `Records.lookOfSolution` | — |
 | **Dots** | Which solution is on show. | `#day-dots` | Words, such as 2 of 9, for more than `MOST_DOTS` |
 
 **Looks**, for a day or a badge, from `Records.lookOfDay` and `Records.lookOfSolution`
@@ -271,6 +272,7 @@ Say which one you mean.
 | **Page** | The web page (`--page`); the day page; the look of a solved day (`--page-color`) |
 | **Place** | Putting a piece down (`place` in moves.js); where a piece belongs (`placesFor`) |
 | **Playing** | Being on the play screen (`state.playing`, `.tools.playing`); the calendar's day whose puzzle is open (`.playing`), even from the intro |
+| **Record** | What's saved about a solve (`Records`); saving one (`Account.record`); a best time or streak, in Settings and the README |
 | **Results** | The dialog; the account's records (`Account.results`); the rows on the day page (`.results-rows`) |
 | **Row** | The waiting pieces; a line of a dialog (`.results-rows`); a line of the board (`ROW_LENGTHS`) |
 | **Spin** | The player turning the intro; a date tile turning in the celebration (`tile.spin`) |
