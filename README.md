@@ -40,9 +40,10 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 - A solution first found with hints stays marked that way, even if it's found again without any.
 - Each solution has the date it was solved on the player's device, which decides the badge.
 - Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or records.
-- Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`.
+- Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`. They only accept boards that are in the [generated lists of solutions](#solution-history-data), so those have to be there first.
 - Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account.
 - When players share a browser, each solve only goes to the account it was made with, or else to the first one that signs in.
+- Signing out takes the account's solves out of the browser, and off the board. Any that haven't been sent yet wait there for that player to sign in again.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
 ## Tests
@@ -112,11 +113,13 @@ The scripts share names instead of importing them, so that the game opens from a
 
 Solutions are stored as board strings: one character per cell, with rows separated by `/`. A digit is the id of the piece covering that cell (see `SAVED_IDS` in [account.js](public/js/account.js)), and `.` is a blocked date cell. Records saved before this format hold a `canonicalKey` instead, which [account.js](public/js/account.js) converts when reading.
 
-The solution generator writes one metadata document per recurring puzzle day at `puzzleSolutions/{MM-DD}`. The game doesn't read it, since it counts solutions itself. The solutions themselves are a list of board strings in `puzzleSolutions/{MM-DD}/solutions/all`, which clients cannot read.
+The solution generator writes one metadata document per recurring puzzle day at `puzzleSolutions/{MM-DD}`. The solutions themselves are a list of board strings in `puzzleSolutions/{MM-DD}/solutions/all`. The game reads neither, since it finds solutions itself, and clients aren't allowed to. The lists are for [firestore.rules](firestore.rules), which refuse any board that isn't in its day's list. **Without a day's list, nothing can be saved for that day**, so after changing the pieces, the calendar, or how boards are written, generate the lists again before deploying the rules. The generator only writes to Firestore with `--upload`.
 
 Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record remains the immutable first completion time for that calendar year. A discovery that used hints also has their number, as `hints`. Later replay attempts can add unique discoveries without replacing that first time.
 
 ## Deploying to Firebase Hosting
+
+The `Content-Security-Policy` in [firebase.json](firebase.json) lists the only places the site can load things from. Anything new from another address has to be added there, including another `authDomain` in [account.js](public/js/account.js), under `frame-src`. It only applies once deployed, and not with `http-server`.
 
 This project is configured for Firebase Hosting. The repo already includes host config files: [firebase.json](firebase.json) and [.firebaserc](.firebaserc). There are two methods of deployment set up for this project:
 
