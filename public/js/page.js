@@ -40,7 +40,7 @@ const Page = (() => {
   function drawFigures(list, { solved, streak, longest, best }) {
     list.replaceChildren();
     for (const [label, value] of [
-      ['Solved', solved], ['Current streak', streak], ['Best time', best === null ? '—' : clockText(best)], ['Longest streak', longest],
+      ['Solved', solved], ['Current streak', streak], ['Best time', best === null ? '—' : clockText(best)], ['Best streak', longest],
     ]) {
       const box = add(list, 'div');
       add(box, 'dt', '', label);
