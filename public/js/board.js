@@ -3,7 +3,10 @@
 // The images are in pieces/, one for each theme. They're turned the way each piece is in Puzzle.PIECES.
 const Board = (() => {
   // The board is behind the pieces: see style.css.
-  const imagesOf = ({ name }) => ({ light: `pieces/${name.toLowerCase()}.png`, dark: `pieces/${name.toLowerCase()}-dark.png` });
+  function imagesOf(piece) {
+    const name = piece.name.toLowerCase();
+    return { light: `pieces/${name}.png`, dark: `pieces/${name}-dark.png` };
+  }
 
   // Fills in an element that has the class "board". `placements` has each piece's { o, at }, as in a saved game.
   // `labels` writes the date on its two tiles.

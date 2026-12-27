@@ -3,7 +3,10 @@ const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const Puzzle = require('../public/js/puzzle.js');
 
-const { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions, listSolutions, locate } = Puzzle;
+const {
+  MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered,
+  dateSquares, solve, countSolutions, listSolutions, locate,
+} = Puzzle;
 const upright = { turns: 0, flipped: false };
 const ORIENTATIONS = [false, true].flatMap((flipped) => [0, 1, 2, 3].map((turns) => ({ turns, flipped })));
 const labels = (indexes) => indexes.map((i) => squares[i].label);

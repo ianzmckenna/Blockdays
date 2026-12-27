@@ -10,12 +10,16 @@
 // - onChange: takes the values, and the names of the ones that were just changed. Returns a note to show under them.
 //
 // Call `draw` and `show` to start.
-function createAdminPanel({ title: heading, name: constant, defaults, saved: SAVED, sections, views: viewLabels, side, tip, onView, onChange }) {
+function createAdminPanel({
+  title: heading, name: constant, defaults, saved: SAVED, sections, views: viewLabels, side, tip, onView, onChange,
+}) {
   // Only what's been changed is saved, so everything else follows the code.
   const values = { ...defaults };
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED)) ?? {};
-    for (const name of Object.keys(defaults)) if (typeof saved[name] === typeof defaults[name]) values[name] = saved[name];
+    for (const name of Object.keys(defaults)) {
+      if (typeof saved[name] === typeof defaults[name]) values[name] = saved[name];
+    }
   } catch { /* Start from the code's values. */ }
 
   const add = (parent, tag, className = '', text = '') => {
@@ -72,8 +76,8 @@ function createAdminPanel({ title: heading, name: constant, defaults, saved: SAV
 
   const settings = add(panel, 'div', 'admin-settings');
   const rows = {};
-  for (const [title, fields] of sections) {
-    add(settings, 'h3', '', title);
+  for (const [sectionTitle, fields] of sections) {
+    add(settings, 'h3', '', sectionTitle);
     for (const [name, field] of Object.entries(fields)) rows[name] = makeRow(name, field);
   }
   const note = add(settings, 'p', 'admin-note');
@@ -106,7 +110,7 @@ function createAdminPanel({ title: heading, name: constant, defaults, saved: SAV
       slider.setAttribute('aria-label', label);
       const read = (element) => {
         if (element.value === '') return;
-        change({ [name]: Math.max(min, Math.min(max, Number(element.value))) / scale }, element);
+        change({ [name]: THREE.MathUtils.clamp(Number(element.value), min, max) / scale }, element);
       };
       slider.addEventListener('input', () => read(slider));
       number.addEventListener('input', () => read(number));
@@ -116,7 +120,7 @@ function createAdminPanel({ title: heading, name: constant, defaults, saved: SAV
     reset.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5"/></svg>';
     const original = isColor ? defaults[name] : `${Number((defaults[name] * scale).toFixed(2))}${unit}`;
     reset.title = `Reset to ${original}`;
-    reset.setAttribute('aria-label', `Reset ${title(name)} to ${original}`);
+    reset.setAttribute('aria-label', `Reset ${wordsOf(name)} to ${original}`);
     reset.addEventListener('click', () => change({ [name]: defaults[name] }));
     return {
       draw(typingIn) {
@@ -127,7 +131,8 @@ function createAdminPanel({ title: heading, name: constant, defaults, saved: SAV
       },
     };
   }
-  function title(name) {
+  // Such as "sun height" for sunHeight.
+  function wordsOf(name) {
     return name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
   }
 
@@ -146,7 +151,10 @@ function createAdminPanel({ title: heading, name: constant, defaults, saved: SAV
   });
   // Browsers only offer the clipboard to secure pages, which one opened over the network isn't.
   async function copyText(text) {
-    if (navigator.clipboard) return navigator.clipboard.writeText(text);
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
     const area = add(panel, 'textarea', 'admin-copying');
     area.value = text;
     area.readOnly = true;
@@ -160,7 +168,9 @@ function createAdminPanel({ title: heading, name: constant, defaults, saved: SAV
     .map(([name, value]) => `    ${name}: ${typeof value === 'string' ? `'${value}'` : value},\n`).join('')}  };`;
 
   function change(changes, typingIn) {
-    for (const [name, value] of Object.entries(changes)) values[name] = typeof value === 'number' ? Number(value.toFixed(4)) : value;
+    for (const [name, value] of Object.entries(changes)) {
+      values[name] = typeof value === 'number' ? Number(value.toFixed(4)) : value;
+    }
     const changed = Object.entries(values).filter(([name, value]) => value !== defaults[name]);
     try {
       localStorage.setItem(SAVED, JSON.stringify(Object.fromEntries(changed)));
@@ -175,4 +185,17 @@ function createAdminPanel({ title: heading, name: constant, defaults, saved: SAV
   }
 
   return { values, change, draw, show };
+}
+
+// Handles events on the scene before the game does, which would pick up pieces or spin the board. `handlers` has a
+// function for each type of event, for as long as `isActive` returns true.
+function takeOverScene(handlers, isActive) {
+  const canvas = document.getElementById('scene');
+  for (const [type, handle] of Object.entries(handlers)) {
+    addEventListener(type, (e) => {
+      if (e.target !== canvas || !isActive()) return;
+      e.stopPropagation();
+      handle(e);
+    }, true);
+  }
 }

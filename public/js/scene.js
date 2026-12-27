@@ -7,6 +7,7 @@
 // - motion.js: when and how the pieces move
 // - resetKey.js: the Reset Game key
 function createScene(canvas) {
+  const { clamp } = THREE.MathUtils;
   const SMOOTH = 1 / 60; // seconds between frames when the device keeps up
   const RESTFUL = 1 / 30; // the same for the opening screen while it's only swaying, to save the battery
   const REST_AFTER = 60; // seconds without a touch until the opening screen stops swaying, to save the battery
@@ -30,13 +31,14 @@ function createScene(canvas) {
     if (resting) starting = true;
     resting = false;
     if (running) return;
-    running = starting = true;
+    running = true;
+    starting = true;
     last = performance.now();
     requestAnimationFrame(frame);
   }
 
   // Whether anyone is likely to be looking at the opening screen, rather than at a dialog over it or away.
-  const isWatched = (now) => now - touched < REST_AFTER * 1000 && !document.querySelector('dialog[open]');
+  const isWatched = (now) => now - touched < REST_AFTER * 1000 && !Page.isDialogOpen();
   function stir() {
     touched = performance.now();
     if (!running && view.mode === 'intro' && !Settings.calm) wake();
@@ -46,34 +48,36 @@ function createScene(canvas) {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) stir(); });
 
-  // How many seconds to move things forward. This is the real time since the last frame, so
-  // animations take as long on a slow phone as on a fast one. A pause only counts as one long frame,
-  // so they pick up about where they were.
-  const secondsSince = (last, now) => Math.min(Math.max((now - last) / 1000, 0.001), LONGEST_FRAME);
-
   function frame(now) {
+    const gap = (now - last) / 1000;
     // Slightly early is close enough, since frames never come exactly on time.
-    if (resting && (now - last) / 1000 < RESTFUL - SMOOTH / 4) {
+    if (resting && gap < RESTFUL - SMOOTH / 4) {
       requestAnimationFrame(frame);
       return;
     }
-    const gap = (now - last) / 1000;
     if (!starting && gap <= LONGEST_FRAME) rendering.keepPace(gap, resting ? RESTFUL : SMOOTH);
     starting = false;
-    const dt = secondsSince(last, now);
     last = now;
-    liveliness = Math.min(Math.max(liveliness + (isWatched(now) ? dt : -dt) / EASE_SECONDS, 0), 1);
-    const cameraMoving = view.move(dt, dt * liveliness);
-    const piecesMoving = motion.move(dt, dt * liveliness);
-    const fading = rendering.fade();
-    const keyMoving = resetKey.move(dt);
-    const swaying = view.mode === 'intro' && !Settings.calm && liveliness > 0;
-    const moving = swaying || cameraMoving || piecesMoving || fading || keyMoving;
-    resting = view.mode === 'intro' && view.slow && motion.slow && !fading;
+    // Things move by the real time since the last frame, so animations take as long on a slow phone as on a fast one.
+    // A pause only counts as one long frame, so they pick up about where they were.
+    const moving = moveAll(now, clamp(gap, 0.001, LONGEST_FRAME));
     api.onFrame?.();
     rendering.draw(view.camera, motion.pieces, !moving);
     if (moving) requestAnimationFrame(frame);
     else running = false;
+  }
+
+  // Moves everything forward by `dt` seconds. Returns whether any of it is still moving.
+  function moveAll(now, dt) {
+    liveliness = clamp(liveliness + (isWatched(now) ? dt : -dt) / EASE_SECONDS, 0, 1);
+    const cameraMoving = view.move(dt, dt * liveliness);
+    const piecesMoving = motion.move(dt, dt * liveliness);
+    const fading = rendering.fade();
+    const keyMoving = resetKey.move(dt);
+    const isIntro = view.mode === 'intro';
+    const swaying = isIntro && !Settings.calm && liveliness > 0;
+    resting = isIntro && view.slow && motion.slow && !fading;
+    return swaying || cameraMoving || piecesMoving || fading || keyMoving;
   }
 
   new ResizeObserver(() => {
@@ -99,10 +103,16 @@ function createScene(canvas) {
       scene: rendering.scene,
       camera: view.camera,
       LIGHTING: rendering.LIGHTING,
-      setLighting: (l) => { rendering.setLighting(l); wake(); },
+      setLighting(lighting) {
+        rendering.setLighting(lighting);
+        wake();
+      },
       setOverview: view.setOverview,
       INTRO: layout.INTRO,
-      setIntro: (values) => { layout.setIntro(values); view.endSpin(); },
+      setIntro(values) {
+        layout.setIntro(values);
+        view.endSpin();
+      },
     },
     onLayout: null,
     onFrame: null,

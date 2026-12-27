@@ -1,31 +1,34 @@
-// How the profile and the calendar move: a day of the calendar grows into its page in the profile and back, the days turn
-// around once they've loaded and into those of another month, the pieces of a day's solution make way for the next one's,
-// and the key pops out of its arrow.
+// How the profile and the calendar move: a day of the calendar grows into its page in the profile and back, the days
+// turn around once they've loaded and into those of another month, the pieces of a day's solution make way for the next
+// one's, and the key pops out of its arrow.
 // With reduced motion, everything changes at once instead.
 function createProfileMotion() {
   const { $, add } = Page;
   const EASE = 'cubic-bezier(.3, 0, .1, 1)';
   const EASE_OUT = 'cubic-bezier(.2, .7, .2, 1)';
 
-  // Plays one set of animations at a time. The next one, or `stop`, finishes the last at once, so quick taps never wait.
+  // Plays sets of animations. `stop` finishes them at once, for the next one to start over, so quick taps never wait.
   function createStage() {
-    let stop = () => {};
+    const playing = new Set(); // what finishes each set
     // `build` is given `move`, to animate an element for some milliseconds, and `after`, for what to do at the end.
+    // `start` is a time from performance.now, or else it starts with the next frame, whenever that comes.
     function play(build) {
       const moves = [];
       const endings = [];
       const finish = () => {
-        stop = () => {};
+        if (!playing.delete(finish)) return;
         moves.forEach((animation) => animation.cancel());
         endings.forEach((ending) => ending());
       };
-      stop = finish;
-      build((element, frames, duration, { delay = 0, easing = EASE } = {}) => {
-        moves.push(element.animate(frames, { duration, delay, easing, fill: 'both' }));
+      playing.add(finish);
+      build((element, frames, duration, { delay = 0, easing = EASE, fill = 'both', start } = {}) => {
+        const animation = element.animate(frames, { duration, delay, easing, fill });
+        if (start !== undefined) animation.startTime = start;
+        moves.push(animation);
       }, (ending) => endings.push(ending));
-      Promise.allSettled(moves.map((animation) => animation.finished)).then(() => { if (stop === finish) finish(); });
+      Promise.allSettled(moves.map((animation) => animation.finished)).then(finish);
     }
-    return { play, stop: () => stop() };
+    return { play, stop: () => playing.forEach((finish) => finish()), get isPlaying() { return playing.size > 0; } };
   }
   const page = createStage();
   const month = createStage();
@@ -55,10 +58,29 @@ function createProfileMotion() {
     return copy;
   }
 
+  // What moves goes in a layer over what the dialog shows now, until the end.
+  function addLayer(after) {
+    const dialog = $('profile');
+    const closeButton = dialog.querySelector('.close');
+    // The scroll bar is gone while everything moves, and the button stays where it is once the bar is back.
+    const scrollBar = dialog.offsetWidth - dialog.clientWidth;
+    closeButton.style.right = `${parseFloat(getComputedStyle(closeButton).right) + scrollBar}px`;
+    dialog.classList.add('moving');
+    const layer = add(dialog, 'div', 'profile-layer');
+    layer.style.top = `${dialog.scrollTop}px`;
+    after(() => {
+      layer.remove();
+      dialog.classList.remove('moving');
+      closeButton.style.right = '';
+    });
+    return layer;
+  }
+
   // `change` shows the day's page, or the profile again if `opening` is false.
   function turnPage(dayKey, opening, change) {
     page.stop();
-    solution.stop(); // The copies can't have it halfway.
+    month.stop(); // The copies can't have these halfway.
+    solution.stop();
     if (Settings.calm) {
       change();
       return;
@@ -78,19 +100,9 @@ function createProfileMotion() {
     const newHeight = heightNow();
     const height = Math.max(oldHeight, newHeight);
     const newView = view();
-    const closeButton = dialog.querySelector('.close');
-    const closeRight = parseFloat(getComputedStyle(closeButton).right) + dialog.offsetWidth - dialog.clientWidth;
 
     page.play((move, after) => {
-      dialog.classList.add('moving');
-      closeButton.style.right = `${closeRight}px`; // where it is once the scroll bar is back
-      const layer = add(dialog, 'div', 'profile-layer');
-      layer.style.top = `${dialog.scrollTop}px`;
-      after(() => {
-        layer.remove();
-        dialog.classList.remove('moving');
-        closeButton.style.right = '';
-      });
+      const layer = addLayer(after);
       const way = (small, large) => (opening ? [small, large] : [large, small]);
       const duration = opening ? 400 : 340;
       if (oldHeight !== newHeight) move(dialog, { height: [`${oldHeight}px`, `${newHeight}px`] }, duration);
@@ -107,7 +119,9 @@ function createProfileMotion() {
       const addWindow = (className, above, smallRound, largeRound) => {
         const element = add(lifted, 'div', className);
         element.style.height = `${height}px`;
-        move(element, { clipPath: way(`inset(${day.top - above}px ${right}px ${bottom}px ${day.left}px round ${smallRound}px)`, `inset(0px 0px ${below}px 0px round ${largeRound}px)`) }, duration);
+        const small = `inset(${day.top - above}px ${right}px ${bottom}px ${day.left}px round ${smallRound}px)`;
+        const large = `inset(0px 0px ${below}px 0px round ${largeRound}px)`;
+        move(element, { clipPath: way(small, large) }, duration);
         return element;
       };
       const box = addWindow('profile-box', 0, day.width * 0.22, 10);
@@ -116,28 +130,66 @@ function createProfileMotion() {
       const scale = day.width / layer.offsetWidth;
       const contents = addCopy(box, ...dayPage, Math.max(height, day.height / scale));
       const front = add(contents, 'div', 'profile-front');
-      move(contents, { transform: way(`translate(${day.left}px, ${day.top}px) scale(${scale})`, 'translate(0px, 0px) scale(1)') }, duration);
+      const place = `translate(${day.left}px, ${day.top}px)`;
+      move(contents, { transform: way(`${place} scale(${scale})`, 'translate(0px, 0px) scale(1)') }, duration);
       // The day has a window of its own, with room for the tabs that stick out at the top.
       addWindow('profile-face month', day.height * 0.15, 0, 0).append(day.face);
       front.style.background = getComputedStyle(day.face).backgroundColor;
-      Object.assign(day.face.style, { width: `${day.width}px`, height: `${day.height}px`, borderColor: 'transparent', backgroundColor: 'transparent' });
-      move(day.face, { transform: way(`translate(${day.left}px, ${day.top}px) scale(1)`, `translate(0px, 0px) scale(${1 / scale})`) }, duration);
+      Object.assign(day.face.style, { width: `${day.width}px`, height: `${day.height}px` });
+      Object.assign(day.face.style, { borderColor: 'transparent', backgroundColor: 'transparent' }); // The front has its color.
+      move(day.face, { transform: way(`${place} scale(1)`, `translate(0px, 0px) scale(${1 / scale})`) }, duration);
       // The number is mostly gone before the page comes through, so that they're hardly on top of each other.
       const fade = (element, start, end) => move(element, { opacity: way(1, 0) }, duration * (end - start),
         { delay: duration * (opening ? start : 0.85 - end), easing: 'ease-in-out' });
       fade(day.face, 0.05, 0.35);
       fade(front, 0.15, 0.6);
       const shadow = (strength) => `drop-shadow(0 2px 8px rgb(0 0 0 / ${strength}))`;
-      move(lifted, { filter: way(shadow(0), shadow(0.3)) }, duration * 0.3, { delay: opening ? 0 : duration * 0.7, easing: 'linear' });
+      const shadowDelay = opening ? 0 : duration * 0.7;
+      move(lifted, { filter: way(shadow(0), shadow(0.3)) }, duration * 0.3, { delay: shadowDelay, easing: 'linear' });
     });
   }
 
   // --- Turning the days around --------------------------------------------------------------
-  // `oldGrid` is a copy of the calendar as it was, and `by` is which way the days turn, as in turnMonth.
+  // The days of one month turn away, and those of the next turn up in their place. While they're still doing that, they
+  // can already turn on to another month, so each wave of turning days can follow right behind the last.
+  // `by` is which way they turn, as in turnMonth, and `delayOf` is when each day sets off.
+  const TURN_AWAY = 150;
+  const TURN_UP = 190;
+  const LEAST_SHOWN = 60; // how long a day at least shows a month, when a wave from the other side catches up
+  const WAVE_STEP = 24; // between one day setting off and the next, in a week or down a column
+  let flips = []; // when each day has one month make way for the next, for the latest wave, by performance.now
+  let wave = null; // that wave: when it began, and `by`
+  function playMonth(build) {
+    const mark = () => $('history-month').classList.toggle('turning', month.isPlaying);
+    month.play((move, after) => {
+      mark();
+      after(mark);
+      build(move, after);
+    });
+  }
+  // Just past edge on, the back of a day is hidden. Exactly edge on, it would be a thin line.
+  const turned = (degrees) => ({ transform: `perspective(260px) rotateY(${degrees}deg)` });
   function turnDays(move, oldGrid, grid, by, delayOf) {
-    const turned = (degrees) => ({ transform: `perspective(260px) rotateY(${degrees * by}deg)` });
-    [...oldGrid.children].forEach((day, i) => move(day, [turned(0), turned(-90)], 150, { delay: delayOf(i), easing: 'ease-in' }));
-    [...grid.children].forEach((day, i) => move(day, [turned(90), turned(0)], 190, { delay: delayOf(i) + 150, easing: EASE_OUT }));
+    const now = performance.now();
+    wave = { start: now, by };
+    for (let i = 0; i < 31; i++) { // One of the months may have fewer days.
+      const last = flips[i] ?? 0;
+      flips[i] = Math.max(now + delayOf(i) + TURN_AWAY, last + LEAST_SHOWN);
+      // It can't turn away before it has begun to turn up. It goes on from however far it has come.
+      const duration = Math.min(TURN_AWAY, flips[i] - last);
+      const day = oldGrid.children[i];
+      const delay = flips[i] - now - duration;
+      if (day) move(day, [turned(-91 * by)], duration, { delay, easing: 'ease-in', fill: 'forwards', start: now });
+    }
+    turnUp(move, grid);
+  }
+  // `from` is the first day that isn't turning up yet.
+  function turnUp(move, grid, from = 0) {
+    const now = performance.now();
+    [...grid.children].slice(from).forEach((day, i) => {
+      const delay = flips[from + i] - now;
+      move(day, [turned(91 * wave.by), turned(0)], TURN_UP, { delay, easing: EASE_OUT, start: now });
+    });
   }
   // Puts a copy of an element in its place, until the end.
   function addOld(after, old, current, className) {
@@ -147,8 +199,15 @@ function createProfileMotion() {
     current.after(old);
     after(() => old.remove());
   }
-  const placeOver = (oldGrid, grid) => Object.assign(oldGrid.style,
-    { top: `${grid.offsetTop}px`, left: `${grid.offsetLeft}px`, width: `${grid.offsetWidth}px` });
+  const placeOver = (old, current) => Object.assign(old.style,
+    { top: `${current.offsetTop}px`, left: `${current.offsetLeft}px`, width: `${current.offsetWidth}px` });
+  // One text slides away, and the next comes in from the side that `by` says.
+  function slideText(move, after, old, current, className, by) {
+    addOld(after, old, current, className);
+    move(old, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
+    const transform = [`translateX(${16 * by}px)`, 'none'];
+    move(current, { opacity: [0, 1], transform }, 240, { delay: 100, easing: EASE_OUT });
+  }
 
   // --- Once the history has loaded ------------------------------------------------------------
   // The days turn around, in the direction of the wave if one was passing over them. In the profile, the stats come up.
@@ -160,6 +219,7 @@ function createProfileMotion() {
       return;
     }
     month.stop();
+    flips = [];
     // If it's there before the dialog is, it looks like it always was.
     if (Settings.calm || !dialog.open || dialog.getAnimations().some(({ animationName }) => animationName === 'rise')) {
       change();
@@ -175,11 +235,15 @@ function createProfileMotion() {
     change();
     placeOver(oldGrid, grid);
 
-    month.play((move, after) => {
+    playMonth((move, after) => {
       // The wave stops where it is.
-      if (wasBlank) [...oldGrid.children].forEach((day, i) => Object.assign(day.style, { animation: 'none', background: dayColors[i] }));
+      if (wasBlank) {
+        [...oldGrid.children].forEach((day, i) => {
+          Object.assign(day.style, { animation: 'none', background: dayColors[i] });
+        });
+      }
       addOld(after, oldGrid, grid, 'old-month');
-      turnDays(move, oldGrid, grid, 1, (i) => ((i % 7) + Math.floor(i / 7)) * 24);
+      turnDays(move, oldGrid, grid, 1, (i) => ((i % 7) + Math.floor(i / 7)) * WAVE_STEP);
       const stats = statsNow();
       const newColors = colorsOf(stats);
       stats.forEach((stat, i) => {
@@ -188,50 +252,73 @@ function createProfileMotion() {
           move(part, { opacity: [0, 1], transform: ['translateY(9px)', 'none'] }, 260, { delay: i * 45, easing: EASE_OUT });
         }
       });
-      if (wasBlank) for (const id of ['key-open', 'history-note']) move($(id), { opacity: [0, 1] }, 240, { easing: 'linear' });
+      if (!wasBlank) return;
+      for (const id of ['key-open', 'history-note']) move($(id), { opacity: [0, 1] }, 240, { easing: 'linear' });
     });
   }
 
   // --- Between months -----------------------------------------------------------------------
   // The days turn around in a wave, with the other month on their backs. `by` is 1 for a later month, or -1 for an
-  // earlier one, which `change` shows.
+  // earlier one, which `change` shows. Quick clicks each send a wave, and all of them play out.
+  // Sooner than this after the last wave, in ms, the backs of its days can't be seen yet, so they just get the newest
+  // month instead, on the same buttons. That way there are only ever a few waves at once, however fast the clicks are.
+  const WAVE_GAP = 90;
   let isTurning = false; // while `change` runs
+  function showOther(change) {
+    isTurning = true;
+    change();
+    isTurning = false;
+  }
+  let oldName = null;
   function turnMonth(by, change) {
-    month.stop();
     if (Settings.calm) {
+      month.stop();
       change();
       return;
     }
     const grid = $('history-month');
     const name = $('history-name');
-    const help = $('key-open');
-    const oldGrid = grid.cloneNode(true);
-    const oldName = name.cloneNode(true);
-    const wasHelpHidden = help.hidden;
-    const helpLeft = help.getBoundingClientRect().left;
-    isTurning = true;
-    change();
-    isTurning = false;
-    placeOver(oldGrid, grid);
+    const keyButton = $('key-open'); // It's right beside the name.
+    const isFollowing = month.isPlaying; // right behind another wave
+    if (isFollowing && performance.now() - wave.start < WAVE_GAP) {
+      const { length } = grid.children;
+      showOther(change);
+      if (grid.children.length > length) playMonth((move) => turnUp(move, grid, length)); // It has more days.
+      return;
+    }
+    const oldGrid = grid.cloneNode(false);
+    oldGrid.append(...grid.children); // the days themselves, since they may still be turning
+    if (!isFollowing) oldName = name.cloneNode(true);
+    const wasKeyHidden = keyButton.hidden;
+    const keyLeft = keyButton.getBoundingClientRect().left;
+    showOther(change);
 
-    month.play((move, after) => {
+    playMonth((move, after) => {
+      if (wasKeyHidden) move(keyButton, { opacity: [0, 1] }, 240, { easing: 'linear' });
+      placeOver(oldGrid, grid);
       addOld(after, oldGrid, grid, 'old-month');
-      addOld(after, oldName, name, 'old-name');
-      move(oldName, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
-      move(name, { opacity: [0, 1], transform: [`translateX(${16 * by}px)`, 'none'] }, 240, { delay: 100, easing: EASE_OUT });
-      // The question mark is next to the name, which has another width now.
-      if (wasHelpHidden) move(help, { opacity: [0, 1] }, 240, { easing: 'linear' });
-      else move(help, { transform: [`translateX(${helpLeft - help.getBoundingClientRect().left}px)`, 'none'] }, 340);
+      if (isFollowing) {
+        // The names would pile up, so there's only the newest.
+        oldName?.remove();
+        const transform = [`translateX(${16 * by}px)`, 'none'];
+        move(name, { opacity: [0.4, 1], transform }, 160, { easing: EASE_OUT });
+        move(keyButton, { transform }, 160, { easing: EASE_OUT });
+      } else {
+        slideText(move, after, oldName, name, 'old-name', by);
+        // The name has another width now.
+        const shift = keyLeft - keyButton.getBoundingClientRect().left;
+        if (!wasKeyHidden) move(keyButton, { transform: [`translateX(${shift}px)`, 'none'] }, 340);
+      }
 
       // From the side of the button that was pressed, and a little later in each week.
-      turnDays(move, oldGrid, grid, by, (i) => ((by > 0 ? 6 - (i % 7) : i % 7) + Math.floor(i / 7)) * 24);
+      turnDays(move, oldGrid, grid, by, (i) => ((by > 0 ? 6 - (i % 7) : i % 7) + Math.floor(i / 7)) * WAVE_STEP);
     });
   }
 
   // --- Between a day's solutions --------------------------------------------------------------
-  // The pieces shrink away, and pop in where they are in the other solution, which `change` shows, one by one from the top
-  // left. Those with the same place in both stay there. `from` and `to` are the places, as Puzzle.locate gives them, and
-  // `by` is 1 for the next solution, or -1 for the previous one.
+  // The pieces shrink away, and pop in where they are in the other solution, which `change` shows, one by one from the
+  // top left. Those with the same place in both stay there. `from` and `to` are the places, as Puzzle.locate gives
+  // them, and `by` is 1 for the next solution, or -1 for the previous one.
   function turnSolution(by, from, to, change) {
     page.stop();
     solution.stop();
@@ -266,9 +353,7 @@ function createProfileMotion() {
         move(board.children[i], { opacity: [0, 1] }, 90, { delay, easing: 'linear' });
       });
 
-      addOld(after, oldText, text, 'old-text');
-      move(oldText, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
-      move(text, { opacity: [0, 1], transform: [`translateX(${16 * by}px)`, 'none'] }, 240, { delay: 100, easing: EASE_OUT });
+      slideText(move, after, oldText, text, 'old-text', by);
       const newDot = [...dots.children].findIndex((dot) => dot.classList.contains('current'));
       if (oldDot < 0 || newDot < 0) return; // It's in words.
       const [on, off] = [newDot, oldDot].map((i) => getComputedStyle(dots.children[i]).backgroundColor);
@@ -295,5 +380,9 @@ function createProfileMotion() {
     });
   }
 
-  return { turnPage, turnMonth, turnSolution, reveal, showKey, stop() { page.stop(); month.stop(); key.stop(); solution.stop(); } };
+  function stop() {
+    for (const stage of [page, month, key, solution]) stage.stop();
+  }
+
+  return { turnPage, turnMonth, turnSolution, reveal, showKey, stop };
 }

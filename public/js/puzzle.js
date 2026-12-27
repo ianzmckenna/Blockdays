@@ -37,19 +37,16 @@ const Puzzle = (() => {
     { name: 'Cream', emoji: '⬜', color: '#fffeea', edge: '#c7b299', dark: { color: '#c9c3ae', edge: '#857e69' }, photo: [[-2, 3], [-1, 3], [0, 3], [1, 3], [0, 2]] },
   ];
   for (const piece of PIECES) {
-    const xs = piece.photo.map((c) => c[0]);
-    const ys = piece.photo.map((c) => c[1]);
+    const xs = piece.photo.map(([x]) => x);
+    const ys = piece.photo.map(([, y]) => y);
+    const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     // Pieces turn around the middle of their bounding box.
-    piece.photoAt = {
-      x: (Math.min(...xs) + Math.max(...xs)) / 2,
-      y: (Math.min(...ys) + Math.max(...ys)) / 2,
-    };
-    piece.wide = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
+    piece.photoAt = { x: (left + right) / 2, y: (bottom + top) / 2 };
+    piece.wide = right - left > top - bottom;
     piece.cells = piece.photo.map(([x, y]) => [x - piece.photoAt.x, y - piece.photoAt.y]);
     // The same cells as rows of 1s and 0s from the top down, for building the model.
-    piece.rows = Array.from({ length: Math.max(...ys) - Math.min(...ys) + 1 }, (_, row) => (
-      Array.from({ length: Math.max(...xs) - Math.min(...xs) + 1 }, (_, col) => (
-        piece.photo.some(([x, y]) => x === Math.min(...xs) + col && y === Math.max(...ys) - row) ? 1 : 0))));
+    piece.rows = Array.from({ length: top - bottom + 1 }, () => Array(right - left + 1).fill(0));
+    for (const [x, y] of piece.photo) piece.rows[top - y][x - left] = 1;
   }
 
   // An orientation is { turns, flipped }: mirror left-right first if flipped,
@@ -58,8 +55,10 @@ const Puzzle = (() => {
   const turnLeft = (o) => ({ turns: (o.turns + 3) % 4, flipped: o.flipped });
   const flipSideways = (o) => ({ turns: (4 - o.turns) % 4, flipped: !o.flipped });
   const flipOver = (o) => ({ turns: (6 - o.turns) % 4, flipped: !o.flipped }); // top to bottom
+  const ORIENTATIONS = [false, true].flatMap((flipped) => [0, 1, 2, 3].map((turns) => ({ turns, flipped })));
   function orientedCells(pieceIndex, o) {
-    return PIECES[pieceIndex].cells.map(([x, y]) => {
+    return PIECES[pieceIndex].cells.map((cell) => {
+      let [x, y] = cell;
       if (o.flipped) x = -x;
       for (let i = 0; i < o.turns; i++) [x, y] = [y, -x];
       return [x, y];
@@ -98,21 +97,18 @@ const Puzzle = (() => {
   // options[square][piece] = every placement whose first square is `square`.
   const options = squares.map(() => PIECES.map(() => []));
   PIECES.forEach((_, pieceIndex) => {
-    const seen = new Set();
-    for (const flipped of [false, true]) {
-      for (let turns = 0; turns < 4; turns++) {
-        const o = { turns, flipped };
-        const [firstX, firstY] = orientedCells(pieceIndex, o)[0];
-        for (const s of squares) {
-          const at = { x: s.x - firstX, y: s.y - firstY };
-          const cells = covered(pieceIndex, o, at);
-          if (!cells) continue;
-          const [low, high] = toMask(cells);
-          const key = `${low}/${high}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          options[Math.min(...cells)][pieceIndex].push({ low, high, piece: pieceIndex, o, at });
-        }
+    const seen = new Set(); // Some pieces look the same in more than one orientation.
+    for (const o of ORIENTATIONS) {
+      const [firstX, firstY] = orientedCells(pieceIndex, o)[0];
+      for (const s of squares) {
+        const at = { x: s.x - firstX, y: s.y - firstY };
+        const cells = covered(pieceIndex, o, at);
+        if (!cells) continue;
+        const [low, high] = toMask(cells);
+        const key = `${low}/${high}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        options[Math.min(...cells)][pieceIndex].push({ low, high, piece: pieceIndex, o, at });
       }
     }
   });
@@ -162,7 +158,10 @@ const Puzzle = (() => {
     const date = `${month}/${day}`;
     if (!counts.has(date)) {
       let count = 0;
-      search(dateSquares(month, day), 0, () => { count++; return false; });
+      search(dateSquares(month, day), 0, () => {
+        count++;
+        return false;
+      });
       counts.set(date, count);
     }
     return counts.get(date);
@@ -185,22 +184,29 @@ const Puzzle = (() => {
   // Where each piece of a solution is, as { o, at }, from the piece on each square.
   function locate(owners) {
     return PIECES.map((_, piece) => {
-      const cells = squares.filter((s) => owners[s.index] === String(piece));
-      for (const flipped of [false, true]) {
-        for (let turns = 0; turns < 4; turns++) {
-          const o = { turns, flipped };
-          const [firstX, firstY] = orientedCells(piece, o)[0];
-          for (const { x, y } of cells) {
-            const at = { x: x - firstX, y: y - firstY };
-            if (covered(piece, o, at)?.every((c) => owners[c] === String(piece))) return { o, at };
-          }
+      const isOwn = (index) => owners[index] === String(piece);
+      const cells = squares.filter((s) => isOwn(s.index));
+      for (const o of ORIENTATIONS) {
+        const [firstX, firstY] = orientedCells(piece, o)[0];
+        for (const { x, y } of cells) {
+          const at = { x: x - firstX, y: y - firstY };
+          if (covered(piece, o, at)?.every(isOwn)) return { o: { ...o }, at };
         }
       }
       return null;
     });
   }
 
-  return { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions, listSolutions, locate };
+  // Solution #001 for January 1, for the help. Written out because listing them all takes a while.
+  const JANUARY_1 = '.11666221667.211577223357400355740035444003';
+  // Leaves out June 31, for the opening screen, so it doesn't give any date away.
+  // No solution for a real date has more than three of its pieces in the same places.
+  const JUNE_31 = '00066.000667333367735222745521274511144451.';
+
+  return {
+    MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered,
+    dateSquares, solve, countSolutions, listSolutions, locate, JANUARY_1, JUNE_31,
+  };
 })();
 
 if (typeof module !== 'undefined') module.exports = Puzzle;

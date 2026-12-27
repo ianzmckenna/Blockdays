@@ -4,8 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const JS = path.join(__dirname, '../public/js');
-const SCRIPTS = ['puzzle', 'store', 'account', 'rules', 'page', 'board', 'calendars', 'results', 'profileMotion', 'profile', 'moves'];
+const PUBLIC = path.join(__dirname, '../public');
+// The page's own scripts, in the order that it loads them, without what draws in 3D.
+const IN_3D = ['shapes', 'layout', 'rendering', 'camera', 'resetKey', 'motion', 'scene'];
+const SCRIPTS = [...fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').matchAll(/<script src="js\/(\w+)\.js"/g)]
+  .map(([, name]) => name).filter((name) => !IN_3D.includes(name));
+const scriptsWithout = (...names) => SCRIPTS.filter((name) => !names.includes(name));
 
 const DIALOGS = ['help', 'results', 'stats', 'login', 'profile', 'settings', 'library'];
 
@@ -16,19 +20,23 @@ function createDocument() {
   const document = { activeElement: null, hidden: false };
   class Element {
     constructor() {
-      Object.assign(this, { children: [], dataset: {}, attributes: {}, listeners: {}, hidden: false, open: false, own: '', offsetHeight: 0 });
+      Object.assign(this, { children: [], dataset: {}, attributes: {}, listeners: {} });
+      Object.assign(this, { hidden: false, open: false, own: '', offsetHeight: 0 });
       this.style = { setProperty(name, value) { this[name] = value; } };
-      const names = this.names = new Set();
+      const names = new Set();
+      this.names = names;
       this.classList = {
         add: (name) => names.add(name), remove: (name) => names.delete(name), contains: (name) => names.has(name),
         toggle: (name, on = !names.has(name)) => { if (on) names.add(name); else names.delete(name); },
       };
     }
+
     get className() { return [...this.names].join(' '); }
     set className(value) {
       this.names.clear();
       value.split(' ').filter(Boolean).forEach((name) => this.names.add(name));
     }
+
     get textContent() { return this.own + this.children.map((child) => child.textContent).join(''); }
     set textContent(value) { this.replaceChildren(); this.own = String(value); }
     append(child) { this.children.push(child); child.onload?.(); }
@@ -37,8 +45,13 @@ function createDocument() {
       this.children = [];
       this.own = '';
     }
+
     contains(other) { return this === other || this.children.some((child) => child.contains(other)); }
-    querySelector(selector) { return this.children.find((child) => child.classList.contains(selector.slice(1))) ?? null; }
+    // Only takes a class, and only looks at the element's own children.
+    querySelector(selector) {
+      return this.children.find((child) => child.classList.contains(selector.slice(1))) ?? null;
+    }
+
     setAttribute(name, value) { this.attributes[name] = value; }
     addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
     click() { this.listeners.click?.forEach((listener) => listener({ target: this })); }
@@ -55,8 +68,14 @@ function createDocument() {
   document.getElementById = (id) => byId.get(id) ?? byId.set(id, new Element()).get(id);
   document.createElement = () => new Element();
   const dialogs = () => DIALOGS.map(document.getElementById);
-  document.querySelector = (selector) => (selector === 'dialog[open]' ? dialogs().find(({ open }) => open) ?? null : new Element());
-  document.querySelectorAll = (selector) => (selector.startsWith('dialog') ? dialogs().filter(({ open }) => open || selector === 'dialog') : []);
+  document.querySelector = (selector) => {
+    if (selector === 'dialog[open]') return dialogs().find(({ open }) => open) ?? null;
+    return new Element();
+  };
+  document.querySelectorAll = (selector) => {
+    if (!selector.startsWith('dialog')) return [];
+    return dialogs().filter(({ open }) => open || selector === 'dialog');
+  };
   document.listeners = {};
   document.addEventListener = Element.prototype.addEventListener;
   document.documentElement = new Element();
@@ -79,7 +98,10 @@ function createFirebase() {
   const collection = (at) => ({
     doc: (id) => ({
       collection: (name) => collection(`${at}/${id}/${name}`),
-      get: async () => { await reach(); return snapshot(records.get(`${at}/${id}`)); },
+      get: async () => {
+        await reach();
+        return snapshot(records.get(`${at}/${id}`));
+      },
       set: async (data) => {
         await reach();
         if (records.has(`${at}/${id}`) || (server.refuses && at.includes(server.refuses))) throw new Error('permission-denied');
@@ -88,17 +110,28 @@ function createFirebase() {
     }),
     orderBy: (field) => ({
       get: async ({ source } = {}) => {
-        const found = [...records].filter(([key]) => key.startsWith(`${at}/`) && !key.slice(at.length + 1).includes('/')).map(([, data]) => data);
+        const isIn = (key) => key.startsWith(`${at}/`) && !key.slice(at.length + 1).includes('/');
+        const found = [...records].filter(([key]) => isIn(key)).map(([, data]) => data);
         if (!server.online && source !== 'server') return { docs: [] }; // Firestore does this, instead of failing.
         await reach();
         return { docs: found.sort((a, b) => (a[field] < b[field] ? -1 : 1)).map(snapshot) };
       },
     }),
   });
-  let tell;
-  server.signIn = async (uid) => { server.user = uid ? { uid, displayName: uid } : null; tell(server.user); await settle(); };
+  let tell; // the page who's signed in
+  server.signIn = async (uid) => {
+    server.user = uid ? { uid, displayName: uid } : null;
+    tell(server.user);
+    await settle();
+  };
+  const auth = () => ({
+    onAuthStateChanged(listener) {
+      tell = listener;
+      if (!server.isSlow) listener(server.user);
+    },
+  });
   const firestore = Object.assign(() => ({ collection }), { FieldValue: { serverTimestamp: () => null } });
-  server.firebase = { initializeApp() {}, firestore, auth: () => ({ onAuthStateChanged: (listener) => { tell = listener; if (!server.isSlow) listener(server.user); } }) };
+  server.firebase = { initializeApp() {}, firestore, auth };
   return server;
 }
 
@@ -106,8 +139,11 @@ const createStorage = () => {
   const items = new Map();
   return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
 };
-const run = (context, names) => {
-  for (const name of names) vm.runInContext(fs.readFileSync(path.join(JS, `${name}.js`), 'utf8'), context, { filename: `${name}.js` });
+const runScripts = (context, names) => {
+  for (const name of names) {
+    const code = fs.readFileSync(path.join(PUBLIC, 'js', `${name}.js`), 'utf8');
+    vm.runInContext(code, context, { filename: `${name}.js` });
+  }
 };
 
 // Opens the page. `date` is the puzzle's, such as '2026-12-22'. `before` is the page this one is a refresh of.
@@ -116,23 +152,33 @@ async function openPage({ date, before }) {
   const server = before?.server ?? createFirebase();
   const storages = before?.storages ?? { localStorage: createStorage(), sessionStorage: createStorage() };
   const listeners = {};
-  const fire = async (type) => { listeners[type]?.forEach((listener) => listener()); await settle(); };
+  const fire = async (type) => {
+    listeners[type]?.forEach((listener) => listener());
+    await settle();
+  };
   const timers = []; // { run, delay }, which only run when a test does it
   const context = vm.createContext({
     document, firebase: server.firebase, location: { protocol: 'https:', hostname: 'test' }, navigator: {},
     ...storages, matchMedia: () => ({ matches: false }),
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
     Settings: { dark: false, calm: true, colorsOf: () => ({}) }, Image: class {}, console: { warn() {} },
-    Date, structuredClone, setTimeout: (run, delay) => timers.push({ run, delay }), clearTimeout: (id) => { if (id) timers[id - 1].isCleared = true; },
+    Date, structuredClone,
+    setTimeout: (run, delay) => timers.push({ run, delay }),
+    clearTimeout: (id) => { if (id) timers[id - 1].isCleared = true; },
   });
-  run(context, SCRIPTS);
-  const page = vm.runInContext('({ Puzzle, Store, Account, Rules, createProfileMotion, createCalendar, createProfile, createLibrary, createResults, createMoves })', context);
+  runScripts(context, scriptsWithout('settings', 'dialogs', 'input', 'game'));
+  const page = vm.runInContext(`({
+    Puzzle, Store, Account, Rules, createProfileMotion, createCalendar, createProfile, createLibrary, createResults,
+    createMoves,
+  })`, context);
   await fire('load');
 
   const $ = document.getElementById;
   $('month-key').hidden = true; // as in index.html
   const [, month, day] = date.split('-').map(Number);
-  const state = { key: date, month: month - 1, day, game: page.Rules.blank(), playing: true, selected: -1, drag: null, carried: null };
+  const state = {
+    key: date, month: month - 1, day, game: page.Rules.blank(), playing: true, selected: -1, drag: null, carried: null,
+  };
   const dialogs = { open: (id) => { for (const other of DIALOGS) $(other).open = other === id; } };
   const motion = page.createProfileMotion();
   const calendar = page.createCalendar(state, motion);
@@ -160,30 +206,40 @@ async function openPage({ date, before }) {
 
 // Opens the whole game, with game.js, but without the 3D scene or accounts, in a tab of its own.
 // `localStorage` is what it shares with the other tabs. `clock.now` is the time, in ms.
-function openGame({ clock, localStorage = createStorage() }) {
+// With a `server` from createFirebase, it has accounts after all, once its `load` event is fired.
+function openGame({ clock, localStorage = createStorage(), server }) {
   const document = createDocument();
   const listeners = {};
   let tick;
   let state;
+  let view;
   let moves;
   const context = vm.createContext({
-    document, localStorage, sessionStorage: createStorage(), location: { protocol: 'file:', hostname: '', search: '' }, navigator: {},
+    document, localStorage, sessionStorage: createStorage(), location: { protocol: server ? 'https:' : 'file:', hostname: '', search: '' }, navigator: {},
+    firebase: server?.firebase,
     matchMedia: () => ({ matches: false, addEventListener() {} }), Image: class {}, console, structuredClone, URLSearchParams,
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
     Date: class extends Date { constructor(...parts) { super(...(parts.length ? parts : [clock.now])); } },
-    performance: { now: () => clock.now }, setInterval: (listener) => { tick = listener; }, setTimeout() {}, clearTimeout() {},
-    THREE: {}, Shapes: {}, createLayout() {}, createRendering() {}, createCamera() {}, createResetKey() {}, createMotion() {},
-    createScene: () => new Proxy({}, { get: (view, name) => view[name] ?? (() => 0) }),
+    performance: { now: () => clock.now },
+    setInterval: (listener) => { tick = listener; }, setTimeout() {}, clearTimeout() {},
+    THREE: {}, Shapes: {},
+    createLayout() {}, createRendering() {}, createCamera() {}, createResetKey() {}, createMotion() {},
+    createScene: () => new Proxy({}, { get: (its, name) => its[name] ?? (() => 0) }),
     // What game.js makes for itself.
-    createInput: (itsState, view, itsMoves) => { state = itsState; moves = itsMoves; },
+    createInput: (...parts) => { [state, view, moves] = parts; },
   });
-  run(context, ['settings', ...SCRIPTS.slice(0, 6), 'dialogs', ...SCRIPTS.slice(6), 'game']);
+  runScripts(context, scriptsWithout('input'));
   const Puzzle = vm.runInContext('Puzzle', context);
   document.getElementById('help').open = false;
   return {
-    $: document.getElementById, state, moves, localStorage, tick: () => tick(),
+    $: document.getElementById, state, view, moves, localStorage, tick: () => tick(),
     // Passes some time with the page open.
-    wait(seconds) { for (let i = 0; i < seconds * 4; i++) { clock.now += 250; tick(); } },
+    wait(seconds) {
+      for (let i = 0; i < seconds * 4; i++) {
+        clock.now += 250;
+        tick();
+      }
+    },
     setHidden(value) {
       document.hidden = value;
       document.listeners.visibilitychange.forEach((listener) => listener());
@@ -201,4 +257,4 @@ function openGame({ clock, localStorage = createStorage() }) {
   };
 }
 
-module.exports = { openPage, openGame, settle };
+module.exports = { openPage, openGame, createFirebase, settle };

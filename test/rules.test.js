@@ -109,7 +109,8 @@ test('hints lead to solution #001 from an empty board, and from any part of it',
 test('hints lead to some other solution when the board has left #001', () => {
   const [first, ...others] = listSolutions(6, 4);
   for (const other of others) {
-    const placed = placementsOf(other).filter(({ piece, o, at }) => covered(piece, o, at).some((c) => first[c] !== String(piece)));
+    const placed = placementsOf(other)
+      .filter(({ piece, o, at }) => covered(piece, o, at).some((c) => first[c] !== String(piece)));
     const end = followHints(stateWith(placed.slice(0, 1)));
     assert.ok(others.includes(end));
   }
@@ -125,7 +126,8 @@ test('a hint places the selected piece, or the first one left if that is on the 
 test('a hint blames the piece that has to go', () => {
   // Red leaves January alone in its corner. The other piece is fine where it is.
   const red = { piece: RED, o: upright, at: { x: -1, y: 2.5 } };
-  const fine = solution.find((p) => p.piece !== RED && !covered(p.piece, p.o, p.at).some((c) => covered(RED, upright, red.at).includes(c)));
+  const underRed = covered(RED, upright, red.at);
+  const fine = solution.find((p) => p.piece !== RED && !covered(p.piece, p.o, p.at).some((c) => underRed.includes(c)));
   assert.deepEqual(Rules.hint(stateWith([red, fine])), { blame: RED });
 });
 
