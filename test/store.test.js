@@ -205,6 +205,28 @@ for (const next of [undefined, 'bob']) {
   });
 }
 
+test('an account’s solves leave the tab too, if they were only there because the browser is out of space', () => {
+  const Store = openStore();
+  useSessionStorage();
+  Store.setSignedOut(true);
+  solveToday(Store);
+  localStorage.setItem = () => { throw new Error('full'); };
+  Store.setSignedOut(false, 'ann');
+  assert.deepEqual(everything(Store), [true, 1, 1, 1]);
+  Store.setSignedOut(true);
+  assert.deepEqual(everything(Store), [false, 0, 1, 0]);
+  assert.deepEqual(everything(reopenStore()), [false, 0, 1, 0], 'after a refresh');
+});
+
+test('an unfinished puzzle from when they were saved doesn’t keep an account’s solutions', () => {
+  const anns = solvedOn('2026-12-22');
+  anns.first.uid = 'ann';
+  const Store = openStore({ days: { '2025-12-22': unfinished, '2026-12-22': anns }, found: { '12-22': ['a'] }, pending: [] });
+  useSessionStorage();
+  Store.setSignedOut(true);
+  assert.equal(Store.foundCount('2026-12-22'), 0);
+});
+
 test('solves made without an account stay when someone else’s leave', () => {
   const [mine, anns] = [solvedOn('2025-12-22'), solvedOn('2026-12-20')];
   anns.first.uid = 'ann';
