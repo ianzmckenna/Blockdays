@@ -661,6 +661,7 @@ label.setting { cursor: pointer; }
 #history-month { margin-top: 18px; } /* leaves the tabs behind the bubble, once it's open */
 #history-month button { transition: background-color 0.2s, border-color 0.2s; } /* for solves that load late */
 #history-month.old-month { position: absolute; margin: 0; }
+#history-month:is(.turning, .old-month) button { backface-visibility: hidden; transition: none; }
 #history-note { margin-top: 18px; } /* as much as around the figures */
 .beaten { --page-color: var(--beaten); position: relative; }
 .beaten.hintless { --page-color: var(--yellow); }
