@@ -117,7 +117,7 @@ test('solve does not change what it is given', () => {
   assert.deepEqual(placed, before);
 });
 
-test('every date has at least seven solutions, as the help says', () => {
+test('every date has at least seven solutions', () => {
   for (let month = 0; month < 12; month++) {
     const days = new Date(2024, month + 1, 0).getDate();
     for (let day = 1; day <= days; day++) {

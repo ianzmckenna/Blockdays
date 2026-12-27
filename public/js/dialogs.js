@@ -2,7 +2,7 @@
 // The results are in results.js, the library in calendars.js, and the login, profile, and statistics in profile.js.
 
 // `timer` stops while a dialog is open.
-function createDialogs(timer) {
+function createDialogs(state, timer) {
   const { $ } = Page;
 
   function close() {
@@ -11,6 +11,7 @@ function createDialogs(timer) {
   function open(id) {
     timer.tick();
     close();
+    if (id === 'help') drawExample();
     $(id).showModal();
   }
   document.querySelectorAll('dialog').forEach((dialog) => {
@@ -24,10 +25,17 @@ function createDialogs(timer) {
 
   // --- Help ------------------------------------------------------------------------------------------
   // The solved board in the help, arranged as in the photo.
-  Board.draw($('example'), {
-    month: 0, day: 1, labels: true,
-    placements: Puzzle.PIECES.map((p) => ({ o: { turns: 0, flipped: false }, at: p.photoAt })),
-  });
+  // That's a solution for January 1, so show some other day's that day. The red piece, which the page
+  // shows on its way in, goes in the same place either way.
+  function drawExample() {
+    const photo = Puzzle.PIECES.map((p, piece) => ({ piece, o: { turns: 0, flipped: false }, at: p.photoAt }));
+    const [red] = photo;
+    const isSpoiler = state.month === 0 && state.day === 1;
+    Board.draw($('example-board'), {
+      month: isSpoiler ? 6 : 0, day: 1, labels: true,
+      placements: isSpoiler ? [red, ...Puzzle.solve(6, 1, [red]).sort((a, b) => a.piece - b.piece)] : photo,
+    });
+  }
 
   // --- Settings -------------------------------------------------------------------------------------
   const settingInputs = document.querySelectorAll('#settings input');
