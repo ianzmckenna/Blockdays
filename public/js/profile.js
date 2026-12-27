@@ -75,7 +75,7 @@ function createProfile(state, dialogs, calendar, motion) {
 
   // --- Profile ------------------------------------------------------------------------
   let historyDay = ''; // the day picked in the calendar, such as '12-22'
-  let uid = null; // whose account this is from
+  let { uid } = SavedHistory; // whose account this is from, which may be known before it's connected
   let accountState = ''; // Account.state, when that last changed
   let solutions = null; // what the account has for that day, once loaded: { number, owners, time, hints, look }
   let solutionsProblem = false;
@@ -89,7 +89,11 @@ function createProfile(state, dialogs, calendar, motion) {
     note: 'Pick a day to see your solutions.',
     onPick: openDay,
     draw: drawProfile,
-    onHistory() { if (SavedHistory.results && SavedHistory.solutionsFor(historyDay)) describeDay(); },
+    onHistory() {
+      if (!SavedHistory.results || !SavedHistory.solutionsFor(historyDay)) return;
+      solutionsProblem = false;
+      describeDay();
+    },
   };
 
   function open() {
@@ -305,6 +309,9 @@ function createProfile(state, dialogs, calendar, motion) {
     drawLogin();
     drawStats();
   }
+  SavedHistory.onChange(() => {
+    if ($('profile').open && !SavedHistory.isThere) open(); // which leads back to the login
+  });
   Account.onChange(() => {
     if (SavedHistory.uid !== uid) {
       uid = SavedHistory.uid;
@@ -316,11 +323,9 @@ function createProfile(state, dialogs, calendar, motion) {
     }
     accountState = Account.state;
     drawAccount();
-    // Signing in leads to what the login was standing in for, and signing out leads back.
+    // Signing in leads to what the login was standing in for, and signing out leads back (see above for the profile).
     if (Account.isSignedIn) {
       if ($('login').open) openAfterLogin();
-    } else if ($('profile').open && !SavedHistory.isThere) {
-      open();
     } else if ($('stats').open) {
       openStats();
     }

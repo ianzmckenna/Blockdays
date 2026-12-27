@@ -29,7 +29,11 @@ const SavedHistory = (() => {
   let data = read();
 
   const listeners = [];
-  const changed = () => listeners.forEach((listener) => listener());
+  let wasCurrent = false; // isCurrent, when the listeners last heard
+  function changed() {
+    wasCurrent = isCurrent();
+    listeners.forEach((listener) => listener());
+  }
 
   // `newer` wins where both have the same record.
   const merge = (older, newer) => [...new Map([...older, ...newer].map((record) => [record.id, record])).values()]
@@ -56,26 +60,30 @@ const SavedHistory = (() => {
   // --- Loading ------------------------------------------------------------------------
   // Everything that's read counts toward Firestore's quota, and a query counts even if it finds nothing.
 
-  // Resolves to null if it didn't work, or if someone else has signed in by then.
+  // Goes up whenever a player signs in or out. An answer from before that is no use, even for the same player:
+  // it may only have the newest results, and the rest would never be asked for.
+  let session = 0;
+
+  // Resolves to null if it didn't work, or if the session is over by then.
   async function ask(load) {
-    const { uid } = data;
+    const asked = session;
     let answer = null;
     try {
       answer = await load();
     } catch (error) {
       console.warn('Couldn’t load history:', error);
     }
-    return uid === data.uid ? answer : null;
+    return asked === session ? answer : null;
   }
 
   // Only asks for results that are newer than the ones here. A time that's still to come can't be right, and would
   // leave out everything before it.
   let resultsProblem = false;
   async function askResults() {
-    const { uid } = data;
+    const asked = session;
     const times = (data.results ?? []).map((result) => result.completedAt).filter((time) => time && time <= Date.now());
     const results = await ask(() => Account.results(times.length ? Math.max(...times) : null));
-    if (uid !== data.uid) return false;
+    if (asked !== session) return false;
     resultsProblem = !results;
     if (results) add({ results });
     changed();
@@ -89,9 +97,9 @@ const SavedHistory = (() => {
     if (!Account.user) return Promise.resolve(false);
     if (!data.results) resultsProblem = false; // It's asked for again.
     if (loading) {
-      const { uid } = data;
+      const asked = session;
       following ??= loading.then(() => {
-        if (uid !== data.uid) return false;
+        if (asked !== session) return false;
         following = null;
         return loadResults();
       });
@@ -114,15 +122,28 @@ const SavedHistory = (() => {
   // Solutions are saved by day, so there's no asking for a month of them at once. That makes months the most to read,
   // so each is only asked for once per visit, unless it didn't work. After that, solves sent from here add their day.
   const months = new Map(); // 'loading', 'loaded', or 'failed' for each month that was asked for
+  const missed = new Set(); // days with a solve that was sent, but couldn't be read back
   async function loadMonth(month) {
     if (!Account.user || ['loading', 'loaded'].includes(months.get(month))) return;
-    const { uid } = data;
+    const asked = session;
     const dayKeys = Dates.daysOf(month);
     months.set(month, 'loading');
+    dayKeys.forEach((dayKey) => missed.delete(dayKey));
     const loaded = await ask(() => Promise.all(dayKeys.map((dayKey) => Account.solutions(dayKey))));
-    if (uid !== data.uid) return;
-    months.set(month, loaded ? 'loaded' : 'failed');
+    if (asked !== session) return;
+    const isComplete = loaded && !dayKeys.some((dayKey) => missed.has(dayKey));
+    months.set(month, isComplete ? 'loaded' : 'failed');
     if (loaded) add({ solutions: Object.fromEntries(loaded.map((records, i) => [dayKeys[i], records])) });
+    changed();
+  }
+
+  // If a day can't be read after a solve was sent, its month counts as failed, so that it's asked for again.
+  async function loadSent(dayKey) {
+    const asked = session;
+    if (await loadDay(dayKey) || asked !== session) return;
+    missed.add(dayKey);
+    const { month } = Dates.monthAndDay(dayKey);
+    if (months.get(month) !== 'loading') months.set(month, 'failed');
     changed();
   }
 
@@ -133,11 +154,13 @@ const SavedHistory = (() => {
     const { user, sentDays } = Account;
     const uid = user?.uid ?? null;
     if (Account.state === 'ready' && uid !== data.uid) {
+      session++;
       data = blank(uid);
       resultsProblem = false;
       loading = null;
       following = null;
       months.clear();
+      missed.clear();
       write();
     }
     if (user && uid !== connected) {
@@ -149,10 +172,19 @@ const SavedHistory = (() => {
       if (!hasMonth(month)) loadMonth(month);
     } else if (user && sentDays.length > sent) {
       loadResults();
-      new Set(sentDays.slice(sent)).forEach(loadDay);
+      new Set(sentDays.slice(sent)).forEach((dayKey) => loadSent(dayKey));
     }
     connected = uid;
     sent = sentDays.length;
+    changed();
+  });
+  // Without a connection, only the other tabs can tell that the player signed out, or that someone signed in.
+  wasCurrent = isCurrent();
+  addEventListener('storage', () => {
+    if (Account.state === 'ready') return;
+    Store.refresh();
+    if (isCurrent() === wasCurrent) return;
+    data = read();
     changed();
   });
 
