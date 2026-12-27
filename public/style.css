@@ -644,7 +644,8 @@ label.setting { cursor: pointer; }
 
 .pager { display: flex; align-items: center; justify-content: space-between; margin: 10px -8px 8px; }
 .pager strong { font-family: var(--label); font-size: 17px; }
-.month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+/* --cell is how big a day is on a phone. Its number shrinks along with it, to stay clear of the tabs, star, and circle. */
+.month { --cell: calc((100vw - 112px) / 7); display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .month button {
   aspect-ratio: 1;
   padding: 0;
@@ -652,7 +653,7 @@ label.setting { cursor: pointer; }
   border-radius: 22%;
   background: var(--card);
   font-family: var(--label);
-  font-size: 15px;
+  font-size: min(15px, 6px + var(--cell) / 5);
 }
 .month .current:focus-visible { box-shadow: 0 0 0 2px var(--ink); } /* the day that was open in the profile */
 /* A solved day is a calendar page: brighter without hints, with tabs if it was solved on the day itself,
@@ -690,8 +691,8 @@ label.setting { cursor: pointer; }
 .month .today span {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: min(26px, 5px + 0.4 * var(--cell));
+  aspect-ratio: 1;
   margin: auto;
   border-radius: 50%;
   background: var(--ink);
@@ -699,13 +700,10 @@ label.setting { cursor: pointer; }
 }
 .month .today.beaten span { background: var(--on-yellow); color: var(--page-color); }
 .month .today.starred { padding: 0 0 10px; }
-@media (max-width: 400px) {
-  .month .today span { width: 22px; height: 22px; }
-  .month .today.starred { padding: 0 0 11px; }
-}
-@media (max-width: 350px) {
-  .month .today span { width: 19px; height: 19px; font-size: 13px; }
-  .month .today.starred { padding: 0 0 10px; }
+@media (max-width: 400px) { .month .today.starred { padding: 0 0 calc(0.3 * var(--cell)); } } /* keeps the circle between the tabs and the star */
+@media (max-width: 340px) { /* The smallest phones need them smaller still, for all of those to fit in one cell. */
+  .month button { font-size: 11px; }
+  .month .today span { width: 16px; }
 }
 .badge.starred { background-position: -13px -24px; background-size: 200% 200%; }
 
