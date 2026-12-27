@@ -22,6 +22,14 @@
             "value": "same-origin-allow-popups"
           },
           {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/ https://apis.google.com; connect-src 'self' https://*.googleapis.com; frame-src https://www.blockdays.net; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
             "key": "Cache-Control",
             "value": "public, max-age=0, s-maxage=3600"
           }

@@ -105,6 +105,8 @@ Each signed-in player's distinct completed solutions are stored at `users/{userI
 
 ## Deploying to Firebase Hosting
 
+The `Content-Security-Policy` in [firebase.json](firebase.json) lists the only places the site can load things from. Anything new from another address has to be added there, including another `authDomain` in [account.js](public/js/account.js), under `frame-src`. It only applies once deployed, and not with `http-server`.
+
 This project is configured for Firebase Hosting. The repo already includes host config files: [firebase.json](firebase.json) and [.firebaserc](.firebaserc). There are two methods of deployment set up for this project:
 
 ### GitHub Actions (Recommended)
