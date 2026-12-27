@@ -102,8 +102,15 @@ function createCalendar(state, motion) {
     return (hasProblem() && host.problemNote) || host.note;
   }
 
+  // Another player's history hasn't been on show yet.
+  function followPlayer() {
+    if (SavedHistory.uid === uid) return;
+    uid = SavedHistory.uid;
+    arrived = false;
+  }
   // Draws the rest of what's in the dialog too.
   function draw() {
+    followPlayer();
     if (!host) return;
     // If it's still on show, it's about to close, and shouldn't change on its way out.
     if (host.needsAccount && !SavedHistory.isThere) return;
@@ -166,10 +173,6 @@ function createCalendar(state, motion) {
   }
 
   SavedHistory.onChange(() => {
-    if (SavedHistory.uid !== uid) {
-      uid = SavedHistory.uid;
-      arrived = false;
-    }
     const isNew = (Account.user?.uid ?? null) !== connected;
     connected = Account.user?.uid ?? null;
     if (isNew && host && $(host.dialog).open) loadMonths();

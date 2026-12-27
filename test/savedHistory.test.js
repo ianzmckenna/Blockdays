@@ -57,6 +57,117 @@ test('after a refresh, the profile is there before the account can be reached', 
   assert.equal(page.$('sign-out').hidden, false);
 });
 
+test('a day that was opened before the account was connected still works after', async () => {
+  const before = await openSignedIn();
+  await before.play(0);
+  await before.play(1);
+  const page = await reopen(before, { isSlow: true });
+  page.profile.open();
+  page.$('history-month').children[21].click();
+  const first = page.$('day-number').textContent;
+  await page.server.signIn('ann');
+  assert.ok(page.$('history-month').children[21].classList.contains('current'));
+  page.$('solution-next').click();
+  assert.notEqual(page.$('day-number').textContent, first);
+});
+
+test('a solve that was sent but couldn’t be read back is asked for again', async () => {
+  const page = await openPage({ date: '2026-12-10' });
+  await page.server.signIn('ann');
+  const { records } = page.server;
+  // The connection goes right after the solution is saved.
+  records.set = (path, record) => {
+    Map.prototype.set.call(records, path, record);
+    if (path.includes('/solutions/')) queueMicrotask(() => { page.server.online = false; });
+    return records;
+  };
+  await page.play(0, { hints: 1 });
+  delete records.set;
+  page.server.online = true;
+  assert.equal(page.Store.pending().length, 0);
+  assert.equal(page.SavedHistory.solutionsFor('12-10').length, 0);
+  page.profile.open();
+  await settle();
+  assert.ok(page.$('history-month').children[9].classList.contains('beaten'));
+  assert.equal(page.$('player-status').textContent.includes('couldn’t'), false);
+});
+
+test('a day that couldn’t be loaded says so only until its solutions are there', async () => {
+  const page = await openPage({ date: '2026-06-10' });
+  await page.server.signIn('ann');
+  page.server.online = false;
+  await page.play(0);
+  page.profile.open();
+  await settle();
+  page.$('history-month').children[9].click();
+  await settle();
+  assert.match(page.$('day-empty').textContent, /couldn’t be loaded/);
+  page.server.online = true;
+  await page.fire('online');
+  assert.match(page.$('day-found').textContent, /^1 of /);
+  assert.equal(page.$('day-empty').textContent, '');
+});
+
+test('signing out in another tab takes the history out of one that never connected', async () => {
+  for (const dialog of ['library', 'profile']) {
+    const before = await openSignedIn();
+    await before.play(0);
+    const { initializeApp } = before.server.firebase;
+    before.server.firebase.initializeApp = () => { throw new Error('offline'); };
+    const page = await reopen(before);
+    before.server.firebase.initializeApp = initializeApp;
+    page[dialog].open();
+    assert.ok(isStarred(page));
+
+    const other = await reopen(before);
+    await other.server.signIn(null);
+    // Its own Store may hear before the event does.
+    page.Store.refresh();
+    page.library.open();
+    assert.ok(!isStarred(page));
+    page[dialog].open();
+    await page.fire('storage');
+    assert.equal(page.SavedHistory.uid, null);
+    assert.equal(page.$('profile').open, false);
+
+    // Nor is it there for the next player.
+    page.Store.setSignedOut(false, 'bob');
+    assert.equal(page.SavedHistory.results, null);
+  }
+});
+
+test('the profile closes when another tab signs out', async () => {
+  const before = await openSignedIn();
+  await before.play(0);
+  before.server.firebase.initializeApp = () => { throw new Error('offline'); };
+  const page = await reopen(before);
+  page.profile.open();
+  before.Store.setSignedOut(true);
+  await page.fire('storage');
+  assert.deepEqual([page.$('profile').open, page.$('login').open], [false, true]);
+});
+
+test('an answer from before signing out is dropped, even if the same player is back', async () => {
+  const page = await openPage({ date: TODAY });
+  for (let day = 1; day <= 20; day++) addResult(page, `2026-08-${10 + day}`, stamp(2026, 7, 10 + day));
+  await page.server.signIn('ann');
+  let release;
+  page.server.hold = new Promise((resolve) => { release = resolve; });
+  page.profile.open(); // only asks for new results
+  await settle();
+  await page.server.signIn(null);
+  page.server.hold = null;
+  page.server.online = false;
+  await page.server.signIn('ann');
+  page.server.online = true;
+  release();
+  await settle();
+  assert.equal(page.SavedHistory.results, null);
+  page.profile.open();
+  await settle();
+  assert.equal(solved(page), '20');
+});
+
 test('the library also has it before the account can be reached', async () => {
   const before = await openSignedIn();
   await before.play(0);
