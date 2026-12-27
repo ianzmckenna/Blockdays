@@ -20,7 +20,7 @@
     return;
   }
 
-  const { PIECES, solve } = Puzzle;
+  const { solve, locate, JANUARY_1 } = Puzzle;
   const { $, clockText } = Page;
   const canvas = $('scene');
 
@@ -175,12 +175,12 @@
       : { top: 16, bottom: offsetHeight + 8 }, options);
   }
 
-  // The pieces hover over the board on the opening screen, arranged as in the photo.
-  // That's a solution for January 1, so show some other day's that day.
+  // The pieces hover over the board on the opening screen, arranged as in solution #001 for January 1.
+  // It would give that date away, so show some other day's that day.
   function showIntro() {
     const arrangement = state.month === 0 && state.day === 1
       ? solve(6, 1).sort((a, b) => a.piece - b.piece)
-      : PIECES.map((p) => ({ o: { turns: 0, flipped: false }, at: p.photoAt }));
+      : locate(JANUARY_1);
     frameIntro();
     view.sync(arrangement);
   }

@@ -165,6 +165,7 @@ function openGame({ clock, localStorage = createStorage() }) {
   const listeners = {};
   let tick;
   let state;
+  let view;
   let moves;
   const context = vm.createContext({
     document, localStorage, sessionStorage: createStorage(), location: { protocol: 'file:', hostname: '', search: '' }, navigator: {},
@@ -173,15 +174,15 @@ function openGame({ clock, localStorage = createStorage() }) {
     Date: class extends Date { constructor(...parts) { super(...(parts.length ? parts : [clock.now])); } },
     performance: { now: () => clock.now }, setInterval: (listener) => { tick = listener; }, setTimeout() {}, clearTimeout() {},
     THREE: {}, Shapes: {}, createLayout() {}, createRendering() {}, createCamera() {}, createResetKey() {}, createMotion() {},
-    createScene: () => new Proxy({}, { get: (view, name) => view[name] ?? (() => 0) }),
+    createScene: () => new Proxy({}, { get: (its, name) => its[name] ?? (() => 0) }),
     // What game.js makes for itself.
-    createInput: (itsState, view, itsMoves) => { state = itsState; moves = itsMoves; },
+    createInput: (itsState, itsView, itsMoves) => { state = itsState; view = itsView; moves = itsMoves; },
   });
   run(context, ['settings', ...SCRIPTS.slice(0, 6), 'dialogs', ...SCRIPTS.slice(6), 'game']);
   const Puzzle = vm.runInContext('Puzzle', context);
   document.getElementById('help').open = false;
   return {
-    $: document.getElementById, state, moves, localStorage, tick: () => tick(),
+    $: document.getElementById, state, view, moves, localStorage, tick: () => tick(),
     // Passes some time with the page open.
     wait(seconds) { for (let i = 0; i < seconds * 4; i++) { clock.now += 250; tick(); } },
     setHidden(value) {
