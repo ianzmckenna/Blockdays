@@ -289,18 +289,19 @@ function createProfile(state, dialogs, calendar, motion) {
 
   function drawSolution({ number, owners, time, hints, when, look }, news) {
     const count = solutions.length;
-    const timeText = `${clockText(time)}, ${hintText(hints).replace(' ', NBSP)}`;
     const dateText = when.on ? Dates.shortTextOf(when.on) : '';
     const clock = when.at && Dates.clockOf(when.at);
     Board.draw($('day-board'), { ...Dates.monthAndDay(historyDay), placements: locate(owners) });
     $('day-number').textContent = solutionLabel(number);
     const badgeText = drawBadge($('day-badge'), look);
-    $('day-time').textContent = timeText;
+    $('day-time').textContent = clockText(time);
+    $('day-hints').textContent = hintText(hints).replace('no', 'No');
     $('day-date').textContent = dateText;
     $('day-solved').textContent = dateText && (clock ? `Solved${NBSP}@ ${clock}` : 'Solved');
     // The same for screen readers, in one go.
     tell([
-      news, count > 1 && `${shown + 1} of ${count}.`, `Solution ${solutionLabel(number)},`, `${timeText}.`,
+      news, count > 1 && `${shown + 1} of ${count}.`, `Solution ${solutionLabel(number)},`,
+      `${clockText(time)}, ${hintText(hints)}.`,
       dateText && `Solved ${dateText}${clock ? ` at ${clock}` : ''}.`, `${badgeText}.`,
     ].filter(Boolean).join(' '));
 
