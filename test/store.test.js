@@ -1,16 +1,17 @@
 const { test, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
+globalThis.Dates = require('../public/js/dates.js');
 
 const PATH = require.resolve('../public/js/store.js');
 const KEY = 'save-the-date';
 
+function createStorage(items = new Map()) {
+  return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, String(value)) };
+}
 // Loads store.js as a page would, with these things saved in the browser.
 function openStore(saved) {
   const items = new Map(saved === undefined ? [] : [[KEY, typeof saved === 'string' ? saved : JSON.stringify(saved)]]);
-  globalThis.localStorage = {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => items.set(key, String(value)),
-  };
+  globalThis.localStorage = createStorage(items);
   return reopenStore();
 }
 // Loads it again, as when the page is refreshed.
@@ -21,7 +22,8 @@ function reopenStore() {
 const savedData = () => JSON.parse(localStorage.getItem(KEY));
 
 const setToday = (y, m, d) => mock.timers.setTime(new Date(y, m - 1, d, 12).getTime());
-const solvedOn = (on, { time = 60, hints = 0 } = {}) => ({ pieces: [], order: [3], elapsed: time, hints, done: true, first: { time, hints, on } });
+const solvedOn = (on, { time = 60, hints = 0 } = {}) => (
+  { pieces: [], order: [3], elapsed: time, hints, done: true, first: { time, hints, on } });
 const solved = solvedOn('2026-12-22');
 // Unfinished puzzles used to be saved, and may still be there.
 const unfinished = { ...solved, done: false, first: undefined };
@@ -35,31 +37,6 @@ afterEach(() => {
   mock.timers.reset();
   delete globalThis.localStorage;
   delete globalThis.sessionStorage;
-});
-
-test('dates turn into keys and back', () => {
-  const Store = openStore();
-  assert.equal(Store.today(), '2026-12-22');
-  assert.equal(Store.keyFor(new Date(2026, 0, 5)), '2026-01-05');
-  assert.equal(Store.keyFor(Store.dateFor('2024-02-29')), '2024-02-29');
-});
-
-test('shift moves over the ends of months and years, and the changes of the clock', () => {
-  const Store = openStore();
-  assert.equal(Store.shift('2026-12-31', 1), '2027-01-01');
-  assert.equal(Store.shift('2024-03-01', -1), '2024-02-29');
-  assert.equal(Store.shift('2026-03-08', 1), '2026-03-09');
-  assert.equal(Store.shift('2026-11-01', 1), '2026-11-02');
-});
-
-test('puzzles are numbered the same in any year, with February 29 last', () => {
-  const Store = openStore();
-  const numbers = (year) => ['01-01', '02-28', '03-01', '07-04', '12-31'].map((day) => Store.numberFor(`${year}-${day}`));
-  assert.deepEqual(numbers(2026), [1, 59, 60, 185, 365]);
-  assert.deepEqual(numbers(2024), numbers(2026));
-  assert.equal(Store.numberFor('2024-02-29'), 366);
-  const all = Array.from({ length: 366 }, (_, i) => Store.numberFor(Store.shift('2024-01-01', i)));
-  assert.equal(new Set(all).size, 366);
 });
 
 test('a solved puzzle is kept when the page is opened again', () => {
@@ -121,16 +98,16 @@ test('streaks run up to today', () => {
 
 test('a streak lasts until today is over', () => {
   const Store = openStore();
-  const solved = new Set(['2026-12-20', '2026-12-21']);
-  assert.equal(Store.streaks(solved).streak, 2);
+  const onTime = new Set(['2026-12-20', '2026-12-21']);
+  assert.equal(Store.streaks(onTime).streak, 2);
   setToday(2026, 12, 23);
-  assert.deepEqual(Store.streaks(solved), { streak: 0, longest: 2 });
+  assert.deepEqual(Store.streaks(onTime), { streak: 0, longest: 2 });
 });
 
 test('the longest streak can be an old one, over a new year', () => {
   const Store = openStore();
-  const solved = new Set(['2025-12-30', '2025-12-31', '2026-01-01', '2026-12-22']);
-  assert.deepEqual(Store.streaks(solved), { streak: 1, longest: 3 });
+  const onTime = new Set(['2025-12-30', '2025-12-31', '2026-01-01', '2026-12-22']);
+  assert.deepEqual(Store.streaks(onTime), { streak: 1, longest: 3 });
 });
 
 test('the same solution counts once, in any year', () => {
@@ -174,8 +151,7 @@ function reopenInNewTab() {
   return reopenStore();
 }
 function useSessionStorage() {
-  const items = new Map();
-  globalThis.sessionStorage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, String(value)) };
+  globalThis.sessionStorage = createStorage();
 }
 const solveToday = (Store) => { // without an account
   Store.addSolve({ dateKey: '2026-12-22', solvedOn: '2026-12-22', hints: 0 });

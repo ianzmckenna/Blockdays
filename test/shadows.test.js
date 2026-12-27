@@ -8,7 +8,7 @@ require('../public/vendor/three.min.js');
 const { softenShadowsFaster } = require('../public/js/rendering.js');
 
 const NAME = 'shadowmap_pars_fragment';
-const original = THREE.ShaderChunk[NAME];
+const original = globalThis.THREE.ShaderChunk[NAME];
 const chunks = { [NAME]: original };
 softenShadowsFaster(chunks);
 const faster = chunks[NAME];

@@ -126,14 +126,17 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
   // The line under the pointer, as seen from the guide.
   function rayAt(e) {
     const r = canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    const x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    const y = 1 - ((e.clientY - r.top) / r.height) * 2;
+    ray.setFromCamera(new THREE.Vector2(x, y), camera);
     return ray.ray.applyMatrix4(guide.matrixWorld.clone().invert());
   }
-  // Sun and pointer, in pixels apart.
-  function nearSun(e) {
+  function isNearSun(e) {
     const r = canvas.getBoundingClientRect();
     const p = ball.getWorldPosition(new THREE.Vector3()).project(camera);
-    return Math.hypot(r.left + ((p.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - p.y) / 2) * r.height - e.clientY) < 34;
+    const x = r.left + ((p.x + 1) / 2) * r.width;
+    const y = r.top + ((1 - p.y) / 2) * r.height;
+    return Math.hypot(x - e.clientX, y - e.clientY) < 34; // pixels
   }
 
   // The sun moves over a dome. A pointer is over two places on it, front and back, so take the closest.
@@ -151,17 +154,17 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
     });
   }
 
-  // These run before the game's own handlers, which would pick up pieces.
   let dragging = null;
-  const handlers = {
+  const endDrag = (e) => { if (e.pointerId === dragging?.id) dragging = null; };
+  takeOverScene({
     pointerdown(e) {
       if (dragging || e.button !== 0) return;
-      dragging = { id: e.pointerId, sun: nearSun(e), x: e.clientX, y: e.clientY };
+      dragging = { id: e.pointerId, sun: isNearSun(e), x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
     },
     pointermove(e) {
       if (!dragging) {
-        canvas.classList.toggle('on-sun', nearSun(e));
+        canvas.classList.toggle('on-sun', isNearSun(e));
         return;
       }
       if (e.pointerId !== dragging.id) return;
@@ -170,24 +173,14 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
         return;
       }
       orbit.yaw -= (e.clientX - dragging.x) * 0.006;
-      orbit.tilt = Math.max(0.05, Math.min(1.4, orbit.tilt - (e.clientY - dragging.y) * 0.006));
+      orbit.tilt = THREE.MathUtils.clamp(orbit.tilt - (e.clientY - dragging.y) * 0.006, 0.05, 1.4);
       dragging.x = e.clientX;
       dragging.y = e.clientY;
       setOverview(overviewCamera());
     },
     pointerup: endDrag,
     pointercancel: endDrag,
-  };
-  function endDrag(e) {
-    if (e.pointerId === dragging?.id) dragging = null;
-  }
-  for (const [type, handle] of Object.entries(handlers)) {
-    addEventListener(type, (e) => {
-      if (!overview || e.target !== canvas) return;
-      e.stopPropagation();
-      handle(e);
-    }, true);
-  }
+  }, () => overview);
 
   draw();
   show(true);

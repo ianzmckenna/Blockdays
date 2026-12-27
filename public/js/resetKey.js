@@ -57,11 +57,9 @@ function createResetKey(layout, rendering, view, wake) {
 
   // Where the key is on the page, for lining up the real button.
   function area() {
-    const corners = [];
-    for (const x of [-1, 1]) {
-      for (const y of [-1, 1]) corners.push(new THREE.Vector3(KEY.x + (x * KEY.width) / 2, KEY.y + (y * KEY.height) / 2, TABLE + KEY.thickness));
-    }
-    return view.areaOf(corners);
+    const cornerAt = (right, up) => new THREE.Vector3(
+      KEY.x + (right * KEY.width) / 2, KEY.y + (up * KEY.height) / 2, TABLE + KEY.thickness);
+    return view.areaOf([cornerAt(-1, -1), cornerAt(-1, 1), cornerAt(1, -1), cornerAt(1, 1)]);
   }
 
   return { touch, tap, move, area };

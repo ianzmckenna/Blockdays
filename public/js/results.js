@@ -3,8 +3,6 @@ function createResults(state, dialogs, profile) {
   const { PIECES, listSolutions } = Puzzle;
   const { $, add, paint, clockText, solutionLabel, hintText, untilTomorrow } = Page;
 
-  const dateText = () => Store.dateFor(state.key).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-
   // Every solution for a date has a number, such as #047. listSolutions decides which.
   function number() {
     const solutions = listSolutions(state.month, state.day);
@@ -36,7 +34,7 @@ function createResults(state, dialogs, profile) {
     let found;
     let isCounted = true;
     try {
-      found = (await profile.foundFor(key.slice(5))).add(owners).size;
+      found = (await profile.foundFor(Dates.dayOf(key))).add(owners).size;
     } catch (error) {
       console.warn('Couldn’t count solutions:', error);
       found = Store.foundCount(key);
@@ -46,11 +44,14 @@ function createResults(state, dialogs, profile) {
     draw(found);
     hasFailed = !isCounted;
   }
-  Account.onChange(() => { if ($('results').open && (hasFailed || Account.user?.uid !== countedFor)) drawFound(); });
+  Account.onChange(() => {
+    const isOutdated = hasFailed || Account.user?.uid !== countedFor;
+    if ($('results').open && isOutdated) drawFound();
+  });
 
   function open() {
     const { game } = state;
-    $('results-date').textContent = dateText();
+    $('results-date').textContent = Dates.textOf(state.key);
     Board.draw($('results-board'), { month: state.month, day: state.day, placements: game.pieces });
     $('results-time').textContent = clockText(game.elapsed);
     $('results-time').classList.toggle('long', game.elapsed >= 3600);
@@ -70,8 +71,8 @@ function createResults(state, dialogs, profile) {
 
   async function share() {
     const { elapsed, hints, order } = state.game;
-    const text = `Blockdays\n${dateText()}\n${clockText(elapsed)} (${hintText(hints)}) - ${number()}\n`
-      + order.map((i) => PIECES[i].emoji).join('');
+    const text = `Blockdays\n${Dates.textOf(state.key)}\n${clockText(elapsed)} (${hintText(hints)}) - ${number()}\n${
+      order.map((i) => PIECES[i].emoji).join('')}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       try {
         await navigator.share({ text });
