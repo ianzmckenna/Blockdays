@@ -71,7 +71,7 @@ export default defineConfig([
 
       // Layout.
       '@stylistic/list-style': 'off',
-      '@stylistic/max-len': ['error', { code: 120, ignoreStrings: true, ignoreUrls: true, ignoreRegExpLiterals: true }],
+      '@stylistic/max-len': ['error', { code: 125, ignoreStrings: true, ignoreUrls: true, ignoreRegExpLiterals: true }],
       '@stylistic/max-statements-per-line': ['error', { max: 2 }], // for short functions, such as event listeners
     },
   },
