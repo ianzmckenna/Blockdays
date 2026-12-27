@@ -3,7 +3,7 @@
 // days['2026-12-22'] = { pieces, order, elapsed, hints, done, first }, as last solved
 //   done = true. Unfinished puzzles used to be saved too, and may still be there, but only their `first` counts.
 //   first = { time, hints, on, uid } for the first time that date was solved, or the first without hints once there's one
-//     uid = whose account that was with, if any. The first solve of another player who signs in here takes its place.
+//     uid = whose account that was with, if any. The day is dropped once that player signs out.
 // found['12-22'] = the different solutions found for that date, in any year
 // pending = solves that still have to be saved to an account (see account.js), with the uid of whose they are, if known
 // signedOut = whether the player was signed out when that was last known, or null if it never was
@@ -56,11 +56,23 @@ const Store = (() => {
     });
   }
 
+  // What was solved with an account leaves the browser once that player signs out, so that it isn't there for the
+  // next one. The account has it. Solves that still have to be sent stay in `pending` until that player is back.
+  function forgetOthers(uid) {
+    for (const [key, { first }] of Object.entries(data.days)) {
+      if (!first?.uid || first.uid === uid) continue;
+      delete data.days[key];
+      const dayKey = key.slice(5);
+      if (!Object.keys(data.days).some((other) => other.slice(5) === dayKey)) delete data.found[dayKey];
+    }
+  }
+
   // `uid` is who signed in. What was solved without an account becomes theirs, and stays so if someone else signs in later.
   function setSignedOut(value, uid) {
     const claimed = (solve) => (uid ? { uid, ...solve } : solve);
     change(() => {
       data.signedOut = value;
+      forgetOthers(uid);
       if (value) return;
       for (const kept of [data, visit]) {
         for (const day of Object.values(kept.days)) if (day.first) day.first = claimed(day.first);
