@@ -39,7 +39,7 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 - The first solve without hints of a puzzle on its own day is saved with its time, even after one with hints. Solves of past dates and repeat solves only count as solutions found.
 - A solution first found with hints stays marked that way, even if it's found again without any.
 - Each solution has the date it was solved on the player's device, which decides the badge.
-- Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or times.
+- Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or records.
 - Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`.
 - Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account.
 - When players share a browser, each solve only goes to the account it was made with, or else to the first one that signs in.

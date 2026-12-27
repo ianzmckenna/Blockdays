@@ -227,7 +227,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Setting** | One row. | `.setting` | — |
-| **Choices** | The System, Light and Dark buttons. | `.choices`, `theme` | — |
+| **Choices** | The System, Light and Dark buttons. A highlight slides to the chosen one. | `.choices`, `theme` | — |
 | **Switch** | A setting that's on or off. | `.switch` | — |
 | **Reduce motion** | Turns on calm. | `calm` | "reduced motion" |
 | **Show timer** | Hides or shows the timer. | `timer`, `.no-timer` | — |
