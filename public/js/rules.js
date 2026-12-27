@@ -60,8 +60,9 @@ const Rules = (() => {
     const { squares, orientedCells, covered, dateSquares } = Puzzle;
     const wanted = new Set(orientedCells(piece, state.game.pieces[piece].o).map(([x, y]) => `${x + at.x},${y + at.y}`));
     const inTheWay = (index) => wanted.has(`${squares[index].x},${squares[index].y}`);
+    const others = placedPieces(state).filter((p) => p.piece !== piece);
     return {
-      pieces: placedPieces(state).filter((p) => p.piece !== piece && covered(p.piece, p.o, p.at).some(inTheWay)).map((p) => p.piece),
+      pieces: others.filter((p) => covered(p.piece, p.o, p.at).some(inTheWay)).map((p) => p.piece),
       tiles: [0, 1].filter((i) => inTheWay(dateSquares(state.month, state.day)[i])),
     };
   }
@@ -82,14 +83,17 @@ const Rules = (() => {
     const piece = game.pieces[selected]?.at === null ? selected : game.pieces.findIndex((p) => !p.at);
     // Lead to solution #001 for as long as the board agrees with it, and otherwise to any.
     const [first] = Puzzle.listSolutions(month, day);
-    const followsFirst = placed.every((p) => Puzzle.covered(p.piece, p.o, p.at).every((c) => first[c] === String(p.piece)));
+    const followsFirst = placed.every((p) => (
+      Puzzle.covered(p.piece, p.o, p.at).every((c) => first[c] === String(p.piece))));
     return { place: followsFirst ? { piece, ...Puzzle.locate(first)[piece] } : answer.find((p) => p.piece === piece) };
   }
 
   // Which piece is on each square, or "." where there's none.
   function owners(state) {
     const result = Array(Puzzle.squares.length).fill('.');
-    for (const { piece, o, at } of placedPieces(state)) Puzzle.covered(piece, o, at).forEach((c) => { result[c] = piece; });
+    for (const { piece, o, at } of placedPieces(state)) {
+      for (const index of Puzzle.covered(piece, o, at)) result[index] = piece;
+    }
     return result;
   }
 

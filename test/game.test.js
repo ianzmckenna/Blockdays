@@ -161,7 +161,9 @@ test('the opening screen shows an arrangement for June 31 on every date, so it n
     view.sync = (arrangement) => { shown = arrangement; };
     view.onLayout();
     const owners = Array(Puzzle.squares.length).fill('.');
-    shown.forEach(({ o, at }, piece) => Puzzle.covered(piece, o, at).forEach((c) => { owners[c] = piece; }));
+    shown.forEach((place, piece) => {
+      for (const index of Puzzle.covered(piece, place.o, place.at)) owners[index] = piece;
+    });
     return owners.join('');
   };
   const dates = [new Date(2026, 11, 22, 8), new Date(2027, 0, 1, 8), new Date(2027, 5, 30, 8), new Date(2027, 6, 1, 8)];
@@ -183,10 +185,10 @@ test('the help shows solution #001 for January 1, except on January 1', () => {
     assert.deepEqual(placeOf(tiles[0]), [-0.5, 4.5, 3, 2, 'rotate(90deg)']);
     if (date.getMonth() !== 0) {
       const first = Puzzle.locate(Puzzle.listSolutions(0, 1)[0]);
-      first.forEach(({ o, at }, i) => {
+      first.forEach(({ o, at: { x, y } }, i) => {
         const { rows } = Puzzle.PIECES[i];
         const [width, height] = [rows[0].length, rows.length];
-        assert.deepEqual(placeOf(tiles[i]), [at.x + 3.5 - width / 2, 3.5 - at.y - height / 2, width, height,
+        assert.deepEqual(placeOf(tiles[i]), [x + 3.5 - width / 2, 3.5 - y - height / 2, width, height,
           `rotate(${o.turns * 90}deg)${o.flipped ? ' scaleX(-1)' : ''}`]);
       });
     }
@@ -199,5 +201,8 @@ test('the help shows solution #001 for January 1, except on January 1', () => {
 
 test('the help has every month and day on its calendar, under the pieces', () => {
   const texts = openGame({ clock: { now: Date.now() } }).$('example-calendar').children;
-  assert.deepEqual(texts.map((text) => [text.textContent, text.style.gridColumn]), Puzzle.squares.map(({ label, x }) => [label, x + 4]));
+  assert.deepEqual(
+    texts.map((text) => [text.textContent, text.style.gridColumn]),
+    Puzzle.squares.map(({ label, x }) => [label, x + 4]),
+  );
 });

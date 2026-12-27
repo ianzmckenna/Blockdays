@@ -26,7 +26,8 @@ function createProfile(state, dialogs, calendar, motion) {
       saved: status?.daily ? 'Saved to your history.' : 'Solution saved to your account.',
       known: status?.daily ? 'Your first time today is already saved.' : 'This solution is already in your account.',
       failed: `Your ${what} is saved on this device. It’ll be sent to your account next time you open the game.`,
-      waiting: Account.state === 'ready' ? 'Sign in to keep this solve.'
+      waiting: Account.state === 'ready'
+        ? 'Sign in to keep this solve.'
         : `Your ${what} is saved ${Store.signedOut ? 'until you close this tab' : 'on this device'}.`,
     }[status?.state] ?? '');
     $('saving-sign-in').hidden = status?.state !== 'waiting' || Account.state !== 'ready';
@@ -74,7 +75,7 @@ function createProfile(state, dialogs, calendar, motion) {
 
   // --- Profile ------------------------------------------------------------------------
   let historyDay = ''; // the day picked in the calendar, such as '12-22'
-  let historyOwner = null;
+  let uid = null; // whose account this is from
   let discoveries = null; // what the account has about the solutions found for that day, once loaded
   let solutions = null; // the same, put together with the results: { number, owners, time, hints, look }
   let solutionsProblem = false;
@@ -83,7 +84,7 @@ function createProfile(state, dialogs, calendar, motion) {
   let uploaded = 0; // how many solves had been sent to the account when the day was last asked for
   let scrolled = 0; // how far down the profile was when a day was picked
 
-  const place = {
+  const host = {
     dialog: 'profile',
     parent: 'history',
     needsAccount: true,
@@ -101,7 +102,7 @@ function createProfile(state, dialogs, calendar, motion) {
     }
     historyDay = '';
     showDay(false);
-    calendar.open(place, state.month);
+    calendar.open(host, state.month);
     dialogs.open('profile');
   }
 
@@ -131,9 +132,6 @@ function createProfile(state, dialogs, calendar, motion) {
     });
   }
 
-  // A solution's badge has the looks of the days, but it stays empty with hints on another day.
-  const badgeOf = (hints, onTime) => (hints ? (onTime ? 'beaten on-time' : '') : (onTime ? 'beaten hintless on-time starred' : 'beaten hintless'));
-
   // The stats, without anything in them yet. They're as big as they're going to be, so nothing moves later.
   // A wave passes over them, from the corner, and on over the days. `--steps` is how far along each one is.
   function drawBlankStats() {
@@ -143,14 +141,19 @@ function createProfile(state, dialogs, calendar, motion) {
     [0, 3.5, 1, 4.5].forEach((steps, i) => stats.children[i].style.setProperty('--steps', steps));
   }
 
+  function playerStatus() {
+    const { user } = Account;
+    if (!user) return '\u00a0'; // keeps its line
+    if (calendar.hasProblem) return 'Your history couldn’t be loaded.';
+    return user.email || 'Signed in with Google';
+  }
+
   // Everything but the calendar, which has this drawn along with itself.
   function drawProfile() {
     const { user } = Account;
     const { history, hasArrived, isWaiting } = calendar;
     $('player-name').textContent = user ? user.displayName || user.email || 'Player' : 'Connecting…';
-    $('player-status').textContent = !user ? '\u00a0' // keeps its line
-      : calendar.hasProblem ? 'Your history couldn’t be loaded.'
-        : user.email || 'Signed in with Google';
+    $('player-status').textContent = playerStatus();
     $('sign-out').hidden = !user;
     $('history').hidden = !hasArrived && !isWaiting;
     $('history-day').hidden = !hasArrived;
@@ -159,15 +162,11 @@ function createProfile(state, dialogs, calendar, motion) {
     $('history-stats').classList.toggle('loading', isWaiting);
     if (!hasArrived) return;
     drawFigures($('history-stats'), {
-      solved: history.length, ...Store.streaks(new Set(history.map((result) => result.dateKey))), best: bestTime(history),
+      solved: history.length,
+      ...Store.streaks(new Set(history.map((result) => result.dateKey))),
+      best: Records.bestTime(history),
     });
     drawDay();
-  }
-
-  // The account only has results for puzzles solved on their own day, without hints.
-  function bestTime(records) {
-    const times = records.map((record) => record.durationMs / 1000).filter((time) => time > 0);
-    return times.length ? Math.min(...times) : null;
   }
 
   // --- A day in the profile -----------------------------------------------------------
@@ -186,11 +185,15 @@ function createProfile(state, dialogs, calendar, motion) {
   // Whatever is on show stays there until this is done, and if it doesn't work.
   async function loadDay() {
     const { user } = Account;
-    const load = ++dayLoads;
+    const thisLoad = ++dayLoads;
     uploaded = Account.uploaded;
     let records = null;
-    try { records = await Account.solutions(historyDay); } catch (error) { console.warn('Couldn’t load solutions:', error); }
-    if (load !== dayLoads || !historyDay || !user || Account.user?.uid !== user.uid) return;
+    try {
+      records = await Account.solutions(historyDay);
+    } catch (error) {
+      console.warn('Couldn’t load solutions:', error);
+    }
+    if (thisLoad !== dayLoads || !historyDay || !user || Account.user?.uid !== user.uid) return;
     solutionsProblem = !records && !discoveries;
     discoveries = records ?? discoveries;
     if (records) calendar.setSolutions(historyDay, records); // The calendar may have older ones.
@@ -201,38 +204,40 @@ function createProfile(state, dialogs, calendar, motion) {
   // Stays on the same solution, even if others were added.
   function describeDay() {
     const owners = solutions?.[shown]?.owners;
-    solutions = describe(historyDay, resultsOf(calendar.history, historyDay), discoveries ?? []);
+    solutions = describe(historyDay, Records.onDay(calendar.history, historyDay), discoveries ?? []);
     shown = Math.max(0, solutions.findIndex((solution) => solution.owners === owners));
   }
 
   // Puts together what the account has about each solution: when it was first found, and the days it was the result of.
   // The ones found on the day itself without hints come first.
-  function describe(dayKey, results, discoveries) {
-    const [month, day] = dayKey.split('-').map(Number);
-    const all = listSolutions(month - 1, day);
-    const boards = new Set([...results, ...discoveries].map((record) => record.board).filter(Boolean));
+  function describe(dayKey, results, discovered) {
+    const { month, day } = Dates.monthAndDay(dayKey);
+    const all = listSolutions(month, day);
+    const boards = new Set([...results, ...discovered].map((record) => record.board).filter(Boolean));
     return [...boards].map((board) => {
       const owners = Account.ownersOf(board);
       const wins = results.filter((result) => result.board === board);
-      const found = discoveries.filter((record) => record.board === board);
+      const found = discovered.filter((record) => record.board === board);
       // A solution first found with hints stays that way, whatever comes after.
       const first = [...found, ...wins].sort((a, b) => savedAt(a) - savedAt(b))[0];
       const hints = first.hints ?? 0;
+      const best = hints ? null : Records.bestTime([...wins, ...withoutHints(found)]);
       return {
         number: all.indexOf(owners) + 1,
         owners,
-        time: (hints ? null : bestTime([...wins, ...found.filter((record) => !record.hints)])) ?? (first.durationMs / 1000 || 0),
+        time: best ?? (first.durationMs / 1000 || 0),
         hints,
-        look: badgeOf(hints, wins.length > 0 || found.some(isOnTime)),
+        look: Records.lookOfSolution(hints, wins.length > 0 || found.some(Records.isOnTime)),
       };
     }).filter(({ number }) => number).sort((a, b) => b.look.includes('starred') - a.look.includes('starred'));
   }
+  const withoutHints = (records) => records.filter((record) => !record.hints);
   const savedAt = (record) => record.completedAt?.toMillis?.() ?? 0;
 
   // The different solutions the account has for a day, as the piece on each square.
   async function foundFor(dayKey) {
     const [results, found] = await Promise.all([Account.results(), Account.solutions(dayKey)]);
-    return new Set(describe(dayKey, resultsOf(results, dayKey), found).map(({ owners }) => owners));
+    return new Set(describe(dayKey, Records.onDay(results, dayKey), found).map(({ owners }) => owners));
   }
 
   // Has screen readers say something about the day, unless it's what they said last.
@@ -247,34 +252,53 @@ function createProfile(state, dialogs, calendar, motion) {
       button.ariaPressed = picked;
     }
     if (!historyDay) return;
-    const [month, day] = historyDay.split('-').map(Number);
-    const total = countSolutions(month - 1, day);
-    const results = resultsOf(calendar.history, historyDay);
-    // Some old results don't say which solution they were, but they still have a time.
-    const best = bestTime([...results, ...(discoveries ?? []).filter((record) => !record.hints)]);
-    $('day-name').textContent = `${MONTHS[month - 1]} ${day}`;
-    $('day-best').textContent = solutionsProblem ? '?' : !solutions ? '…' : best === null ? '—' : clockText(best);
+    const { month, day } = Dates.monthAndDay(historyDay);
+    const total = countSolutions(month, day);
+    const results = Records.onDay(calendar.history, historyDay);
+    $('day-name').textContent = `${MONTHS[month]} ${day}`;
+    $('day-best').textContent = bestText(results);
     $('day-found').textContent = `${solutionsProblem ? '?' : solutions?.length ?? '…'} of ${total}`;
     $('day-bar').style.setProperty('--found', (solutions?.length ?? 0) / total);
 
     const solution = solutions?.[shown];
+    const news = solutionNews(results);
     $('day-solution').hidden = !solution;
-    const news = !solutions ? 'Loading your solutions…'
-      : solutionsProblem ? 'Your solutions couldn’t be loaded.'
-        : solution ? '' : results.length ? 'You solved this, but the solution wasn’t saved.' : 'No solutions yet.';
     $('day-empty').hidden = !news;
     $('day-empty').textContent = news;
-    if (!solution) tell(news);
-    if (!solution) return;
-    Board.draw($('day-board'), { month: month - 1, day, placements: locate(solution.owners) });
-    $('day-number').textContent = `Solution ${solutionLabel(solution.number)}`;
-    $('day-badge').className = `badge ${solution.look}`;
-    $('day-badge').ariaLabel = LOOK_TEXTS[solution.look].replace('s', 'S');
-    $('day-time').textContent = clockText(solution.time) + (solution.hints ? ` (${hintText(solution.hints)})` : '');
+    if (solution) drawSolution(solution, news);
+    else tell(news);
+  }
+
+  function bestText(results) {
+    if (solutionsProblem) return '?';
+    if (!solutions) return '…';
+    // Some old results don't say which solution they were, but they still have a time.
+    const best = Records.bestTime([...results, ...withoutHints(discoveries ?? [])]);
+    return best === null ? '—' : clockText(best);
+  }
+
+  // What to say about the day's solutions, unless there's one to show and nothing went wrong.
+  function solutionNews(results) {
+    if (!solutions) return 'Loading your solutions…';
+    if (solutionsProblem) return 'Your solutions couldn’t be loaded.';
+    if (solutions.length) return '';
+    return results.length ? 'You solved this, but the solution wasn’t saved.' : 'No solutions yet.';
+  }
+
+  function drawSolution({ number, owners, time, hints, look }, news) {
     const count = solutions.length;
+    const label = `Solution ${solutionLabel(number)}`;
+    const timeText = clockText(time) + (hints ? ` (${hintText(hints)})` : '');
+    const badgeText = Records.LOOK_TEXTS[look].replace('s', 'S');
+    Board.draw($('day-board'), { ...Dates.monthAndDay(historyDay), placements: locate(owners) });
+    $('day-number').textContent = label;
+    $('day-badge').className = `badge ${look}`;
+    $('day-badge').ariaLabel = badgeText;
+    $('day-time').textContent = timeText;
     // The same for screen readers, in one go.
-    tell([news, count > 1 && `${shown + 1} of ${count}.`, `Solution ${solutionLabel(solution.number)},`,
-      `${$('day-time').textContent}.`, `${$('day-badge').ariaLabel}.`].filter(Boolean).join(' '));
+    tell([news, count > 1 && `${shown + 1} of ${count}.`, `${label},`, `${timeText}.`, `${badgeText}.`]
+      .filter(Boolean).join(' '));
+
     for (const id of ['solution-back', 'solution-next']) $(id).disabled = count < 2;
     $('day-dots').replaceChildren();
     if (count > MOST_DOTS) $('day-dots').textContent = `${shown + 1} of ${count}`;
@@ -293,19 +317,25 @@ function createProfile(state, dialogs, calendar, motion) {
     drawStats();
   }
   Account.onChange(() => {
-    const owner = Account.user?.uid ?? null;
-    if (owner !== historyOwner) {
-      historyOwner = owner;
-      discoveries = solutions = null;
+    const nextUid = Account.user?.uid ?? null;
+    if (nextUid !== uid) {
+      uid = nextUid;
+      discoveries = null;
+      solutions = null;
       historyDay = '';
       signInProblem = '';
-    } else if ($('profile').open && historyDay && Account.uploaded !== uploaded) loadDay(); // A solve that was still being sent has arrived.
+    } else if ($('profile').open && historyDay && Account.uploaded !== uploaded) {
+      loadDay(); // A solve that was still being sent has arrived.
+    }
     drawAccount();
     // Signing in leads to what the login was standing in for, and signing out leads back.
     if (Account.isSignedIn) {
       if ($('login').open) openAfterLogin();
-    } else if ($('profile').open) open();
-    else if ($('stats').open) openStats();
+    } else if ($('profile').open) {
+      open();
+    } else if ($('stats').open) {
+      openStats();
+    }
   });
 
   for (const id of ['login-sign-in', 'saving-sign-in']) $(id).addEventListener('click', signIn);
@@ -315,5 +345,8 @@ function createProfile(state, dialogs, calendar, motion) {
   $('solution-next').addEventListener('click', () => turnSolution(1));
   $('day-back').addEventListener('click', closeDay);
 
-  return { open, openStats, drawSaving, foundFor, forgetProblem: () => { signInProblem = ''; } };
+  return {
+    open, openStats, drawSaving, foundFor,
+    forgetProblem() { signInProblem = ''; },
+  };
 }

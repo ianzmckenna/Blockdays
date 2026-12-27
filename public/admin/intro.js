@@ -2,6 +2,7 @@
 // Changes stay in this browser until they're pasted over INTRO in js/layout.js.
 // `showIntro` lines everything up with new values, if the opening screen is open.
 function IntroAdmin({ INTRO, setIntro }, showIntro) {
+  const { clamp } = THREE.MathUtils;
   const LOWEST = 15; // any lower, and the camera can end up under the table on a phone
   const DEGREES_PER_PIXEL = 0.3;
 
@@ -54,8 +55,9 @@ function IntroAdmin({ INTRO, setIntro }, showIntro) {
       // Movement can't be seen while holding still.
       if (adjusting && changed.length && changed.every((name) => MOVEMENT.includes(name))) show(false);
       else apply();
-      return `The picture is fitted to the screen, so raising or spreading the pieces makes it smaller. Raise Size to make up for that.${
-        Settings.calm ? ' Nothing bobs or sways now, because reduced motion is on.' : ''}`;
+      return ['The picture is fitted to the screen, so raising or spreading the pieces makes it smaller.',
+        'Raise Size to make up for that.',
+        Settings.calm && 'Nothing bobs or sways now, because reduced motion is on.'].filter(Boolean).join(' ');
     },
   });
 
@@ -64,11 +66,9 @@ function IntroAdmin({ INTRO, setIntro }, showIntro) {
     showIntro();
   }
 
-  // These run before the game's own handlers, which would spin the board.
-  const clamp = (value, { min, max }) => Math.max(min, Math.min(max, value));
   let drag = null;
   const endDrag = (e) => { if (e.pointerId === drag?.id) drag = null; };
-  const handlers = {
+  takeOverScene({
     pointerdown(e) {
       if (drag || e.button !== 0) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -81,22 +81,17 @@ function IntroAdmin({ INTRO, setIntro }, showIntro) {
       Object.assign(drag, { x: e.clientX, y: e.clientY });
       change({
         cameraTurn: Number((turn - 360 * Math.round(turn / 360)).toFixed(1)),
-        cameraHeight: Number(clamp(height, { min: LOWEST, max: 90 }).toFixed(1)),
+        cameraHeight: Number(clamp(height, LOWEST, 90).toFixed(1)),
       });
     },
     pointerup: endDrag,
     pointercancel: endDrag,
     wheel(e) {
-      if (!e.ctrlKey) change({ size: Number((clamp(values.size * 100 * Math.exp(-e.deltaY * 0.0005), SIZE) / 100).toFixed(3)) });
+      if (e.ctrlKey) return; // That zooms the page.
+      const size = clamp(values.size * 100 * Math.exp(-e.deltaY * 0.0005), SIZE.min, SIZE.max);
+      change({ size: Number((size / 100).toFixed(3)) });
     },
-  };
-  for (const [type, handle] of Object.entries(handlers)) {
-    addEventListener(type, (e) => {
-      if (!adjusting || !document.body.classList.contains('intro') || e.target !== canvas) return;
-      e.stopPropagation();
-      handle(e);
-    }, true);
-  }
+  }, () => adjusting && document.body.classList.contains('intro'));
 
   draw();
   show(true);

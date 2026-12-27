@@ -26,6 +26,7 @@ function createRendering(canvas, layout, wake) {
   const { ROW_LENGTHS, squares } = Puzzle;
   const { COLORS, DARK_COLORS } = Shapes;
   const { TABLE } = layout;
+  const { degToRad } = THREE.MathUtils;
 
   const BOARD_REACH = 5.5; // from the middle of the board to past its edges and their shadows
   const PIECE_REACH = 2.6; // the same from the middle of the longest piece
@@ -102,8 +103,9 @@ function createRendering(canvas, layout, wake) {
       // The other theme's colors are only worked out once they're needed.
       skin.light ??= skin.build(false).attributes.color.array;
       skin.dark ??= skin.build(true).attributes.color.array;
+      const { light, dark } = skin;
       const { color } = skin.geometry.attributes;
-      for (let i = 0; i < color.array.length; i++) color.array[i] = skin.light[i] + (skin.dark[i] - skin.light[i]) * darkness;
+      for (let i = 0; i < light.length; i++) color.array[i] = light[i] + (dark[i] - light[i]) * darkness;
       color.needsUpdate = true;
     }
   }
@@ -111,15 +113,15 @@ function createRendering(canvas, layout, wake) {
   // --- Text -------------------------------------------------------------------
   const LABEL_FONT = 'FranklinText';
   const LABEL_SIZE = 0.288; // of the text on the board and the date tiles
-  // Text on a see-through plane. `draw` gets the canvas context and the pixels per square.
+  // Text on a see-through plane. `write` gets the canvas context and the pixels per square.
   // Text that changes with the theme is drawn in white, and tinted by its material.
   const labels = [];
-  function makeLabel(parent, width, height, z, draw) {
+  function makeLabel(parent, width, height, z, write) {
     const pixels = 192;
-    const c = document.createElement('canvas');
-    c.width = Math.ceil(width * pixels);
-    c.height = Math.ceil(height * pixels);
-    const map = new THREE.CanvasTexture(c);
+    const page = document.createElement('canvas');
+    page.width = Math.ceil(width * pixels);
+    page.height = Math.ceil(height * pixels);
+    const map = new THREE.CanvasTexture(page);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     const mesh = addMesh(parent, new THREE.PlaneGeometry(width, height), new THREE.MeshLambertMaterial({
@@ -128,9 +130,9 @@ function createRendering(canvas, layout, wake) {
     }));
     mesh.position.z = z;
     mesh.redraw = () => {
-      const g = c.getContext('2d');
-      g.clearRect(0, 0, c.width, c.height);
-      draw(g, pixels);
+      const g = page.getContext('2d');
+      g.clearRect(0, 0, page.width, page.height);
+      write(g, pixels);
       map.needsUpdate = true;
     };
     mesh.redraw();
@@ -155,7 +157,8 @@ function createRendering(canvas, layout, wake) {
   const table = addMesh(scene, new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: '#000000' }));
   // It only shows where there are shadows, so it's kept just big enough for them. Empty table costs as much to draw.
   function fitTable(pieces) {
-    const spread = 1 / Math.tan(THREE.MathUtils.degToRad(lighting.sunHeight)); // how far a shadow falls for each unit of height
+    // How far a shadow falls for each unit of height.
+    const spread = 1 / Math.tan(degToRad(lighting.sunHeight));
     let [left, right, bottom, top] = [-BOARD_REACH, BOARD_REACH, -BOARD_REACH, BOARD_REACH];
     for (const { group, lean, scale } of pieces) {
       const { x, y, z } = group.position;
@@ -171,24 +174,24 @@ function createRendering(canvas, layout, wake) {
   }
 
   let lighting;
-  function setLighting(l) {
-    lighting = l;
-    const up = THREE.MathUtils.degToRad(l.sunHeight);
-    sun.color.set(l.sunColor);
-    sun.intensity = (Math.PI * l.sunBrightness) / Math.sin(up); // the same on the tops from any height
-    sun.shadow.radius = (l.shadowSoftness * SHADOW_PIXELS) / 2048; // the same width at any number of pixels
-    sky.color.set(l.skyColor).multiplyScalar(l.skyBrightness);
-    sky.groundColor.set(l.groundColor).multiplyScalar(l.groundBrightness);
+  function setLighting(nextLighting) {
+    lighting = nextLighting;
+    const up = degToRad(lighting.sunHeight);
+    sun.color.set(lighting.sunColor);
+    sun.intensity = (Math.PI * lighting.sunBrightness) / Math.sin(up); // the same on the tops from any height
+    sun.shadow.radius = (lighting.shadowSoftness * SHADOW_PIXELS) / 2048; // the same width at any number of pixels
+    sky.color.set(lighting.skyColor).multiplyScalar(lighting.skyBrightness);
+    sky.groundColor.set(lighting.groundColor).multiplyScalar(lighting.groundBrightness);
     sky.intensity = Math.PI;
-    table.material.opacity = Math.min(l.tableShadow * (1 + (DARK_SHADOWS - 1) * darkness), 1);
+    table.material.opacity = Math.min(lighting.tableShadow * (1 + (DARK_SHADOWS - 1) * darkness), 1);
   }
   setLighting(LIGHTING);
 
   // The sun goes around with the player's view, so the light and shadows keep their direction on the screen
   // while the board turns under them.
   function placeSun(yaw) {
-    const around = THREE.MathUtils.degToRad(lighting.sunDirection) - yaw;
-    const up = THREE.MathUtils.degToRad(lighting.sunHeight);
+    const around = degToRad(lighting.sunDirection) - yaw;
+    const up = degToRad(lighting.sunHeight);
     // Sunlight is parallel, so only its direction matters. The distance just has to clear the pieces.
     sun.position.set(Math.sin(around) * Math.cos(up), Math.cos(around) * Math.cos(up), Math.sin(up)).multiplyScalar(25);
     // Shadows only reach so far from where it points.
@@ -196,9 +199,12 @@ function createRendering(canvas, layout, wake) {
     sun.position.x += layout.middle();
   }
 
-  addMesh(scene, themed((dark) => Shapes.buildBoardGeometry(ROW_LENGTHS, dark ? DARK_COLORS : COLORS)), painted(), { cast: true });
+  const boardShape = themed((dark) => Shapes.buildBoardGeometry(ROW_LENGTHS, dark ? DARK_COLORS : COLORS));
+  addMesh(scene, boardShape, painted(), { cast: true });
   const boardLabel = makeLabel(scene, 7, 7, 0.002, (g, unit) => {
-    for (const s of squares) drawText(g, s.label.toUpperCase(), (s.x + 3.5) * unit, (3.5 - s.y) * unit, LABEL_SIZE * unit, '#ffffff');
+    for (const { label, x, y } of squares) {
+      drawText(g, label.toUpperCase(), (x + 3.5) * unit, (3.5 - y) * unit, LABEL_SIZE * unit, '#ffffff');
+    }
   });
   onFade(() => boardLabel.material.color.copy(mixed('cellLabel')));
 

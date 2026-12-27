@@ -6,7 +6,7 @@ function createMoves(state, view, timer, onSolved) {
   const { PIECES, turnRight, turnLeft, flipSideways, flipOver } = Puzzle;
   const { $ } = Page;
 
-  let pivot = null; // what a piece on the board is being turned around: { piece, at, spot }, spot being where that put it
+  let pivot = null; // what a piece on the board is being turned around: { piece, at, spot }, spot being where it is now
   let lastSpots = []; // where each piece last was on the board, to hold it there again
 
   let known; // the last solve of this puzzle, as this tab opened or saved it
@@ -24,11 +24,15 @@ function createMoves(state, view, timer, onSolved) {
   // Signing in can change whose the first solve is.
   Account.onChange(() => { state.game.first = Store.day(state.key)?.first ?? state.game.first; });
 
+  // What the player is holding, if anything: { piece, at }.
+  const heldPiece = () => (state.drag?.lifted ? state.drag : state.carried);
+  // The piece that the buttons are for.
+  const activePiece = () => heldPiece()?.piece ?? state.selected;
+
   // --- Drawing the state --------------------------------------------------------------
   function show(options = {}) {
-    const held = state.drag?.lifted ? state.drag.piece : state.carried ? state.carried.piece : -1;
-    const heldAt = state.drag?.lifted ? state.drag.at : state.carried?.at;
-    view.sync(state.game.pieces, { held, heldAt, selected: state.selected, ...options });
+    const held = heldPiece();
+    view.sync(state.game.pieces, { held: held?.piece ?? -1, heldAt: held?.at, selected: state.selected, ...options });
     const nothing = state.game.done || activePiece() < 0;
     for (const id of Object.keys(TURNS)) $(id).disabled = nothing;
     document.body.classList.toggle('done', state.game.done);
@@ -47,13 +51,11 @@ function createMoves(state, view, timer, onSolved) {
   };
 
   // --- Picking, placing, and removing ---------------------------------------------------
-  // The piece that the buttons are for.
-  const activePiece = () => (state.drag?.lifted ? state.drag.piece : state.carried ? state.carried.piece : state.selected);
-
   // There's always a piece out of the row to play next. When it's placed, or a piece on the board
   // is let go of, the first one in the row takes over.
   function selectNext() {
-    if (state.selected < 0 || state.game.pieces[state.selected].at) state.selected = state.game.pieces.findIndex((p) => !p.at);
+    const { pieces } = state.game;
+    if (state.selected < 0 || pieces[state.selected].at) state.selected = pieces.findIndex((p) => !p.at);
   }
 
   function takeOff(piece) {
@@ -81,7 +83,8 @@ function createMoves(state, view, timer, onSolved) {
   // Goes to the next piece that isn't on the board, in the order they're lined up, and around at the ends.
   function pickBeside(by) {
     const waiting = state.game.pieces.flatMap((p, i) => (p.at ? [] : [i]));
-    if (waiting.length > 1) pick(waiting[(waiting.indexOf(state.selected) + by + waiting.length) % waiting.length]);
+    const { length } = waiting;
+    if (length > 1) pick(waiting[(waiting.indexOf(state.selected) + by + length) % length]);
   }
 
   // Shakes whatever is in the way of a piece.
@@ -90,12 +93,13 @@ function createMoves(state, view, timer, onSolved) {
   // --- Dragging ---------------------------------------------------------------------------
   // The pointer has started to move the piece it's on.
   function lift() {
+    const { piece } = state.drag;
     state.drag.lifted = true;
-    state.drag.before = { at: state.game.pieces[state.drag.piece].at, order: state.game.order, selected: state.selected };
+    state.drag.before = { at: state.game.pieces[piece].at, order: state.game.order, selected: state.selected };
     document.body.classList.add('dragging');
     if (state.carried) lastSpots[state.carried.piece] = state.carried.at;
     state.carried = null;
-    takeOff(state.drag.piece);
+    takeOff(piece);
   }
 
   // Undoes a drag that was interrupted, such as by a pinch that began on a placed piece.
@@ -131,9 +135,11 @@ function createMoves(state, view, timer, onSolved) {
   // Holds the selected piece over the board, where it last was or else in the middle, and moves it by whole squares.
   function carry(dx, dy) {
     if (!state.carried) {
-      const { o, at } = state.game.pieces[state.selected];
-      state.carried = { piece: state.selected, at: at ?? Rules.lineUp(state.selected, o, lastSpots[state.selected] ?? { x: 0, y: 0 }) };
-      takeOff(state.selected);
+      const { selected } = state;
+      const { o, at } = state.game.pieces[selected];
+      const from = at ?? Rules.lineUp(selected, o, lastSpots[selected] ?? { x: 0, y: 0 });
+      state.carried = { piece: selected, at: from };
+      takeOff(selected);
     }
     const { piece } = state.carried;
     const { o } = state.game.pieces[piece];
@@ -235,7 +241,8 @@ function createMoves(state, view, timer, onSolved) {
     known = savedCopy();
     state.selected = -1;
     selectNext();
-    state.drag = state.carried = null;
+    state.drag = null;
+    state.carried = null;
     document.body.classList.remove('dragging');
     lastSpots = [];
     view.showGhost(0, null, null);
@@ -281,7 +288,7 @@ function createMoves(state, view, timer, onSolved) {
     const { elapsed: time, hints } = state.game;
     const first = Store.day(state.key)?.first;
     const uid = Account.user?.uid;
-    const on = Store.today();
+    const on = Dates.today();
     // With hints, it only counts as a solution found, and leaves the day's result to a later solve without any.
     // Each player who shares this browser has a first solve of their own.
     const isFirst = !first || (first.uid && first.uid !== uid) || (first.hints > 0 && !hints);
@@ -292,10 +299,13 @@ function createMoves(state, view, timer, onSolved) {
     known = savedCopy();
     const puzzle = state.key;
     // Let the last piece land and the board reach the middle of the screen before the ripple.
+    const isStillSolved = () => state.playing && state.key === puzzle && state.game.done;
     setTimeout(() => {
-      if (!state.playing || state.key !== puzzle || !state.game.done) return;
+      if (!isStillSolved()) return;
       const wait = view.celebrate();
-      setTimeout(() => { if (state.playing && state.key === puzzle && state.game.done && !document.querySelector('dialog[open]')) onSolved(); }, wait);
+      setTimeout(() => {
+        if (isStillSolved() && !Page.isDialogOpen()) onSolved();
+      }, wait);
     }, Math.max(350, frameBoard()));
   }
 

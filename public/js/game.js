@@ -8,9 +8,10 @@
   // Reading a part throws an error if its file is missing, or if the file stopped partway because it needs one that is.
   const parts = [
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
-    () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Store, () => Account,
-    () => Rules, () => Page, () => Board, () => createDialogs, () => createResults, () => createCalendar,
-    () => createLibrary, () => createProfileMotion, () => createProfile, () => createMoves, () => createInput,
+    () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Dates, () => Store,
+    () => Account, () => Rules, () => Page, () => Board, () => Records, () => createDialogs, () => createResults,
+    () => createCalendar, () => createLibrary, () => createProfileMotion, () => createProfile, () => createMoves,
+    () => createInput,
   ];
   try {
     parts.forEach((part) => part());
@@ -21,7 +22,7 @@
   }
 
   const { locate, JUNE_31 } = Puzzle;
-  const { $, clockText } = Page;
+  const { $, clockText, isDialogOpen } = Page;
   const canvas = $('scene');
 
   let view;
@@ -44,7 +45,8 @@
     selected: -1,
     drag: null, // a piece being dragged with a pointer: see input.js
     spin: null, // a drag that turns the opening screen: { id, x, lifted, trail }, trail being where it was lately
-    carried: null, // a piece hovering over the board without a pointer: { piece, at, turned }, turned if it was turned there
+    // A piece hovering over the board without a pointer: { piece, at, turned }, turned if it was turned there.
+    carried: null,
   };
 
   // --- Timer ------------------------------------------------------------------------------------
@@ -54,7 +56,7 @@
     // Counts the time since the last tick, unless the game was paused.
     tick() {
       const now = performance.now();
-      if (state.playing && !state.game.done && !document.hidden && !document.querySelector('dialog[open]')) {
+      if (state.playing && !state.game.done && !document.hidden && !isDialogOpen()) {
         state.game.elapsed += Math.min(now - lastTick, LONGEST_TICK) / 1000;
       }
       lastTick = now;
@@ -89,7 +91,7 @@
 
   // --- Opening a puzzle -----------------------------------------------------------------------------
   let isDaily = false; // whether the puzzle was today's when it was opened
-  const isOutdated = () => isDaily && state.key !== Store.today();
+  const isOutdated = () => isDaily && state.key !== Dates.today();
 
   // The puzzle as it's open now, or else as it was last solved, or else a new one. Unfinished puzzles aren't saved,
   // so they're gone once another date is opened.
@@ -99,27 +101,29 @@
     return saved?.done ? structuredClone(saved) : { ...Rules.blank(), first: saved?.first };
   }
 
+  // What the button on the opening screen says.
+  function playText({ done, order }) {
+    if (done) return 'Admire';
+    return order.length ? 'Continue' : 'Play';
+  }
+
   function load(nextKey) {
     Store.refresh();
     const game = gameFor(nextKey);
-    state.key = nextKey;
-    isDaily = state.key === Store.today();
-    const date = Store.dateFor(state.key);
-    state.month = date.getMonth();
-    state.day = date.getDate();
+    const { month, day } = Dates.monthAndDay(Dates.dayOf(nextKey));
+    Object.assign(state, { key: nextKey, month, day });
+    isDaily = nextKey === Dates.today();
     moves.begin(game);
 
-    view.setDate({ month: state.month, day: state.day });
-    const long = date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-    $('date').textContent = long;
-    $('splash-date').textContent = long;
-    $('splash-number').textContent = `No. ${Store.numberFor(state.key)}`;
-    $('play').textContent = state.game.done ? 'Admire' : state.game.order.length ? 'Continue' : 'Play';
+    view.setDate({ month, day });
+    for (const id of ['date', 'splash-date']) $(id).textContent = Dates.textOf(nextKey);
+    $('splash-number').textContent = `No. ${Dates.numberFor(nextKey)}`;
+    $('play').textContent = playText(state.game);
     timer.tick();
   }
 
   function start() {
-    if (isOutdated()) load(Store.today());
+    if (isOutdated()) load(Dates.today());
     else followTabs();
     state.playing = true;
     state.spin = null;
@@ -140,7 +144,7 @@
   // Returns to the opening screen. The puzzle stays open, to continue from there, unless it's a new day.
   function goBack() {
     timer.tick();
-    load(isOutdated() ? Store.today() : state.key);
+    load(isOutdated() ? Dates.today() : state.key);
     state.playing = false;
     canvas.style.cursor = '';
     document.body.classList.add('intro');
@@ -165,7 +169,7 @@
     goBack();
   }
 
-  // Keeps the board clear of the title, which is under it, or on its left if the screen is wide. style.css decides which.
+  // Keeps the board clear of the title, which is under it, or on its left on wide screens. style.css decides which.
   function frameIntro(options) {
     const { offsetLeft, offsetWidth, offsetHeight } = $('splash');
     const isBeside = offsetWidth < canvas.clientWidth;
@@ -185,7 +189,9 @@
     if (state.playing) {
       moves.frameBoard({ jump: true });
       moves.show();
-    } else showIntro();
+    } else {
+      showIntro();
+    }
     view.settle();
     if (!state.playing) frameIntro({ jump: true });
   };
@@ -201,24 +207,27 @@
   for (const id of ['splash-library', 'results-library']) $(id).addEventListener('click', library.open);
 
   // ?date=2026-07-04 opens a past puzzle.
-  const asked = new URLSearchParams(location.search).get('date');
-  const valid = asked && /^\d{4}-\d\d-\d\d$/.test(asked) && Store.keyFor(Store.dateFor(asked)) === asked && asked <= Store.today();
-  load(valid ? asked : Store.today());
+  const query = new URLSearchParams(location.search);
+  const asked = query.get('date') ?? '';
+  const isPuzzle = /^\d{4}-\d\d-\d\d$/.test(asked) && Dates.isReal(asked) && asked <= Dates.today();
+  load(isPuzzle ? asked : Dates.today());
 
   // ?lights opens controls for the light, and ?intro for this opening screen, only on your own computer
   // or from it over your home network, such as on a phone. They aren't deployed.
   const ADMIN = {
     lights: () => LightingAdmin(view.studio),
-    intro: () => IntroAdmin(view.studio, () => { if (!state.playing) showIntro(); }),
+    intro: () => IntroAdmin(view.studio, () => {
+      if (!state.playing) showIntro();
+    }),
   };
-  const tool = Object.keys(ADMIN).find((name) => new URLSearchParams(location.search).has(name));
-  const isLocal = /^(|localhost|127\.0\.0\.1|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/.test(location.hostname);
-  if (tool && isLocal) {
-    for (const file of ['panel', tool]) {
+  const LOCAL = /^(|localhost|127\.0\.0\.1|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/;
+  const admin = Object.keys(ADMIN).find((name) => query.has(name));
+  if (admin && LOCAL.test(location.hostname)) {
+    for (const file of ['panel', admin]) {
       const script = document.createElement('script');
       script.src = `admin/${file}.js`;
       script.async = false; // The panel comes first.
-      if (file === tool) script.onload = ADMIN[tool];
+      if (file === admin) script.onload = ADMIN[admin];
       document.body.append(script);
     }
   }

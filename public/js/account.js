@@ -37,18 +37,22 @@ const Account = (() => {
   const SAVED_IDS = [0, 4, 2, 1, 3, 5, 6, 7];
   const toRows = (cells) => {
     let start = 0;
-    return Puzzle.ROW_LENGTHS.map((length) => cells.slice(start, start += length).join('')).join('/');
+    return Puzzle.ROW_LENGTHS.map((length) => {
+      start += length;
+      return cells.slice(start - length, start).join('');
+    }).join('/');
   };
   // `owner` has the piece on each square, or "." for the two date squares.
   const toBoard = (owner) => toRows(owner.map((piece) => SAVED_IDS[piece] ?? '.'));
 
   // The piece on each square, as in Puzzle.listSolutions, from a saved board.
-  const ownersOf = (board) => [...board.replaceAll('/', '')].map((id) => (id === '.' ? id : SAVED_IDS.indexOf(Number(id)))).join('');
+  const ownersOf = (board) => [...board.replaceAll('/', '')]
+    .map((id) => (id === '.' ? id : SAVED_IDS.indexOf(Number(id)))).join('');
 
   // The oldest records list where each piece is, like "0@x,y|11/11/11;1@x,y|...".
-  function boardOf(record) {
-    if (record.board) return record.board;
-    const placements = record.canonicalKey ?? record.solution?.canonicalKey;
+  function boardOf({ board, canonicalKey, solution }) {
+    if (board) return board;
+    const placements = canonicalKey ?? solution?.canonicalKey;
     if (!placements) return null;
     const rows = Puzzle.ROW_LENGTHS.map((length) => Array(length).fill('.'));
     for (const placement of placements.split(';')) {
@@ -103,20 +107,20 @@ const Account = (() => {
 
   // Resolves to whether the account has this very solve, and not an earlier one. A solve that's sent again may
   // have been partly saved the last time.
-  async function addOnce(ref, data) {
+  async function addOnce(ref, solve) {
     const saved = await ref.get();
-    if (saved.exists) return saved.data().board === data.board && saved.data().durationMs === data.durationMs;
-    await ref.set({ ...data, completedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    if (saved.exists) return saved.data().board === solve.board && saved.data().durationMs === solve.durationMs;
+    await ref.set({ ...solve, completedAt: firebase.firestore.FieldValue.serverTimestamp() });
     return true;
   }
 
   // Resolves to whether the solve was new to the account.
   async function upload(uid, { key, board, durationMs, hints, solvedOn, timezone, daily }) {
     const player = db.collection('users').doc(uid);
-    const puzzleDayKey = key.slice(5);
-    const [puzzleMonth, puzzleDay] = puzzleDayKey.split('-').map(Number);
+    const puzzleDayKey = Dates.dayOf(key);
+    const { month, day } = Dates.monthAndDay(puzzleDayKey);
     const isFirst = daily && await addOnce(player.collection('dailyResults').doc(key),
-      { dateKey: key, durationMs, puzzleMonth, puzzleDay, timezone, board });
+      { dateKey: key, durationMs, puzzleMonth: month + 1, puzzleDay: day, timezone, board });
     const isDiscovery = await addOnce(
       player.collection('solutionDiscoveries').doc(puzzleDayKey).collection('solutions').doc(board.replaceAll('/', '~')),
       { puzzleDayKey, board, dateKey: key, durationMs, ...(hints && { hints }), ...(solvedOn && { solvedOn }) });
@@ -147,7 +151,8 @@ const Account = (() => {
       }
       if (user?.uid !== uid) return;
       // News about the day's first solve matters more than about later ones.
-      if (solve.daily || !statuses.get(solve.key)?.daily) statuses.set(solve.key, { state: result, daily: solve.daily });
+      const { key, daily } = solve;
+      if (daily || !statuses.get(key)?.daily) statuses.set(key, { state: result, daily });
     }
     if (hasFailed) retry = setTimeout(sync, retryIn);
     retryIn = hasFailed ? Math.min(retryIn * 2, LATEST) : SOONEST;
