@@ -292,7 +292,7 @@ footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); poin
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#flip-sideways svg, #flip-over svg, .turns :last-child > .tool svg { width: 62.5%; height: 62.5%; }
+#flip-sideways svg, #flip-over svg, .turns :nth-child(2) > .tool svg { width: 62.5%; height: 62.5%; }
 .tool:active:not(:disabled) { transform: scale(0.93); }
 .tool:disabled { border-color: var(--tool-off-line); color: var(--tool-off); pointer-events: none; } /* Safari could still zoom on a disabled button. */
 @media (hover: hover) {
