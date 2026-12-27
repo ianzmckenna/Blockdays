@@ -212,9 +212,9 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | Term | How it looks | What it means | Other names |
 | --- | --- | --- | --- |
 | **`beaten`** | Pale yellow | Solved on any date, even with hints | "Solved", `--page-color` |
-| **`hintless`** | Bright yellow | Solved without hints | "No hints", "without hints" |
-| **`on-time`** | Two tabs on top | Solved on its own date | "On the day", "On its own date", `isOnTime`, `daily` |
-| **`starred`** | A star | One solution was both | "Both in one solution" |
+| **`hintless`** | Bright yellow | Solved without hints | "Solved without hints" |
+| **`on-time`** | Two tabs on top | Solved on its own date | "Solved on the day", `isOnTime`, `daily` |
+| **`starred`** | A star | One solution was both | "On the day without hints" |
 
 ### Library
 
