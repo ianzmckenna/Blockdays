@@ -104,10 +104,11 @@ test('an unfinished puzzle from when they were saved is left out, but its solve 
 
 async function openWithAccounts() {
   const server = createFirebase();
-  const game = openGame({ clock: { now: at(22, 8) }, server });
+  const clock = { now: at(22, 8) };
+  const game = openGame({ clock, server });
   game.fire('load');
   await settle();
-  return { ...game, server };
+  return { ...game, clock, server };
 }
 
 test('signing out takes the account’s solve off the board, and closes its results', async () => {
@@ -127,6 +128,18 @@ test('signing out takes the account’s solve off the board, and closes its resu
   assert.equal(savedDay(game), undefined);
   game.$('go-back').click();
   assert.equal(game.$('play').textContent, 'Play');
+});
+
+test('signing out after midnight goes to today’s puzzle once the solve is off the board', async () => {
+  const game = await openWithAccounts();
+  await game.server.signIn('ann');
+  game.$('play').click();
+  game.place(8);
+  await settle();
+  game.clock.now = at(23, 0);
+  await game.server.signIn(null);
+  assert.equal(game.state.key, '2026-12-23');
+  assert.equal(game.state.game.done, false);
 });
 
 test('signing in keeps a solve made while signed out on the board, and signing out keeps an unfinished puzzle', async () => {
@@ -153,6 +166,16 @@ test('a tab without any moves shows what another tab solved', () => {
   one.fire('storage');
   assert.equal(one.$('play').textContent, 'Admire');
   assert.equal(one.state.game.done, true);
+});
+
+test('a tab without any moves goes to today’s puzzle when another tab solves yesterday’s after midnight', () => {
+  const { clock, one, two } = openTabs();
+  two.$('play').click();
+  clock.now = at(23, 0);
+  two.place(8);
+  one.fire('storage');
+  assert.equal(one.state.key, '2026-12-23');
+  assert.equal(one.$('play').textContent, 'Play');
 });
 
 test('a tab in the middle of a puzzle keeps it when another tab solves the same one', () => {
