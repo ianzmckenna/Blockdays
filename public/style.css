@@ -487,7 +487,8 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 @media (hover: none) {
   .shortcuts, .turns .keys, .pointer .cursor { display: none; }
   .pointer .finger { display: block; }
-  #example { --cell: 27px; margin-bottom: calc(16px + 2.44 * var(--cell)); } /* The finger reaches lower. */
+  /* As big as fits on a 320x568 phone without scrolling. The finger reaches lower. */
+  #example { --cell: 29px; margin-bottom: calc(16px + 2.44 * var(--cell)); }
   .turns { --tool: min(54px, 11vw); --column: var(--tool); gap: min(36px, 4.5vw); }
   .turns > div { gap: 9px min(10px, 2vw); }
 }
