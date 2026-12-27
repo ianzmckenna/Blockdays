@@ -116,6 +116,16 @@ test('the badge goes by when a puzzle was solved, not when it was sent', async (
   }
 });
 
+test('the arrows beside a solution only work when the day has others', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  await openDay(page);
+  assert.ok(page.$('solution-back').disabled && page.$('solution-next').disabled);
+  await page.play(1);
+  await openDay(page);
+  assert.ok(!page.$('solution-back').disabled && !page.$('solution-next').disabled);
+});
+
 test('a hint waits until a dragged piece is let go of, so pieces never overlap', async () => {
   const page = await openSignedIn();
   const { state, moves, Puzzle, Rules } = page;
