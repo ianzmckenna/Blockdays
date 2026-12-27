@@ -29,7 +29,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Result** | The account's record of a player's first solve of a puzzle on its own day, without hints. | `dailyResults`, `Account.results` | `history`, `daily`, `wins`, "the day's result" |
 | **History** | Everything an account has saved. | `loadHistory`, `#history` | "past solves", "player history" |
 | **Hint** | Places a piece, or points out one in the way. | `#hint`, `Rules.hint` | "light bulb" |
-| **Player** | Whoever is playing, signed in or not. | `.player` | `user`, `uid`, `owner`, `historyOwner` |
+| **Player** | Whoever is playing, signed in or not. | `.player` | `user`, `uid` |
 
 ### The page
 
@@ -62,7 +62,7 @@ The first screen: the pieces hover over the board, and the splash is beside or b
 | **Play button** | Says Play, Continue or Admire. | `#play` | — |
 | **Library button** | Opens the library. | `#splash-library` | — |
 | **Splash date** | The date to play. | `#splash-date` | — |
-| **Puzzle number** | The day of the year, such as No. 356, not counting February 29, which is No. 366. | `#splash-number` | `Store.numberFor` |
+| **Puzzle number** | The day of the year, such as No. 356, not counting February 29, which is No. 366. | `#splash-number` | `Dates.numberFor` |
 | **Sway** | The board slowly turning by itself. | `swayAngle`, `swayed` | `liveliness`, `lively` |
 | **Bob** | The pieces going up and down. | `bobHeight`, `bobbed` | "hovering" |
 | **Spin** | The player turning the board, by a drag or a flick. | `SPIN`, `spinBy` | `flickSpin`, `yaw`, "turned the opening screen" |
@@ -192,7 +192,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Month** | The grid of days. | `.month`, `#history-month`, `drawMonth` | `grid` |
 | **Day**, or **day cell** | One day in the grid. | `#history-month button` | "day buttons", "the cell", "calendar page" |
 | **Key** | The bubble that explains the days' looks. | `#month-key`, `showKey` | `#month-looks`, "bubble" |
-| **Key button** | The question mark that opens it. | `#key-open` | `help`, `wasHelpHidden`, "question mark" |
+| **Key button** | The question mark that opens it. | `#key-open` | "question mark" |
 | **Note** | The line under the days. | `#history-note` | — |
 | **Wave** | The shimmer over the days and stats while they load. | `wave`, `.loading` | `isWaiting`, "blank" |
 
@@ -204,7 +204,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Day rows** | Best time (no hints) and Found for this date. | `#day-best`, `#day-found` | `.results-rows` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
-| **Badge** | The small square beside its number, with the looks of a day. | `#day-badge`, `badgeOf` | — |
+| **Badge** | The small square beside its number, with the looks of a day. | `#day-badge`, `Records.lookOfSolution` | — |
 | **Dots** | Which solution is on show. | `#day-dots` | Words, such as 2 of 9, for more than `MOST_DOTS` |
 
 **Looks**, for a day or a badge
@@ -239,7 +239,7 @@ Only for working on the game on your own computer. They aren't deployed.
 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
-| **Admin panel** | The box of sliders that both of these use. | `createAdminPanel`, `#admin` | `tool`, `studio`, "controls" |
+| **Admin panel** | The box of sliders that both of these use. | `createAdminPanel`, `#admin` | `studio`, "controls" |
 | **Lighting** | For the sun, soft light and shadows. | `LightingAdmin`, `LIGHTING`, `?lights` | "Adjusting the light" |
 | **Intro panel** | For the intro's camera and movement. | `IntroAdmin`, `INTRO`, `?intro` | "Opening screen" |
 
@@ -255,21 +255,19 @@ Say which one you mean.
 | **Day** | A day in any year; a day's button in the calendar; a game for one date (`Store.day`) |
 | **Done**, **solved**, **beaten** | All mean solved: `done` for the game, `'solved'` for the screen, `beaten` for a day |
 | **First** | The first solve of a date (`first`); solution #001 (`first` in rules.js) |
-| **Help** | The How To Play dialog; the calendar's question mark (`help` in profileMotion.js) |
 | **Hint** | The hint button; a tooltip in the admin panels (`hint`) |
 | **History** | What an account has saved; its results only (`history` in calendars.js); parts of the profile and calendar (`history-…` ids) |
 | **Hover** | A held piece over the board; the pieces on the intro; the mouse over a button |
 | **Key** | The calendar's key; the Reset key; a date (`state.key`); a keyboard key (`#keys`) |
-| **Owner** | The piece on each square (`Rules.owners`); whose account it is (`owner` in calendars.js) |
 | **Page** | The web page (`--page`); the day page; the look of a solved day (`--page-color`) |
-| **Place** | Putting a piece down (`place` in moves.js); where a piece belongs (`placesFor`); which dialog the calendar is in (`place` in calendars.js) |
+| **Place** | Putting a piece down (`place` in moves.js); where a piece belongs (`placesFor`) |
 | **Results** | The dialog; the account's records (`Account.results`); the rows on the day page (`.results-rows`) |
 | **Row** | The waiting pieces; a line of a dialog (`.results-rows`); a line of the board (`ROW_LENGTHS`) |
 | **Spin** | The player turning the intro; a date tile turning in the celebration (`tile.spin`) |
 | **Stage** | Where the selected piece lies; a set of animations (`createStage` in profileMotion.js) |
 | **Stats** | The profile's cards (`#history-stats`); the statistics dialog (`#stats`) |
 | **Title** | "Blockdays" on the splash; the whole splash, in comments; the heading of a dialog; the calendar's month (`.month-title`) |
-| **Tool** | A button under the row (`.tool`); an admin panel (`tool` in game.js) |
+| **Tool** | A button under the row (`.tool`); an admin panel, in comments |
 | **Turn** | Rotating a piece; going to another month, day page or solution (`turnMonth`, `turnPage`, `turnSolution`) |
 | **View** | The whole scene (`view` in game.js, moves.js and input.js); only the camera (`view` in scene.js, motion.js and resetKey.js) |
 | **Wave** | The shimmer while the days load; the days turning to another month, one after another (`wave` in profileMotion.js) |

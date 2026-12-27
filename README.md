@@ -53,6 +53,18 @@ The tests cover the puzzle, the rules, saved solves, the timer, playing in more 
 npm test
 ```
 
+## Lint rules
+
+[ESLint](https://eslint.org) looks for likely mistakes in the scripts and styles, and keeps them easy to read. The rules are in [eslint.config.mjs](eslint.config.mjs), and GitHub checks them for every pull request. They need `npm install` once, with Node.js 22.13 or newer:
+
+```sh
+npm run lint
+```
+
+`npm run lint:fix` also fixes what it can, such as spacing.
+
+The scripts share names instead of importing them, so that the game opens from a file. For a new file in [public/js](public/js), add the name it shares to `PAGE_GLOBALS` in eslint.config.mjs and to `parts` in [public/js/game.js](public/js/game.js).
+
 ## Files
 
 - [public/js/puzzle.js](public/js/puzzle.js) - the calendar, the pieces, and the solver behind hints and solution counts.
@@ -64,6 +76,7 @@ npm test
 - [public/js/motion.js](public/js/motion.js) - when and how the pieces move. The constants at the top change the feel.
 - [public/js/resetKey.js](public/js/resetKey.js) - the Reset Game key.
 - [public/js/settings.js](public/js/settings.js) - the player's settings. It loads first, so the page never appears in the wrong colors.
+- [public/js/dates.js](public/js/dates.js) - dates as text, such as `2026-12-22`, and the number of each puzzle.
 - [public/js/store.js](public/js/store.js) - saved solves, streaks, and found solutions.
 - [public/js/account.js](public/js/account.js) - Google sign-in, and saving to and reading from the account.
 - [public/js/game.js](public/js/game.js) - starts the game and connects its parts. It has the state they share, the timer, and going between the opening screen and a puzzle.
@@ -73,6 +86,7 @@ npm test
 - [public/js/board.js](public/js/board.js) - flat pictures of a solved board, for the results, the profile, and the help.
 - [public/js/dialogs.js](public/js/dialogs.js) - opening and closing dialogs, the help, and the settings.
 - [public/js/results.js](public/js/results.js) - the results of a solved puzzle, and sharing them.
+- [public/js/records.js](public/js/records.js) - what the account's records say about a day or a solution, such as its best time and its looks in the calendar.
 - [public/js/calendars.js](public/js/calendars.js) - the calendar that the profile and the library share, and the library.
 - [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the profile with the solutions for each day, and the statistics.
 - [public/js/profileMotion.js](public/js/profileMotion.js) - how the profile and the calendar move once they've loaded, when a day or the calendar's key opens and closes, and between months and a day's solutions.
