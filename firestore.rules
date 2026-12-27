@@ -2,110 +2,84 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
-    }
-
     function owns(userId) {
-      return signedIn() && request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId;
     }
 
-    function validDateKey(value) {
+    function isWithin(value, least, most) {
+      return value is int && value >= least && value <= most;
+    }
+
+    // Such as "2026-12-22".
+    function isDateKey(value) {
       return value is string && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
     }
 
-    function validPuzzleDayKey(value) {
+    // Such as "12-22".
+    function isDayKey(value) {
       return value is string && value.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
     }
 
-    // One character per cell: piece id 0-7, or "." for a blocked date cell.
-    // Keep in sync with toBoard in public/js/account.js
-    function validBoard(value) {
+    // Up to a week, in ms.
+    function isDuration(value) {
+      return isWithin(value, 0, 604800000);
+    }
+
+    // One character per square: the piece on it, from 0 to 7, or "." for the two date squares.
+    // Keep in sync with toBoard in public/js/account.js.
+    function isBoard(value) {
       return value is string
         && value.matches('^[0-7.]{6}/[0-7.]{6}/([0-7.]{7}/){4}[0-7.]{3}$');
     }
 
-    function validDailyResult(userId, dateKey) {
-      return owns(userId)
-        && request.resource.data.keys().hasOnly([
-          'dateKey',
-          'durationMs',
-          'completedAt',
-          'puzzleMonth',
-          'puzzleDay',
-          'timezone',
-          'board'
+    function isDailyResult(data, dateKey) {
+      return data.keys().hasOnly([
+          'dateKey', 'durationMs', 'completedAt', 'puzzleMonth', 'puzzleDay', 'timezone', 'board'
         ])
-        && request.resource.data.dateKey == dateKey
-        && validDateKey(request.resource.data.dateKey)
-        && request.resource.data.durationMs is int
-        && request.resource.data.durationMs >= 0
-        && request.resource.data.durationMs <= 604800000
-        && request.resource.data.puzzleMonth is int
-        && request.resource.data.puzzleMonth >= 1
-        && request.resource.data.puzzleMonth <= 12
-        && request.resource.data.puzzleDay is int
-        && request.resource.data.puzzleDay >= 1
-        && request.resource.data.puzzleDay <= 31
-        && request.resource.data.timezone is string
-        && request.resource.data.timezone.size() > 0
-        && request.resource.data.timezone.size() <= 64
-        && (!('board' in request.resource.data)
-          || validBoard(request.resource.data.board));
+        && isDateKey(data.dateKey)
+        && data.dateKey == dateKey
+        && isDuration(data.durationMs)
+        && isWithin(data.puzzleMonth, 1, 12)
+        && isWithin(data.puzzleDay, 1, 31)
+        && data.timezone is string
+        && isWithin(data.timezone.size(), 1, 64)
+        && (!('board' in data) || isBoard(data.board));
     }
 
-    function validSolutionDiscovery(userId, puzzleDayKey, solutionId) {
-      return owns(userId)
-        && validPuzzleDayKey(puzzleDayKey)
-        && request.resource.data.keys().hasOnly([
-          'puzzleDayKey',
-          'board',
-          'dateKey',
-          'durationMs',
-          'completedAt',
-          'hints',
-          'solvedOn'
+    function isDiscovery(data, dayKey, solutionId) {
+      return data.keys().hasOnly([
+          'puzzleDayKey', 'board', 'dateKey', 'durationMs', 'completedAt', 'hints', 'solvedOn'
         ])
-        && request.resource.data.puzzleDayKey == puzzleDayKey
-        && validBoard(request.resource.data.board)
-        && solutionId == request.resource.data.board.replace('/', '~')
-        && request.resource.data.dateKey is string
-        && validDateKey(request.resource.data.dateKey)
-        && request.resource.data.durationMs is int
-        && request.resource.data.durationMs >= 0
-        && request.resource.data.durationMs <= 604800000
-        && (!('hints' in request.resource.data)
-          || (request.resource.data.hints is int
-            && request.resource.data.hints >= 1
-            && request.resource.data.hints <= 999))
-        && (!('solvedOn' in request.resource.data)
-          || validDateKey(request.resource.data.solvedOn));
+        && isDayKey(dayKey)
+        && data.puzzleDayKey == dayKey
+        && isBoard(data.board)
+        && solutionId == data.board.replace('/', '~')
+        && isDateKey(data.dateKey)
+        && isDuration(data.durationMs)
+        && (!('hints' in data) || isWithin(data.hints, 1, 999))
+        && (!('solvedOn' in data) || isDateKey(data.solvedOn));
     }
 
+    // Players only see their own records, and can add to them, but never change or delete any.
     match /users/{userId} {
       allow read: if owns(userId);
-      allow create, update, delete: if false;
 
       match /dailyResults/{dateKey} {
         allow read: if owns(userId);
-        allow create: if validDailyResult(userId, dateKey);
-        allow update, delete: if false;
+        allow create: if owns(userId) && isDailyResult(request.resource.data, dateKey);
       }
 
-      match /solutionDiscoveries/{puzzleDayKey}/solutions/{solutionId} {
+      match /solutionDiscoveries/{dayKey}/solutions/{solutionId} {
         allow read: if owns(userId);
-        allow create: if validSolutionDiscovery(userId, puzzleDayKey, solutionId);
-        allow update, delete: if false;
+        allow create: if owns(userId) && isDiscovery(request.resource.data, dayKey, solutionId);
       }
     }
 
-    match /puzzleSolutions/{puzzleDayKey} {
-      allow read: if validPuzzleDayKey(puzzleDayKey);
-      allow write: if false;
+    // How many solutions each day has. The solutions themselves, under these, can't be read.
+    match /puzzleSolutions/{dayKey} {
+      allow read: if isDayKey(dayKey);
     }
 
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    // Anything that no rule allows is refused.
   }
 }
