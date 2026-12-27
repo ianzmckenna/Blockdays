@@ -154,7 +154,7 @@ test('starting over in one tab leaves the solve and its results open in another'
 
 // --- The opening screen -----------------------------------------------------------------
 
-test('the opening screen shows solution #001 for January 1, except on January 1', () => {
+test('the opening screen shows an arrangement for June 31 on every date, so it never gives one away', () => {
   const shownOn = (date) => {
     const { view } = openGame({ clock: { now: date.getTime() } });
     let shown;
@@ -164,9 +164,9 @@ test('the opening screen shows solution #001 for January 1, except on January 1'
     shown.forEach(({ o, at }, piece) => Puzzle.covered(piece, o, at).forEach((c) => { owners[c] = piece; }));
     return owners.join('');
   };
-  const [first] = Puzzle.listSolutions(0, 1);
-  assert.equal(shownOn(new Date(2026, 11, 22, 8)), first);
-  assert.ok(Puzzle.listSolutions(6, 1).includes(shownOn(new Date(2027, 0, 1, 8))));
+  const dates = [new Date(2026, 11, 22, 8), new Date(2027, 0, 1, 8), new Date(2027, 5, 30, 8), new Date(2027, 6, 1, 8)];
+  for (const date of dates) assert.equal(shownOn(date), Puzzle.JUNE_31);
+  assert.ok(Puzzle.listSolutions(5, 31).includes(Puzzle.JUNE_31));
 });
 
 // --- The help ---------------------------------------------------------------------------
