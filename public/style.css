@@ -389,8 +389,10 @@ dialog h2 { margin: 0 0 16px; padding: 0 32px; font: 700 34px/1.1 var(--display)
 .lead { margin: 0 0 14px; font-size: 18px; line-height: 1.35; }
 .caption { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 
-/* A picture of a solved board: see board.js, which sets where each tile goes, in squares. */
-.board { --cell: 26px; position: relative; flex: none; width: calc(7 * var(--cell)); height: calc(7 * var(--cell)); }
+/* A picture of a solved board: see board.js, which sets where each tile goes, in squares. The frame takes up half a square on every side. */
+.board { --cell: 26px; position: relative; flex: none; width: calc(7 * var(--cell)); height: calc(7 * var(--cell)); margin: calc(0.5 * var(--cell)); }
+.board::before { content: ''; position: absolute; inset: calc(-0.5 * var(--cell)); background: url('pieces/board.png') 0 0 / 100% 100%; }
+.dark .board::before { background-image: url('pieces/board-dark.png'); }
 .board span {
   position: absolute;
   left: calc(var(--x) * var(--cell));
@@ -409,23 +411,17 @@ dialog h2 { margin: 0 0 16px; padding: 0 32px; font: 700 34px/1.1 var(--display)
   text-transform: uppercase;
 }
 
-/* The help. Its picture is drawn with 100 units to a square. */
+/* The help. Its numbers and pointer are drawn with 100 units to a square. */
 #example {
   --cell: 28px;
   position: relative;
   width: calc(7 * var(--cell));
-  margin: calc(16px + 0.4 * var(--cell)) auto calc(10px + 2 * var(--cell)); /* room for the frame, and for the piece under it */
+  margin: calc(16px + 0.5 * var(--cell)) auto calc(10px + 2 * var(--cell)); /* room for the frame, and for the piece under it */
 }
 #example svg { position: absolute; inset: 0; overflow: visible; }
-#example-board { --cell: inherit; }
-.calendar { --frame: #f2f2f2; --edge: #999; --groove: #b3b3b3; --square: #e6e6e6; --number: #b4b4b4; } /* close to the ones in shapes.js */
-.dark .calendar { --frame: #62646d; --edge: #3f4147; --groove: #303238; --square: #4c4e56; --number: #9496a0; }
-.calendar path { stroke-linejoin: round; }
-.calendar .frame { fill: var(--frame); stroke: var(--edge); stroke-width: 8; }
-.calendar .groove { fill: var(--groove); stroke: var(--groove); stroke-width: 28; }
-.calendar .squares { fill: var(--square); stroke: var(--square); stroke-width: 38; }
-.calendar .joints { stroke: var(--square); stroke-width: 50; }
-.calendar text { fill: var(--number); font: 30px var(--label); text-anchor: middle; }
+#example-board { --cell: inherit; margin: 0; }
+.calendar { fill: #b4b4b4; font: 30px var(--label); text-anchor: middle; } /* close to the ones in shapes.js */
+.dark .calendar { fill: #9496a0; }
 .pointer path { stroke-linejoin: round; }
 .pointer .cursor { fill: #121212; stroke: #fff; stroke-width: 9; }
 .pointer .finger { display: none; fill: #fff; stroke: #121212; }
@@ -570,7 +566,7 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 .day-solution { margin-top: 32px; text-align: center; }
 .day-solution p { margin: 0; }
 .day-picture { display: flex; align-items: center; justify-content: space-between; margin: 0 -14px 14px; }
-.day-picture .board { --cell: clamp(26px, (100vw - 154px) / 7, 34px); }
+.day-picture .board { --cell: clamp(24px, (100vw - 154px) / 8, 34px); }
 .day-number { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .day-number strong { font-family: var(--label); font-size: 20px; }
 #day-text.old-text { position: absolute; }
@@ -818,7 +814,7 @@ label.setting { cursor: pointer; }
 
 @media (max-width: 480px) {
   dialog { padding: 26px 22px 24px; }
-  .solve .board { --cell: clamp(14px, (100vw - 218px) / 7, 26px); } /* leaves room beside it for the time */
+  .solve .board { --cell: clamp(12px, (100vw - 218px) / 8, 26px); } /* leaves room beside it for the time */
   .stat-cards div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; }
 }
 

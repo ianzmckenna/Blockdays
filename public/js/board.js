@@ -1,7 +1,8 @@
-// Flat pictures of a solved board, made of the piece images from the original Blockdays.
+// Flat pictures of a solved board, made of the board and piece images from the original Blockdays.
 //
 // The images are in pieces/, one for each theme. They're turned the way each piece is in Puzzle.PIECES.
 const Board = (() => {
+  // The board is behind the pieces: see style.css.
   const imagesOf = ({ name }) => ({ light: `pieces/${name.toLowerCase()}.png`, dark: `pieces/${name.toLowerCase()}-dark.png` });
 
   // Fills in an element that has the class "board". `placements` has each piece's { o, at }, as in a saved game.
@@ -33,6 +34,7 @@ const Board = (() => {
   // Loads the images ahead of time, so they don't pop in as a dialog opens.
   function preload() {
     for (const piece of Puzzle.PIECES) new Image().src = imagesOf(piece)[Settings.dark ? 'dark' : 'light'];
+    new Image().src = `pieces/board${Settings.dark ? '-dark' : ''}.png`;
     new Image().src = 'pieces/date.png';
   }
   addEventListener('load', preload);

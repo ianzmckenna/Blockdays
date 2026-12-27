@@ -92,17 +92,13 @@
   <dialog id="help" aria-labelledby="help-title">
     <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
     <h2 id="help-title" tabindex="-1" autofocus>How To Play</h2>
-    <!-- A solved board, with its last piece, the red one, on the way in. The calendar only shows where that piece goes. -->
+    <!-- A solved board, with its last piece, the red one, on the way in. The calendar only has numbers where that piece goes. -->
     <div id="example" aria-hidden="true">
+      <div id="example-board" class="board"></div>
       <svg class="calendar" viewBox="0 0 700 700">
-        <path class="frame" d="M4-38H596Q638-38 638 4V120Q638 162 680 162H696Q738 162 738 204V596Q738 638 696 638H380Q338 638 338 680V696Q338 738 296 738H4Q-38 738-38 696V4Q-38-38 4-38Z"/>
-        <path class="groove" d="M14 14H586V214H686V586H286V686H14Z"/>
-        <path class="squares" d="M424 424h52v52h-52zM524 424h52v52h-52zM624 424h52v52h-52zM424 524h52v52h-52zM524 524h52v52h-52zM624 524h52v52h-52z"/>
-        <path class="joints" d="M450 450H650M450 550H650M450 450V550M550 450V550M650 450V550"/>
         <text x="450" y="461">19</text><text x="550" y="461">20</text><text x="650" y="461">21</text>
         <text x="450" y="561">26</text><text x="550" y="561">27</text><text x="650" y="561">28</text>
       </svg>
-      <div id="example-board" class="board"></div>
       <svg class="pointer" viewBox="0 0 700 700">
         <path class="cursor" transform="translate(586 500) scale(0.78)" d="M0 0v132l32-29 21 49 27-12-21-48h43z"/>
         <path class="finger" transform="translate(462.85 487.4) scale(8.1)" d="M18.84 15.87l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74c-3.6-.76-3.54-.75-3.67-.75-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z"/>
