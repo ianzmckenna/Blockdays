@@ -201,7 +201,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Day page** | Everything about the picked day. | `#history-day`, `.on-day`, `openDay` | "the day's page", "A day in the profile", `turnPage` |
-| **Day rows** | Best time and Found for this date. | `#day-best`, `#day-found` | `.results-rows` |
+| **Day rows** | Best time (no hints) and Found for this date. | `#day-best`, `#day-found` | `.results-rows` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
 | **Badge** | The small square beside its number, with the looks of a day. | `#day-badge`, `badgeOf` | — |
