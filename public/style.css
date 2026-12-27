@@ -682,7 +682,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 #day-label { display: flex; align-items: center; justify-content: center; gap: 10px; }
 #day-badge { --size: 36px; }
 #day-number { font-family: var(--label); font-size: 20px; }
-#day-text { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 12px; line-height: 1.3; }
+#day-text { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 12px; line-height: 1.3; padding: 0 16px; }
 .day-solution .old-text { position: absolute; }
 #day-time, #day-date { font-family: var(--label); font-size: 17px; }
 #day-hints, #day-solved { color: var(--muted); font-size: 15px; }
@@ -964,9 +964,9 @@ label.setting { cursor: pointer; }
   .found-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } /* room for the bar */
   .found-cards div { align-items: stretch; padding-inline: 12px; }
 }
+@media (max-width: 420px) { .day-picture { margin-bottom: 14px; } }
 @media (max-width: 359.98px) {
   .found-cards dd { font-size: 22px; } /* so that a day with hundreds of solutions fits */
-  .day-picture { margin-bottom: 14px; }
 }
 
 /* eslint-disable css/no-important -- over everything above */
