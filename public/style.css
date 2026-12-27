@@ -573,6 +573,7 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 .day-picture .board { --cell: clamp(26px, (100vw - 154px) / 7, 34px); }
 .day-number { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .day-number strong { font-family: var(--label); font-size: 20px; }
+#day-text.old-text { position: absolute; }
 #day-time { margin-top: 4px; color: var(--muted); font-size: 15px; }
 .badge { flex: none; width: 26px; height: 26px; border-radius: 22%; }
 .badge svg { display: block; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; }

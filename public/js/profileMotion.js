@@ -1,5 +1,6 @@
 // How the profile and the calendar move: a day of the calendar grows into its page in the profile and back, the days turn
-// around once they've loaded and into those of another month, and the key pops out of its arrow.
+// around once they've loaded and into those of another month, the pieces of a day's solution make way for the next one's,
+// and the key pops out of its arrow.
 // With reduced motion, everything changes at once instead.
 function createProfileMotion() {
   const { $, add } = Page;
@@ -29,6 +30,7 @@ function createProfileMotion() {
   const page = createStage();
   const month = createStage();
   const key = createStage();
+  const solution = createStage();
 
   // --- Between the profile and a day ------------------------------------------------------
   // Where a day is in the calendar, from the corner of the dialog.
@@ -55,6 +57,7 @@ function createProfileMotion() {
   // `change` shows the day's page, or the profile again if `opening` is false.
   function turnPage(dayKey, opening, change) {
     page.stop();
+    solution.stop(); // The copies can't have it halfway.
     if (Settings.calm) {
       change();
       return;
@@ -203,6 +206,55 @@ function createProfileMotion() {
     });
   }
 
+  // --- Between a day's solutions --------------------------------------------------------------
+  // The pieces shrink away, and pop in where they are in the other solution, which `change` shows, one by one from the top
+  // left. Those with the same place in both stay there. `from` and `to` are the places, as Puzzle.locate gives them, and
+  // `by` is 1 for the next solution, or -1 for the previous one.
+  function turnSolution(by, from, to, change) {
+    page.stop();
+    solution.stop();
+    if (Settings.calm) {
+      change();
+      return;
+    }
+    const board = $('day-board');
+    const text = $('day-text');
+    const dots = $('day-dots');
+    const isMoving = ({ o, at }, i) => {
+      const old = from[i];
+      return o.turns !== old.o.turns || o.flipped !== old.o.flipped || at.x !== old.at.x || at.y !== old.at.y;
+    };
+    const moving = to.map((_, i) => i).filter((i) => isMoving(to[i], i));
+    const oldPieces = moving.map((i) => board.children[i].cloneNode(true));
+    const oldText = text.cloneNode(true);
+    const oldDot = [...dots.children].findIndex((dot) => dot.classList.contains('current'));
+    change();
+    placeOver(oldText, text);
+
+    solution.play((move, after) => {
+      for (const piece of oldPieces) {
+        board.append(piece);
+        move(piece, { opacity: [1, 0], scale: [1, 0.7] }, 130, { easing: 'ease-in' });
+      }
+      after(() => oldPieces.forEach((piece) => piece.remove()));
+      const fromCorner = ({ at }) => at.x - at.y;
+      moving.sort((a, b) => fromCorner(to[a]) - fromCorner(to[b])).forEach((i, turn) => {
+        const delay = 110 + turn * 38;
+        move(board.children[i], { scale: [0.55, 1] }, 260, { delay, easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
+        move(board.children[i], { opacity: [0, 1] }, 90, { delay, easing: 'linear' });
+      });
+
+      addOld(after, oldText, text, 'old-text');
+      move(oldText, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
+      move(text, { opacity: [0, 1], transform: [`translateX(${16 * by}px)`, 'none'] }, 240, { delay: 100, easing: EASE_OUT });
+      const newDot = [...dots.children].findIndex((dot) => dot.classList.contains('current'));
+      if (oldDot < 0 || newDot < 0) return; // It's in words.
+      const [on, off] = [newDot, oldDot].map((i) => getComputedStyle(dots.children[i]).backgroundColor);
+      move(dots.children[oldDot], { backgroundColor: [on, off] }, 200, { easing: 'linear' });
+      move(dots.children[newDot], { backgroundColor: [off, on] }, 200, { easing: 'linear' });
+    });
+  }
+
   // --- The key ------------------------------------------------------------------------------
   function showKey(value) {
     key.stop();
@@ -221,5 +273,5 @@ function createProfileMotion() {
     });
   }
 
-  return { turnPage, turnMonth, reveal, showKey, stop() { page.stop(); month.stop(); key.stop(); } };
+  return { turnPage, turnMonth, turnSolution, reveal, showKey, stop() { page.stop(); month.stop(); key.stop(); solution.stop(); } };
 }
