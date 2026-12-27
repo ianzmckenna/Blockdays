@@ -1,14 +1,12 @@
 // Google sign-in, and the history saved to a player's account.
 //
-// This uses the same Firebase project and records as the original Blockdays, so
-// history is shared between the two. Its firestore.rules only let records be
-// added, never changed or deleted:
+// This uses the same Firebase project and records as the original Blockdays, so history is shared between the two. Its
+// firestore.rules only let records be added, never changed or deleted:
 //   users/{uid}/dailyResults/{2026-12-22} = the first solve of that day's puzzle
 //   users/{uid}/solutionDiscoveries/{12-22}/solutions/{board} = each different solution
 //
-// Solves wait in Store until they're uploaded, so none are lost while offline. While signed out,
-// they only wait until the tab is closed. Each solve only goes to the account it was made with, or else to the first
-// one that signs in.
+// Solves wait in Store until they're uploaded, so none are lost while offline. While signed out, they only wait until
+// the tab is closed. Each solve only goes to the account it was made with, or else to the first one that signs in.
 const Account = (() => {
   const SDK = 'https://www.gstatic.com/firebasejs/11.9.0/';
   const CONFIG = {
@@ -31,9 +29,14 @@ const Account = (() => {
   const listeners = [];
   const changed = () => listeners.forEach((listener) => listener());
 
+  // Where an account's records are.
+  const resultsOf = (uid) => db.collection('users').doc(uid).collection('dailyResults');
+  const solutionsOf = (uid, dayKey) => db.collection('users').doc(uid)
+    .collection('solutionDiscoveries').doc(dayKey).collection('solutions');
+
   // --- Boards -------------------------------------------------------------------
-  // Saved boards have one character per square, with rows split by "/". Pieces are
-  // numbered as in the original, which has them in a different order.
+  // Saved boards have one character per square, with rows split by "/". Pieces are numbered as in the original, which
+  // has them in a different order.
   const SAVED_IDS = [0, 4, 2, 1, 3, 5, 6, 7];
   const toRows = (cells) => {
     let start = 0;
@@ -116,13 +119,11 @@ const Account = (() => {
 
   // Resolves to whether the solve was new to the account.
   async function upload(uid, { key, board, durationMs, hints, solvedOn, timezone, daily }) {
-    const player = db.collection('users').doc(uid);
     const puzzleDayKey = Dates.dayOf(key);
     const { month, day } = Dates.monthAndDay(puzzleDayKey);
-    const isFirst = daily && await addOnce(player.collection('dailyResults').doc(key),
+    const isFirst = daily && await addOnce(resultsOf(uid).doc(key),
       { dateKey: key, durationMs, puzzleMonth: month + 1, puzzleDay: day, timezone, board });
-    const isDiscovery = await addOnce(
-      player.collection('solutionDiscoveries').doc(puzzleDayKey).collection('solutions').doc(board.replaceAll('/', '~')),
+    const isDiscovery = await addOnce(solutionsOf(uid, puzzleDayKey).doc(board.replaceAll('/', '~')),
       { puzzleDayKey, board, dateKey: key, durationMs, ...(hints && { hints }), ...(solvedOn && { solvedOn }) });
     return daily ? isFirst : isDiscovery;
   }
@@ -168,9 +169,8 @@ const Account = (() => {
   // From the server, because without a connection the default is to say there's nothing.
   const readAll = async (collection) => (await collection.orderBy('dateKey').get({ source: 'server' })).docs
     .map((doc) => ({ ...doc.data(), board: boardOf(doc.data()) }));
-  const results = () => readAll(db.collection('users').doc(user.uid).collection('dailyResults'));
-  const solutions = (puzzleDayKey) => readAll(db.collection('users').doc(user.uid)
-    .collection('solutionDiscoveries').doc(puzzleDayKey).collection('solutions'));
+  const results = () => readAll(resultsOf(user.uid));
+  const solutions = (dayKey) => readAll(solutionsOf(user.uid, dayKey));
 
   // --- Signing in ---------------------------------------------------------------
   // Resolves to a message if it didn't work.

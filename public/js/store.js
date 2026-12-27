@@ -2,7 +2,7 @@
 //
 // days['2026-12-22'] = { pieces, order, elapsed, hints, done, first }, as last solved
 //   done = true. Unfinished puzzles used to be saved too, and may still be there, but only their `first` counts.
-//   first = { time, hints, on, uid } for the first time that date was solved, or the first without hints once there's one
+//   first = { time, hints, on, uid } for the first solve of that date, or the first without hints once there's one
 //     uid = whose account that was with, if any. The first solve of another player who signs in here takes its place.
 // found['12-22'] = the different solutions found for that date, in any year
 // pending = solves that still have to be saved to an account (see account.js), with the uid of whose they are, if known
@@ -70,7 +70,8 @@ const Store = (() => {
     });
   }
 
-  // `uid` is who signed in. What was solved without an account becomes theirs, and stays so if someone else signs in later.
+  // `uid` is who signed in. What was solved without an account becomes theirs, and stays so if someone else signs in
+  // later.
   function setSignedOut(value, uid) {
     const claimed = (solve) => (uid ? { uid, ...solve } : solve);
     change(() => {
