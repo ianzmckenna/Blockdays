@@ -87,14 +87,30 @@ function createDocument() {
 // An account's records, which can be added but never changed, as in firestore.rules.
 function createFirebase() {
   const records = new Map(); // by path
-  const server = { records, online: true, refuses: null, hold: null, user: null, isSlow: false };
+  const server = { records, online: true, refuses: null, hold: null, user: null, isSlow: false, reads: 0 };
   // `refuses` is a part of the paths that can't be added to. `isSlow` leaves out who's signed in, until signIn.
   const reach = async () => {
     await server.hold;
     if (!server.online) throw Object.assign(new Error('offline'), { code: 'unavailable' });
   };
   const stamp = (date) => ({ toDate: () => date, toMillis: () => date.getTime() });
-  const snapshot = (data) => ({ exists: Boolean(data), data: () => data });
+  const snapshot = (data, id) => ({ id, exists: Boolean(data), data: () => data, metadata: { hasPendingWrites: false } });
+  // The records right in a collection, with a query's `where` and `orderBy`. `reads` counts what Firestore would charge.
+  const query = (at, isWanted, field) => ({
+    where: (name, operator, date) => query(at, (data) => operator === '>=' && data[name]?.toMillis() >= date.getTime(), field),
+    orderBy: (name) => query(at, isWanted, name),
+    get: async ({ source } = {}) => {
+      const isIn = (key) => key.startsWith(`${at}/`) && !key.slice(at.length + 1).includes('/');
+      const found = [...records].filter(([key, data]) => isIn(key) && isWanted(data));
+      if (!server.online && source !== 'server') return { docs: [] }; // Firestore does this, instead of failing.
+      await reach();
+      server.reads += Math.max(1, found.length);
+      return {
+        docs: found.sort(([, a], [, b]) => (a[field] < b[field] ? -1 : 1))
+          .map(([key, data]) => snapshot(data, key.slice(at.length + 1))),
+      };
+    },
+  });
   const collection = (at) => ({
     doc: (id) => ({
       collection: (name) => collection(`${at}/${id}/${name}`),
@@ -108,15 +124,7 @@ function createFirebase() {
         records.set(`${at}/${id}`, { ...data, completedAt: stamp(new Date()) });
       },
     }),
-    orderBy: (field) => ({
-      get: async ({ source } = {}) => {
-        const isIn = (key) => key.startsWith(`${at}/`) && !key.slice(at.length + 1).includes('/');
-        const found = [...records].filter(([key]) => isIn(key)).map(([, data]) => data);
-        if (!server.online && source !== 'server') return { docs: [] }; // Firestore does this, instead of failing.
-        await reach();
-        return { docs: found.sort((a, b) => (a[field] < b[field] ? -1 : 1)).map(snapshot) };
-      },
-    }),
+    ...query(at, () => true),
   });
   let tell; // the page who's signed in
   server.signIn = async (uid) => {
@@ -137,7 +145,7 @@ function createFirebase() {
 
 const createStorage = () => {
   const items = new Map();
-  return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
+  return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value), removeItem: (key) => items.delete(key) };
 };
 const runScripts = (context, names) => {
   for (const name of names) {
@@ -168,7 +176,7 @@ async function openPage({ date, before }) {
   });
   runScripts(context, scriptsWithout('settings', 'dialogs', 'input', 'game'));
   const page = vm.runInContext(`({
-    Puzzle, Store, Account, Rules, createProfileMotion, createCalendar, createProfile, createLibrary, createResults,
+    Puzzle, Store, Account, SavedHistory, Rules, createProfileMotion, createCalendar, createProfile, createLibrary, createResults,
     createMoves,
   })`, context);
   await fire('load');

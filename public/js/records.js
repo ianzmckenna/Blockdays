@@ -1,15 +1,14 @@
 // What the records of a player's solves say, and how they make a day of the calendar look.
 //
 // They come from the account, or from Store while signed out. Each has the `dateKey` of its puzzle, and most have
-// `solvedOn`, `hints`, `durationMs`, and `board`. The account only has results for puzzles solved on their own day,
-// without hints.
+// `solvedOn`, `hints`, `durationMs`, `board`, and `completedAt`, which is in ms. The account only has results for
+// puzzles solved on their own day, without hints.
 const Records = (() => {
   const onDay = (records, dayKey) => records.filter((record) => Dates.dayOf(record.dateKey) === dayKey);
 
   // Older solutions only have the time they were saved.
   function solvedOn(record) {
-    const saved = record.completedAt?.toDate?.();
-    return record.solvedOn ?? (saved && Dates.keyFor(saved));
+    return record.solvedOn ?? (record.completedAt && Dates.keyFor(new Date(record.completedAt)));
   }
   const isOnTime = (record) => solvedOn(record) === record.dateKey;
 

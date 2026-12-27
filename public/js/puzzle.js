@@ -170,7 +170,14 @@ const Puzzle = (() => {
   // Every solution for a date, as the piece on each square, "." being the date's (the same as Rules.owners).
   // They're sorted, and a solution's place in the list is its number. Players share those numbers,
   // so a board has to keep the same one for good: don't change the order of the pieces or of this list.
+  // The same list is given out every time, so it isn't to be changed.
+  const lists = new Map();
   function listSolutions(month, day) {
+    const date = `${month}/${day}`;
+    if (!lists.has(date)) lists.set(date, findSolutions(month, day));
+    return lists.get(date);
+  }
+  function findSolutions(month, day) {
     const solutions = [];
     search(dateSquares(month, day), 0, (chosen) => {
       const owners = Array(squares.length).fill('.');
