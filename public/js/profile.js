@@ -90,6 +90,7 @@ function createProfile(state, dialogs, calendar, motion) {
     onPick: openDay,
     draw: drawProfile,
     onHistory() {
+      followPlayer();
       if (!SavedHistory.results || !SavedHistory.solutionsFor(historyDay)) return;
       solutionsProblem = false;
       describeDay();
@@ -102,10 +103,22 @@ function createProfile(state, dialogs, calendar, motion) {
       openLogin(open);
       return;
     }
+    followPlayer();
     historyDay = '';
     showDay(false);
     calendar.open(host, state.month);
     dialogs.open('profile');
+  }
+
+  // What's here from another player goes away.
+  function followPlayer() {
+    if (SavedHistory.uid === uid) return;
+    uid = SavedHistory.uid;
+    solutions = null;
+    solutionsProblem = false;
+    historyDay = '';
+    signInProblem = '';
+    if (SavedHistory.isThere) showDay(false); // Or else it's about to close, and shouldn't change on its way out.
   }
 
   // The day takes the place of the rest of the profile.
@@ -313,12 +326,8 @@ function createProfile(state, dialogs, calendar, motion) {
     if ($('profile').open && !SavedHistory.isThere) open(); // which leads back to the login
   });
   Account.onChange(() => {
-    if (SavedHistory.uid !== uid) {
-      uid = SavedHistory.uid;
-      solutions = null;
-      historyDay = '';
-      signInProblem = '';
-    } else if ($('profile').open && historyDay && Account.state !== accountState) {
+    followPlayer();
+    if ($('profile').open && historyDay && Account.state !== accountState) {
       loadDay(); // The day was picked before it was connected.
     }
     accountState = Account.state;

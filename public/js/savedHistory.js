@@ -19,12 +19,15 @@ const SavedHistory = (() => {
     }
   }
   function write() {
+    const text = data.uid && JSON.stringify(data);
     try {
-      const text = JSON.stringify(data);
       if (localStorage.getItem(KEY) === text) return; // Other tabs hear about every write.
-      localStorage.removeItem(KEY); // If there's no space for the new one, an old one shouldn't stay behind.
-      if (data.uid) localStorage.setItem(KEY, text);
-    } catch { /* This tab still has it. */ }
+      if (text) localStorage.setItem(KEY, text);
+      else localStorage.removeItem(KEY);
+    } catch {
+      // This tab still has it. If there's no space for the new one, an old one shouldn't stay behind.
+      try { localStorage.removeItem(KEY); } catch { /* Storage is off. */ }
+    }
   }
   let data = read();
 
@@ -155,7 +158,8 @@ const SavedHistory = (() => {
     const uid = user?.uid ?? null;
     if (Account.state === 'ready' && uid !== data.uid) {
       session++;
-      data = blank(uid);
+      const saved = read();
+      data = saved.uid === uid ? saved : blank(uid); // Another tab may have loaded it already.
       resultsProblem = false;
       loading = null;
       following = null;
@@ -172,6 +176,8 @@ const SavedHistory = (() => {
       if (!hasMonth(month)) loadMonth(month);
     } else if (user && sentDays.length > sent) {
       loadResults();
+      // The connection is back, so what didn't work before is asked for again.
+      for (const [month, state] of months) if (state === 'failed') loadMonth(month);
       new Set(sentDays.slice(sent)).forEach((dayKey) => loadSent(dayKey));
     }
     connected = uid;
@@ -183,8 +189,10 @@ const SavedHistory = (() => {
   addEventListener('storage', () => {
     if (Account.state === 'ready') return;
     Store.refresh();
-    if (isCurrent() === wasCurrent) return;
-    data = read();
+    // By the time this hears of it, someone else may have signed in already.
+    const saved = read();
+    if (isCurrent() === wasCurrent && saved.uid === data.uid) return;
+    data = saved;
     changed();
   });
 

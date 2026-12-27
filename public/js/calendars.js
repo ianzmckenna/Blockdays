@@ -148,9 +148,9 @@ function createCalendar(state, motion) {
   function turnTo(nextMonth, by) {
     motion.turnMonth(by, () => {
       month = nextMonth;
+      loadMonths(); // before it's drawn, so that it doesn't show a problem from the last time
       draw();
     });
-    loadMonths();
   }
   const monthOfToday = () => Dates.monthAndDay(Dates.dayOf(Dates.today())).month;
   // Goes the shorter way around the year.

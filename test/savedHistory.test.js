@@ -303,6 +303,94 @@ test('a result from the future doesn’t hide the ones after it', async () => {
   assert.equal(solved(page), '2');
 });
 
+// Tabs of one browser, which each only hear who's signed in once they're told.
+async function openTabs(count) {
+  const { server, storages } = await openPage({ date: TODAY });
+  const tells = [];
+  server.firebase.auth = () => ({
+    onAuthStateChanged(listener) {
+      tells.push(listener);
+      listener(server.user);
+    },
+  });
+  const tabs = [];
+  for (let i = 0; i < count; i++) tabs.push(await reopen({ server, storages }));
+  const signIn = async (i, uid) => {
+    server.user = uid && { uid, displayName: uid };
+    tells[i](server.user);
+    await settle();
+  };
+  return { tabs, signIn, server };
+}
+
+test('a tab that hears of the sign-in later keeps what another tab loaded', async () => {
+  const { tabs: [one, two], signIn, server } = await openTabs(2);
+  addResult(one, '2026-12-20', stamp(2026, 11, 20, 13));
+  await signIn(0, 'ann');
+  one.profile.open();
+  await settle();
+  const before = savedIn(one);
+  assert.equal(before.results.length, 1);
+  server.hold = new Promise(() => {});
+  await signIn(1, 'ann');
+  assert.deepEqual(savedIn(two), before);
+  two.profile.open();
+  assert.equal(solved(two), '1');
+});
+
+test('a tab that never connected drops a player’s history even if someone else has signed in by then', async () => {
+  const before = await openSignedIn();
+  await before.play(0);
+  const { initializeApp } = before.server.firebase;
+  before.server.firebase.initializeApp = () => { throw new Error('offline'); };
+  const page = await reopen(before);
+  before.server.firebase.initializeApp = initializeApp;
+  page.profile.open();
+  page.$('history-month').children[21].click();
+  await settle();
+  assert.ok(page.$('profile').classList.contains('on-day'));
+
+  const other = await reopen(before);
+  await other.server.signIn(null);
+  await other.server.signIn('bob');
+  await page.fire('storage'); // only now, as in a tab that was frozen
+  assert.equal(page.SavedHistory.uid, 'bob');
+  assert.ok(!page.$('profile').classList.contains('on-day'));
+  assert.equal(page.$('player-name').textContent, 'bob');
+  assert.equal(solved(page), '0');
+  assert.ok(!isStarred(page));
+});
+
+test('a month that couldn’t be loaded is asked for again once a solve is sent', async () => {
+  const page = await openSignedIn();
+  page.server.records.set('users/ann/solutionDiscoveries/06-05/solutions/a',
+    { dateKey: '2026-06-05', solvedOn: '2026-06-05', durationMs: 1000 });
+  page.server.online = false;
+  await page.play(0);
+  page.state.month = 5;
+  page.profile.open();
+  await settle();
+  assert.match(page.$('player-status').textContent, /couldn’t be loaded/);
+  page.server.online = true;
+  await page.fire('online');
+  assert.ok(isStarred(page, 5));
+  assert.ok(!page.$('player-status').textContent.includes('couldn’t'));
+});
+
+test('a month that’s asked for again doesn’t show the last problem', async () => {
+  const page = await openSignedIn();
+  page.profile.open();
+  await settle();
+  page.server.online = false;
+  await page.SavedHistory.loadMonth(9);
+  page.server.online = true;
+  page.server.hold = new Promise(() => {});
+  page.$('history-back').click();
+  page.$('history-back').click();
+  assert.equal(page.$('history-name').textContent, 'October');
+  assert.ok(!page.$('player-status').textContent.includes('couldn’t'));
+});
+
 test('a damaged history counts as nothing saved, and without space the tab still has its own', async () => {
   const before = await openSignedIn();
   await before.play(0);
