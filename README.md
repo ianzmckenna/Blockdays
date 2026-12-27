@@ -101,21 +101,20 @@ The scripts share names instead of importing them, so that the game opens from a
 - [public/fonts](public/fonts) - the title and label fonts from the original.
 - [public/vendor/three.min.js](public/vendor/three.min.js) - three.js r187, wrapped as a plain script so that no server is needed.
 - [public/preview.png](public/preview.png) - the picture shown when the site is shared as a link.
-- [public/js/firebaseConfig.js](public/js/firebaseConfig.js) - the Firebase config for the solution generator. The game has its own copy in `account.js`.
 
 ## Firebase Account Setup
 
 1. In the Firebase Console for `blockdays-iwnl`, open Authentication and click Get started if Auth has not been initialized yet.
 2. Enable Google as an Authentication provider.
 3. Add the deployed domain and local test domains, such as `localhost` and `127.0.0.1`, under Authentication > Settings > Authorized domains.
-4. Copy the web app config and paste it into [public/js/firebaseConfig.js](public/js/firebaseConfig.js) and `CONFIG` in [public/js/account.js](public/js/account.js).
+4. Copy the web app config and paste it into `CONFIG` in [public/js/account.js](public/js/account.js).
 5. Deploy the updated [firestore.rules](firestore.rules) before relying on saved player history.
 
 ## Solution history data
 
 Solutions are stored as board strings: one character per cell, with rows separated by `/`. A digit is the id of the piece covering that cell (see `SAVED_IDS` in [account.js](public/js/account.js)), and `.` is a blocked date cell. Records saved before this format hold a `canonicalKey` instead, which [account.js](public/js/account.js) converts when reading.
 
-The solution generator writes one metadata document per recurring puzzle day at `puzzleSolutions/{MM-DD}`. The solutions themselves are a list of board strings in `puzzleSolutions/{MM-DD}/solutions/all`. The game reads neither, since it finds solutions itself, and clients aren't allowed to. The lists are for [firestore.rules](firestore.rules), which refuse any board that isn't in its day's list. **Without a day's list, nothing can be saved for that day**, so after changing the pieces, the calendar, or how boards are written, generate the lists again before deploying the rules. The generator only writes to Firestore with `--upload`.
+Every solution of each recurring puzzle day is in a list of board strings, `boards`, in `puzzleSolutions/{MM-DD}/solutions/all`. The game doesn't read the lists, since it finds solutions itself, and clients aren't allowed to. They are for [firestore.rules](firestore.rules), which refuse any board that isn't in its day's list. **Without a day's list, nothing can be saved for that day**, so after changing the pieces, the calendar, or how boards are written, the lists have to be made again before deploying the rules. The script that made them is no longer kept.
 
 Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record remains the immutable first completion time for that calendar year. A discovery that used hints also has their number, as `hints`. Later replay attempts can add unique discoveries without replacing that first time.
 
