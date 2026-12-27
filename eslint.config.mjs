@@ -2,8 +2,9 @@
 import css from '@eslint/css';
 import js from '@eslint/js';
 import stylistic from '@stylistic/eslint-plugin';
-import { defineConfig, globalIgnores } from 'eslint/config';
+import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
+import path from 'node:path';
 
 // The page's scripts aren't modules, so that the game opens without a server. They share these names instead: what each
 // file in public/js is there for. Anything else at the top of a file is only for that file.
@@ -24,8 +25,9 @@ const EASILY_CONFUSED = [
 ];
 
 export default defineConfig([
-  // Other people's code, and what .gitignore leaves out.
-  globalIgnores(['public/vendor/', 'public/scripts/', 'secrets/', 'solutions/', '.claude/']),
+  // What git leaves out, other people's code, and Claude's own checkouts.
+  includeIgnoreFile(path.join(import.meta.dirname, '.gitignore')),
+  globalIgnores(['public/vendor/', '.claude/']),
 
   {
     files: ['**/*.js', '**/*.mjs'],
