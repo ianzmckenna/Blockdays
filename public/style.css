@@ -576,7 +576,8 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
 .badge { flex: none; width: 26px; height: 26px; border-radius: 22%; }
 .badge svg { display: block; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; }
 .badge.beaten svg { display: none; }
-.dots { display: flex; justify-content: center; gap: 6px; min-height: 8px; margin-top: 10px; color: var(--muted); font-size: 14px; }
+.dots { display: flex; justify-content: center; gap: 6px; margin-top: 10px; color: var(--muted); font-size: 14px; }
+.dots:empty { display: none; }
 .dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .dots .current { background: var(--ink); }
 
