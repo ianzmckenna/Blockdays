@@ -95,7 +95,7 @@ function createCalendar(state, motion) {
   function lookOf(dayKey) {
     if (!arrived) return Records.lookOfDay(Records.onDay(Store.solves, dayKey), false);
     const hasResult = Records.onDay(SavedHistory.results, dayKey).length > 0;
-    return Records.lookOfDay(SavedHistory.solutionsFor(dayKey) ?? [], hasResult);
+    return Records.lookOfDay(SavedHistory.solutionsSoFar(dayKey), hasResult);
   }
   function noteNow() {
     if (isWaiting()) return 'Loading your history…';

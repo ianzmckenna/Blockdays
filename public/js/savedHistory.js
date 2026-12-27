@@ -2,6 +2,7 @@
 //
 // Records are only ever added to an account, so what's kept here can lack some, but it's never wrong. It shows at once,
 // and the account is asked for what's new. It goes away once the player signs out.
+// Solves that are still on their way to the account count too, but Store keeps those.
 //
 // data = { uid, player, results, solutions }
 //   uid = whose it is, or null
@@ -54,6 +55,33 @@ const SavedHistory = (() => {
       }
     }
     write();
+  }
+
+  // The player's solves that were waiting to be sent, as the records they'll become. They stay after that, since it
+  // takes a moment to read them back. Where the account has the same record, that one counts.
+  let unsent = { results: new Map(), solutions: new Map() }; // by id
+  const forgetUnsent = () => { unsent = { results: new Map(), solutions: new Map() }; };
+  function noteUnsent() {
+    const addFirst = (records, id, record) => { if (!records.has(id)) records.set(id, { id, ...record }); };
+    for (const { key, uid, daily, board, durationMs, hints, solvedOn } of Store.pending()) {
+      if (uid && uid !== data.uid) continue;
+      // They'll be saved after everything that's in the account by now.
+      const record = { dateKey: key, durationMs, board, completedAt: Number.MAX_SAFE_INTEGER };
+      if (daily) addFirst(unsent.results, key, record);
+      addFirst(unsent.solutions, `${Dates.dayOf(key)}/${board.replaceAll('/', '~')}`, { ...record, hints, solvedOn });
+    }
+  }
+  noteUnsent();
+  // `records` are the account's, or null if they haven't loaded. `idOf` gives their ids in `waiting`.
+  function withUnsent(records, waiting, idOf) {
+    if (!records || !waiting.length) return records;
+    const ids = new Set(records.map(idOf));
+    return [...records, ...waiting.filter(({ id }) => !ids.has(id))];
+  }
+  const resultsNow = () => withUnsent(data.results, [...unsent.results.values()], ({ id }) => id);
+  function solutionsNow(dayKey, records) {
+    const waiting = [...unsent.solutions.values()].filter((record) => Dates.dayOf(record.dateKey) === dayKey);
+    return withUnsent(records, waiting, ({ id }) => `${dayKey}/${id}`);
   }
 
   // Until it's connected, a player who was signed in the last time most likely still is.
@@ -165,8 +193,10 @@ const SavedHistory = (() => {
       following = null;
       months.clear();
       missed.clear();
+      forgetUnsent();
       write();
     }
+    noteUnsent();
     if (user && uid !== connected) {
       data.player = { name: user.displayName || user.email || 'Player', email: user.email ?? '' };
       add({});
@@ -193,6 +223,8 @@ const SavedHistory = (() => {
     const saved = read();
     if (isCurrent() === wasCurrent && saved.uid === data.uid) return;
     data = saved;
+    forgetUnsent();
+    noteUnsent();
     changed();
   });
 
@@ -201,9 +233,11 @@ const SavedHistory = (() => {
     onChange: (listener) => listeners.push(listener),
     get uid() { return isCurrent() ? data.uid : null; },
     get player() { return isCurrent() ? data.player : null; },
-    get results() { return isCurrent() ? data.results : null; },
+    get results() { return isCurrent() ? resultsNow() : null; },
     // Null if that day hasn't loaded.
-    solutionsFor: (dayKey) => (isCurrent() ? data.solutions[dayKey] : null) ?? null,
+    solutionsFor: (dayKey) => (isCurrent() ? solutionsNow(dayKey, data.solutions[dayKey] ?? null) : null),
+    // Whatever is known by now, even if that day hasn't loaded.
+    solutionsSoFar: (dayKey) => (isCurrent() ? solutionsNow(dayKey, data.solutions[dayKey] ?? []) : []),
     get resultsProblem() { return resultsProblem; },
     hasFailed: (month) => Account.state === 'failed' || months.get(month) === 'failed',
     // Whether there's an account to show, even if only from here because there's no connection.

@@ -130,6 +130,10 @@ test('every date has at least seven solutions', () => {
   }
 });
 
+test('listSolutions only searches once for each date', () => {
+  assert.equal(listSolutions(11, 25), listSolutions(11, 25));
+});
+
 test('listSolutions has every solution once, in order', () => {
   const solutions = listSolutions(11, 25);
   assert.equal(solutions.length, countSolutions(11, 25));

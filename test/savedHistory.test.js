@@ -85,9 +85,10 @@ test('a solve that was sent but couldn’t be read back is asked for again', asy
   delete records.set;
   page.server.online = true;
   assert.equal(page.Store.pending().length, 0);
-  assert.equal(page.SavedHistory.solutionsFor('12-10').length, 0);
+  assert.equal(savedIn(page).solutions['12-10'].length, 0);
   page.profile.open();
   await settle();
+  assert.equal(savedIn(page).solutions['12-10'].length, 1);
   assert.ok(page.$('history-month').children[9].classList.contains('beaten'));
   assert.equal(page.$('player-status').textContent.includes('couldn’t'), false);
 });
@@ -410,4 +411,92 @@ test('the results count what was saved, before the account answers', async () =>
   await page.play(1);
   page.results.open();
   assert.match(page.$('results-found').textContent, /^2 of /);
+});
+
+// --- Solves that are still on their way ----------------------------------------------------
+
+for (const [name, isSlow] of [['is still connecting', true], ['can’t be reached', false]]) {
+  test(`a solve shows next to the saved history while the account ${name}`, async () => {
+    const before = await openSignedIn();
+    addResult(before, '2026-12-20', stamp(2026, 11, 20, 12));
+    const { initializeApp } = before.server.firebase;
+    await reopen(before); // which saves that result
+    if (!isSlow) before.server.firebase.initializeApp = () => { throw new Error('offline'); };
+    const page = await reopen(before, { isSlow });
+    assert.equal(page.Account.user, null);
+    await page.play(0);
+
+    page.library.open();
+    assert.ok(isStarred(page));
+    assert.ok(isStarred(page, 20));
+    page.profile.open();
+    assert.equal(solved(page), '2');
+    page.$('history-month').children[21].click();
+    assert.match(page.$('day-found').textContent, /^1 of /);
+
+    // It's still there after a refresh, and isn't counted twice once it's sent.
+    before.server.firebase.initializeApp = initializeApp;
+    const next = await reopen(page, { isSlow: true });
+    next.profile.open();
+    assert.equal(solved(next), '2');
+    await next.server.signIn('ann');
+    assert.equal(next.Store.pending().length, 0);
+    assert.equal(solved(next), '2');
+    assert.equal(savedIn(next).results.length, 2);
+  });
+}
+
+test('a solve that couldn’t be sent shows in the calendar, and stays while it’s read back', async () => {
+  const page = await openSignedIn();
+  page.server.online = false;
+  await page.play(0);
+  page.library.open();
+  await settle();
+  assert.ok(isStarred(page));
+  assert.deepEqual(savedIn(page).results, []); // Only what the account has is saved there.
+
+  const looks = [];
+  page.SavedHistory.onChange(() => looks.push(isStarred(page)));
+  page.server.online = true;
+  await page.fire('online');
+  assert.equal(page.Store.pending().length, 0);
+  assert.ok(looks.length > 1 && looks.every(Boolean));
+});
+
+test('a solve shows without a connection even if its month was never loaded', async () => {
+  const before = await openSignedIn();
+  before.server.firebase.initializeApp = () => { throw new Error('offline'); };
+  const { server, storages } = before;
+  const page = await openPage({ date: '2026-07-04', before: { server, storages } });
+  await page.play(0, { hints: 1 });
+  page.library.open();
+  assert.equal(page.SavedHistory.solutionsFor('07-04'), null);
+  assert.ok(page.$('history-month').children[3].classList.contains('beaten'));
+});
+
+test('a solve that couldn’t be sent isn’t shown to the next player', async () => {
+  const page = await openSignedIn();
+  page.server.refuses = 'users/ann';
+  await page.play(0);
+  await page.server.signIn('bob');
+  page.profile.open();
+  await settle();
+  assert.equal(solved(page), '0');
+  assert.ok(!isStarred(page));
+  await page.server.signIn('ann');
+  page.profile.open();
+  await settle();
+  assert.equal(solved(page), '1');
+});
+
+test('an unsent solve doesn’t change how a solution was first found', async () => {
+  const page = await openSignedIn();
+  await page.play(0, { hints: 2 });
+  page.server.online = false;
+  await page.play(0);
+  page.profile.open();
+  page.$('history-month').children[21].click();
+  await settle();
+  assert.match(page.$('day-found').textContent, /^1 of /);
+  assert.match(page.$('day-time').textContent, /hint/);
 });
