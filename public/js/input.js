@@ -102,7 +102,6 @@ function createInput(state, view, moves, canvas) {
     else if (!cancelled || !moves.undoLift(piece, before)) {
       if (at && !cancelled) moves.shakeBlockers(piece, Rules.lineUp(piece, state.game.pieces[piece].o, view.dropPoint(at)));
       state.selected = piece;
-      moves.save();
       moves.show();
     }
   }

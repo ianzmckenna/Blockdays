@@ -4,7 +4,7 @@ const { openGame } = require('../testing/fakePage.js');
 
 const TODAY = '2026-12-22';
 const at = (day, hour) => new Date(2026, 11, day, hour).getTime();
-const savedDay = ({ localStorage }) => JSON.parse(localStorage.getItem('save-the-date')).days[TODAY];
+const savedDay = ({ localStorage }) => JSON.parse(localStorage.getItem('save-the-date') ?? '{}').days?.[TODAY];
 
 // Two tabs of the same browser, opened in the morning and playing today's puzzle.
 function openTabs() {
@@ -29,69 +29,115 @@ test('the timer leaves out the time the computer was asleep, even if the page wa
   assert.ok(game.state.game.elapsed >= 40);
 });
 
-test('time is saved when the page is left, and none is counted while away', () => {
+test('no time is counted while away', () => {
   const clock = { now: at(22, 8) };
   const game = openGame({ clock });
   game.$('play').click();
   game.wait(30);
   game.setHidden(true);
-  assert.equal(savedDay(game).elapsed, 30);
   game.wait(60);
   game.setHidden(false);
   game.wait(1);
   assert.equal(game.state.game.elapsed, 31);
 });
 
+// --- Unfinished puzzles -----------------------------------------------------------------
+
+test('an unfinished puzzle isn’t saved, and a solved one is', () => {
+  const clock = { now: at(22, 8) };
+  const game = openGame({ clock });
+  game.$('play').click();
+  game.wait(20);
+  game.place(7);
+  game.setHidden(true);
+  assert.equal(savedDay(game), undefined);
+  const refreshed = () => openGame({ clock, localStorage: game.localStorage });
+  assert.equal(refreshed().state.game.order.length, 0);
+  assert.equal(refreshed().$('play').textContent, 'Play');
+  game.setHidden(false);
+  game.place(8);
+  assert.equal(savedDay(game).elapsed, 20);
+  assert.equal(refreshed().state.game.done, true);
+  // Starting over doesn't undo the solve.
+  game.moves.resetGame();
+  game.place(2);
+  assert.equal(refreshed().state.game.done, true);
+});
+
+test('an unfinished puzzle stays open on the way to the opening screen and back, but not to another day', () => {
+  const game = openGame({ clock: { now: at(22, 8) } });
+  const pick = (day) => {
+    game.$('splash-library').click();
+    game.$('history-month').children[day - 1].click();
+  };
+  game.$('play').click();
+  game.wait(10);
+  game.place(3);
+  game.$('go-back').click();
+  assert.equal(game.$('play').textContent, 'Continue');
+  game.$('play').click();
+  assert.equal(game.state.game.order.length, 3);
+  assert.equal(game.state.game.elapsed, 10);
+  pick(22);
+  assert.equal(game.state.game.order.length, 3);
+  pick(20);
+  assert.equal(game.state.key, '2026-12-20');
+  pick(22);
+  assert.equal(game.state.game.order.length, 0);
+  assert.equal(game.state.game.elapsed, 0);
+});
+
+test('an unfinished puzzle from when they were saved is left out, but its solve still counts', () => {
+  const clock = { now: at(22, 8) };
+  const first = { time: 60, hints: 0, on: TODAY };
+  const saved = { days: { [TODAY]: { pieces: [], order: [3], elapsed: 5, hints: 0, done: false, first } } };
+  const localStorage = { getItem: (key) => (key === 'save-the-date' ? JSON.stringify(saved) : null), setItem() {} };
+  const { game } = openGame({ clock, localStorage }).state;
+  assert.equal(game.order.length, 0);
+  assert.equal(game.elapsed, 0);
+  assert.equal(game.pieces.length, 8);
+  assert.equal(game.first.time, 60);
+});
+
 // --- More than one tab ------------------------------------------------------------------
 
-for (const [name, count] of [['unfinished', 5], ['solved', 8]]) {
-  test(`leaving an old tab keeps the ${name} puzzle of a newer one`, () => {
-    const { one, two } = openTabs();
-    for (const tab of [one, two]) tab.$('play').click();
-    one.setHidden(true);
-    two.wait(20);
-    two.place(count);
-    two.setHidden(true);
-    // As if it hadn't been told about the other tab.
-    one.fire('pagehide');
-    assert.equal(savedDay(one).order.length, count);
-    assert.equal(savedDay(one).done, count === 8);
-    one.setHidden(false);
-    assert.equal(one.state.game.order.length, count);
-    assert.equal(one.state.game.done, count === 8);
-    one.wait(5);
-    one.setHidden(true);
-    assert.equal(savedDay(one).elapsed, count === 8 ? 20 : 25);
-  });
-}
-
-test('Play goes on from what another tab did since the opening screen was drawn', () => {
+test('a tab without any moves shows what another tab solved', () => {
   const { one, two } = openTabs();
   two.$('play').click();
   two.place(3);
-  one.$('play').click();
-  assert.equal(one.state.game.order.length, 3);
-  one.place(4);
-  assert.equal(savedDay(one).order.length, 4);
+  one.fire('storage');
+  assert.equal(one.state.game.order.length, 0);
+  two.place(8);
+  one.fire('storage');
+  assert.equal(one.$('play').textContent, 'See Puzzle');
+  assert.equal(one.state.game.done, true);
 });
 
-test('a tab beside another one follows its moves, but not while a piece is held', () => {
+test('a tab in the middle of a puzzle keeps it when another tab solves the same one', () => {
   const { one, two } = openTabs();
   for (const tab of [one, two]) tab.$('play').click();
-  two.wait(1);
-  two.place(2);
+  one.place(2);
+  two.place(8);
   one.fire('storage');
   assert.equal(one.state.game.order.length, 2);
-  one.state.drag = { piece: 5, id: 1, lifted: false };
-  two.place(3);
-  one.fire('storage');
+  one.$('go-back').click();
+  one.$('play').click();
   assert.equal(one.state.game.order.length, 2);
-  one.state.drag = null;
-  one.fire('storage');
-  assert.equal(one.state.game.order.length, 3);
 });
 
-test('results close when another tab starts the puzzle again', () => {
+test('a tab holding its first piece keeps it when another tab solves the same puzzle', () => {
+  const { one, two } = openTabs();
+  for (const tab of [one, two]) tab.$('play').click();
+  one.state.drag = { piece: 5, id: 1, lifted: false };
+  two.place(8);
+  one.fire('storage');
+  assert.equal(one.state.game.done, false);
+  one.state.drag = null;
+  one.fire('storage');
+  assert.equal(one.state.game.done, true);
+});
+
+test('starting over in one tab leaves the solve and its results open in another', () => {
   const { one, two } = openTabs();
   one.$('play').click();
   one.place(8);
@@ -99,10 +145,8 @@ test('results close when another tab starts the puzzle again', () => {
   two.$('play').click();
   assert.equal(two.state.game.done, true);
   two.moves.resetGame();
-  one.fire('storage');
-  assert.equal(one.$('results').open, true, 'not before there are any moves');
   two.place(1);
   one.fire('storage');
-  assert.equal(one.$('results').open, false);
-  assert.equal(one.state.game.done, false);
+  assert.equal(one.$('results').open, true);
+  assert.equal(one.state.game.done, true);
 });

@@ -1,5 +1,5 @@
 // Everything a player can do to the pieces, however they do it. input.js calls these.
-// Each one changes the state, saves it, and has the scene show it.
+// Each one changes the state, and has the scene show it. Only solved puzzles are saved.
 //
 // `state` is described in game.js. `onSolved` is called once the board has shown off a solved puzzle.
 function createMoves(state, view, timer, onSolved) {
@@ -9,26 +9,16 @@ function createMoves(state, view, timer, onSolved) {
   let pivot = null; // what a piece on the board is being turned around: { piece, at, spot }, spot being where that put it
   let lastSpots = []; // where each piece last was on the board, to hold it there again
 
-  let known; // the puzzle as this tab last opened or saved it
+  let known; // the last solve of this puzzle, as this tab opened or saved it
   // Without the first solve, which signing in can change too.
   function savedCopy() {
     const { first: _, ...day } = Store.day(state.key) ?? {};
     return JSON.stringify(day);
   }
-  function save() {
-    Store.setDay(state.key, state.game);
-    known = savedCopy();
-  }
-  // Whether another tab has gone on with this puzzle since. Not if all it did was clear it.
+  // Whether another tab has solved this puzzle since, while there's nothing on the board here.
   function isBehind() {
     Store.refresh();
-    const day = Store.day(state.key);
-    return Boolean(day?.order.length || day?.elapsed) && savedCopy() !== known;
-  }
-  // Every move is saved right away, so between moves there's only the time to save. That isn't worth
-  // undoing another tab's moves for.
-  function saveTime() {
-    if (!isBehind()) save();
+    return !state.game.order.length && Boolean(Store.day(state.key)?.done) && savedCopy() !== known;
   }
 
   // Signing in can change whose the first solve is.
@@ -79,7 +69,6 @@ function createMoves(state, view, timer, onSolved) {
     selectNext();
     view.showGhost(piece, null, null);
     if (state.game.order.length === PIECES.length) finish();
-    save();
     show();
   }
 
@@ -116,7 +105,6 @@ function createMoves(state, view, timer, onSolved) {
     state.game.pieces[piece].at = at;
     state.game.order = order;
     state.selected = selected;
-    save();
     show();
     return true;
   }
@@ -137,7 +125,6 @@ function createMoves(state, view, timer, onSolved) {
     view.showGhost(state.carried.piece, null, null);
     lastSpots[state.carried.piece] = state.carried.at;
     state.carried = null;
-    save();
     show();
   }
 
@@ -163,7 +150,6 @@ function createMoves(state, view, timer, onSolved) {
     if (state.carried) dropCarried();
     else if (state.game.pieces[state.selected].at) {
       takeOff(state.selected);
-      save();
       show();
     }
   }
@@ -221,7 +207,6 @@ function createMoves(state, view, timer, onSolved) {
       state.carried = { piece, at: spot, turned };
     }
     view.showGhost(piece, o, state.carried && free);
-    save();
   }
 
   // Flipping backward ends up the same as forward, but rolls the other way.
@@ -238,14 +223,13 @@ function createMoves(state, view, timer, onSolved) {
       turnOnBoard(piece);
     } else {
       state.selected = piece;
-      save();
     }
     const { axis } = TURNS[name];
     show({ flip: axis && { piece, axis, angle: backward ? -Math.PI : Math.PI } });
   }
 
   // --- The whole game ------------------------------------------------------------------------
-  // Starts from a saved or new game.
+  // Starts from an open, solved, or new game.
   function begin(game) {
     state.game = game;
     known = savedCopy();
@@ -269,7 +253,6 @@ function createMoves(state, view, timer, onSolved) {
       return;
     }
     state.selected = blame;
-    save();
     show();
     view.nudge(blame);
     view.shake({ pieces: [blame], tiles: [] });
@@ -285,7 +268,6 @@ function createMoves(state, view, timer, onSolved) {
     state.game = state.game.done ? { ...Rules.blank(), first: state.game.first } : { ...state.game, pieces, order };
     state.selected = -1;
     selectNext();
-    save();
     frameBoard();
     show({ stagger: 0.03 });
     timer.tick();
@@ -305,6 +287,8 @@ function createMoves(state, view, timer, onSolved) {
     const isFirst = !first || (first.uid && first.uid !== uid) || (first.hints > 0 && !hints);
     Account.record({ key: state.key, owner, time, hints, on, daily: isFirst && !hints && state.key === on });
     state.game.first = isFirst ? { time, hints, on, ...(uid && { uid }) } : first;
+    Store.setDay(state.key, state.game);
+    known = savedCopy();
     const puzzle = state.key;
     // Let the last piece land and the board reach the middle of the screen before the ripple.
     setTimeout(() => {
@@ -315,7 +299,7 @@ function createMoves(state, view, timer, onSolved) {
   }
 
   return {
-    TURNS, save, saveTime, isBehind, show, frameBoard, selectNext, put, pick, pickBeside, shakeBlockers, lift, undoLift, moveDrag,
+    TURNS, isBehind, show, frameBoard, selectNext, put, pick, pickBeside, shakeBlockers, lift, undoLift, moveDrag,
     dropCarried, carry, overBoard, backToStage, place, toggleHover, reorient, begin, hint, resetGame,
   };
 }

@@ -1,6 +1,7 @@
-// Progress, results, and streaks, kept in this browser.
+// Solved puzzles, results, and streaks, kept in this browser. Unfinished puzzles aren't.
 //
-// days['2026-12-22'] = { pieces, order, elapsed, hints, done, first }
+// days['2026-12-22'] = { pieces, order, elapsed, hints, done, first }, as last solved
+//   done = true. Unfinished puzzles used to be saved too, and may still be there, but only their `first` counts.
 //   first = { time, hints, on, uid } for the first time that date was solved, or the first without hints once there's one
 //     uid = whose account that was with, if any. The first solve of another player who signs in here takes its place.
 // found['12-22'] = the different solutions found for that date, in any year
@@ -37,32 +38,21 @@ const Store = (() => {
   const allFound = (dayKey) => [...new Set([...(data.found[dayKey] ?? []), ...(visit.found[dayKey] ?? [])])];
 
   const withFirst = ({ first: _, ...day }, first) => (first ? { ...day, first } : day);
-  const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // The first solve without hints, or else the first one. `b` is newer, and wins if it's another player's.
   const isOthers = (a, b) => Boolean(a.uid && b.uid && a.uid !== b.uid);
   const earliest = (a, b) => (a && (!b || (!isOthers(a, b) && (!a.hints || b.hints))) ? a : b);
 
-  // Unfinished puzzles are always kept. A solve is too, unless it was made while signed out.
-  // The game goes on changing `day`, so this keeps a copy.
+  // Keeps a solved puzzle. The game goes on with `day`, so this is a copy.
   function setDay(key, day) {
     change(() => {
       const copy = structuredClone(day);
-      const kept = data.days[key];
-      delete visit.days[key];
-      if (!data.signedOut) data.days[key] = withFirst(copy, earliest(kept?.first, copy.first));
-      else if (!copy.done) {
-        // Without what's left of an earlier solve that goes when the tab is closed.
-        data.days[key] = withFirst(copy, kept?.first);
-        if (copy.first && !isSame(copy.first, kept?.first)) visit.days[key] = copy;
-      } else if (!kept?.done) {
-        visit.days[key] = copy;
-        if (kept?.first) data.days[key] = cleared(kept);
-        else delete data.days[key];
+      if (data.signedOut) visit.days[key] = copy;
+      else {
+        delete visit.days[key];
+        data.days[key] = withFirst(copy, earliest(data.days[key]?.first, copy.first));
       }
     });
   }
-  // The same day before any moves, still marked as solved before.
-  const cleared = (day) => ({ ...day, pieces: day.pieces.map((piece) => ({ ...piece, at: null })), order: [], elapsed: 0, hints: 0, done: false });
 
   // `uid` is who signed in. What was solved without an account becomes theirs, and stays so if someone else signs in later.
   function setSignedOut(value, uid) {
@@ -98,14 +88,13 @@ const Store = (() => {
   };
 
   // The date to play for a day such as '12-22', whatever the year: today if it's today's puzzle,
-  // or else the last one with any progress, or else the last time that day came around.
+  // or else the last one that was solved, or else the last time that day came around.
   function lastDate(dayKey) {
     const now = today();
     if (now.slice(5) === dayKey) return now;
     const days = allDays();
-    const played = Object.keys(days)
-      .filter((key) => key.slice(5) === dayKey && key <= now && (days[key].first || days[key].order.length));
-    if (played.length) return played.sort().at(-1);
+    const solved = Object.keys(days).filter((key) => key.slice(5) === dayKey && key <= now && days[key].first);
+    if (solved.length) return solved.sort().at(-1);
     let year = Number(now.slice(0, 4));
     // February 29 isn't in every year, so check that the date exists.
     while (`${year}-${dayKey}` > now || keyFor(dateFor(`${year}-${dayKey}`)) !== `${year}-${dayKey}`) year--;
