@@ -38,7 +38,14 @@ const Dates = (() => {
   // Such as December 22, 2026.
   const textOf = (key) => dateFor(key).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-  return { keyFor, dateFor, today, shift, isReal, dayOf, monthAndDay, daysOf, numberFor, textOf };
+  // Such as Dec 22, 2026.
+  const shortTextOf = (key) => dateFor(key)
+    .toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  // Such as 8:14 AM.
+  const clockOf = (date) => date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    .replace(/\s/, '\u00a0'); // Browsers have different spaces here.
+
+  return { keyFor, dateFor, today, shift, isReal, dayOf, monthAndDay, daysOf, numberFor, textOf, shortTextOf, clockOf };
 })();
 
 if (typeof module !== 'undefined') module.exports = Dates;

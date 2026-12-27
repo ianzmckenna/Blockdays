@@ -180,14 +180,21 @@
     <p id="results-date" class="results-date"></p>
     <div class="solve">
       <div id="results-board" class="board" role="img" aria-label="Your solution"></div>
-      <p><strong id="results-time"></strong><span id="results-hints"></span></p>
+      <div class="solve-text">
+        <p>Solution</p>
+        <strong id="results-number"></strong>
+        <span id="results-badge" class="badge" role="img"><svg viewBox="0 0 22 22"><path id="badge-line" d="M1.5 5.5a4 4 0 0 1 4-4M9.2 1.5h3.6M16.5 1.5a4 4 0 0 1 4 4M20.5 9.2v3.6M20.5 16.5a4 4 0 0 1-4 4M12.8 20.5H9.2M5.5 20.5a4 4 0 0 1-4-4M1.5 12.8V9.2"/></svg></span>
+      </div>
     </div>
-    <dl class="results-rows">
-      <div><dt>Solution</dt><dd id="results-number"></dd></div>
-      <div><dt>Your order</dt><dd id="order" class="order" role="img"></dd></div>
-      <div><dt>Found for this date</dt><dd id="results-found"></dd></div>
+    <p class="order-name">Your order</p>
+    <div id="order" class="order" role="img"></div>
+    <dl class="stat-cards found-cards">
+      <div><dt><span class="visually-hidden">Time with </span><span id="results-hints"></span></dt><dd id="results-time"></dd></div>
+      <div>
+        <dt class="visually-hidden">Solutions</dt>
+        <dd><span id="results-found"></span> <small>found</small><span id="found-bar" class="found-bar" aria-hidden="true"></span></dd>
+      </div>
     </dl>
-    <div id="found-bar" class="found-bar" aria-hidden="true"></div>
     <div id="saving" class="saving">
       <p id="saving-status" role="status"></p>
       <button id="saving-sign-in" class="pill">Save with Google</button>
@@ -274,11 +281,13 @@
     <div id="history-day" class="history-day">
       <button class="icon" id="day-back" aria-label="Back to the profile"><svg viewBox="0 0 24 24"><use href="#left-arrow"/></svg></button>
       <h2 id="day-name" tabindex="-1"></h2>
-      <dl class="results-rows">
-        <div><dt>Best time (no hints)</dt><dd id="day-best"></dd></div>
-        <div><dt>Found for this date</dt><dd id="day-found"></dd></div>
+      <dl class="stat-cards found-cards">
+        <div><dt>Best time<span class="visually-hidden"> without hints</span></dt><dd id="day-best"></dd></div>
+        <div>
+          <dt class="visually-hidden">Solutions</dt>
+          <dd><span id="day-found"></span> <small>found</small><span id="day-bar" class="found-bar" aria-hidden="true"></span></dd>
+        </div>
       </dl>
-      <div id="day-bar" class="found-bar" aria-hidden="true"></div>
       <div id="day-solution" class="day-solution">
         <div class="day-picture">
           <button class="icon" id="solution-back" aria-label="Previous solution"><svg viewBox="0 0 24 24"><use href="#back-icon"/></svg></button>
@@ -286,11 +295,11 @@
           <button class="icon" id="solution-next" aria-label="Next solution"><svg viewBox="0 0 24 24"><use href="#next-icon"/></svg></button>
         </div>
         <div id="day-text">
-          <p class="day-number">
-            <strong id="day-number"></strong>
-            <span id="day-badge" class="badge" role="img"><svg viewBox="0 0 22 22"><path d="M1.5 5.5a4 4 0 0 1 4-4M9.2 1.5h3.6M16.5 1.5a4 4 0 0 1 4 4M20.5 9.2v3.6M20.5 16.5a4 4 0 0 1-4 4M12.8 20.5H9.2M5.5 20.5a4 4 0 0 1-4-4M1.5 12.8V9.2"/></svg></span>
-          </p>
+          <span id="day-badge" class="badge" role="img"><svg viewBox="0 0 22 22"><use href="#badge-line"/></svg></span>
+          <strong id="day-number"></strong>
+          <p id="day-date"></p>
           <p id="day-time"></p>
+          <p id="day-solved"></p>
         </div>
         <div id="day-dots" class="dots" aria-hidden="true"></div>
       </div>

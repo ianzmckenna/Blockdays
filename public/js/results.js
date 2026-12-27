@@ -1,7 +1,7 @@
 // The results of a solved puzzle, and sharing them.
 function createResults(state, dialogs, profile) {
   const { PIECES, listSolutions } = Puzzle;
-  const { $, add, paint, clockText, solutionLabel, hintText, untilTomorrow } = Page;
+  const { $, add, paint, clockText, solutionLabel, hintText, untilTomorrow, drawBadge } = Page;
 
   // Every solution for a date has a number, such as #047. listSolutions decides which.
   function number() {
@@ -54,9 +54,11 @@ function createResults(state, dialogs, profile) {
     $('results-date').textContent = Dates.textOf(state.key);
     Board.draw($('results-board'), { month: state.month, day: state.day, placements: game.pieces });
     $('results-time').textContent = clockText(game.elapsed);
-    $('results-time').classList.toggle('long', game.elapsed >= 3600);
-    $('results-hints').textContent = hintText(game.hints);
+    $('results-hints').textContent = hintText(game.hints).replace('no', 'No');
     $('results-number').textContent = number();
+    // Games from before `on` was saved only have the date of the first solve.
+    const isOnTime = (game.on ?? game.first?.on) === state.key;
+    drawBadge($('results-badge'), Records.lookOfSolution(game.hints, isOnTime));
     $('order').replaceChildren();
     for (const i of game.order) paint(add($('order'), 'span'), PIECES[i]);
     $('order').ariaLabel = game.order.map((i) => PIECES[i].name).join(', ');

@@ -151,8 +151,8 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Results** | The Solved! dialog. | `#results`, `createResults` | — |
-| **Solve block** | The board picture, the time and the hints. | `.solve`, `#results-board`, `#results-time`, `#results-hints` | — |
-| **Results rows** | Solution, Your order and Found for this date. | `.results-rows` | — |
+| **Solve block** | The board picture, the solution number and its badge. | `.solve`, `#results-board`, `#results-badge` | — |
+| **Found cards** | The time with its hints, and how many solutions were found. The day page has them too, with the best time. | `.found-cards`, `#results-time`, `#results-hints` | `.stat-cards` |
 | **Solution number** | Such as #047. | `#results-number`, `solutionLabel` | `number` |
 | **Order** | The colors of the pieces, in the order they were placed. | `#order`, `game.order` | `swatch` |
 | **Found** | How many of a day's solutions the player has found. | `#results-found`, `foundCount` | `foundFor`, "counts" |
@@ -209,10 +209,11 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Day page** | Everything about the picked day. | `#history-day`, `.on-day`, `openDay` | "the day's page", "A day in the profile", `turnPage` |
 | **Picked day** | The day it's about. In the calendar, it looks like the others. | `historyDay` | `.current`, "the day that was open" |
 | **Back button** | Goes back to profile main. | `#day-back` | — |
-| **Day rows** | Best time (no hints) and Found for this date. | `#day-best`, `#day-found` | `.results-rows` |
+| **Day cards** | Best time, which leaves out solves with hints, and how many of the day's solutions were found, with the found bar. They're the results' found cards. | `.found-cards`, `#day-best`, `#day-found` | `.stat-cards` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
-| **Badge** | The small square beside its number, with the looks of a day. It's empty for a solution found with hints on another day. | `#day-badge`, `Records.lookOfSolution` | — |
+| **Badge** | The square beside its number, and under it in the results, with the looks of a day. It's empty for a solution found with hints on another day. | `#day-badge`, `#results-badge`, `drawBadge`, `Records.lookOfSolution` | — |
+| **Solved date** | When the solution was first solved. The time is when it was saved, and it's left out if that was on a later date. | `#day-date`, `#day-solved`, `Records.whenSolved` | — |
 | **Dots** | Which solution is on show. | `#day-dots` | Words, such as 2 of 9, for more than `MOST_DOTS` |
 
 **Looks**, for a day or a badge, from `Records.lookOfDay` and `Records.lookOfSolution`
@@ -273,8 +274,8 @@ Say which one you mean.
 | **Place** | Putting a piece down (`place` in moves.js); where a piece belongs (`placesFor`) |
 | **Playing** | Being on the play screen (`state.playing`, `.tools.playing`); the calendar's day whose puzzle is open (`.playing`), even from the intro |
 | **Record** | What's saved about a solve (`Records`); saving one (`Account.record`); a best time or streak, in Settings and the README |
-| **Results** | The dialog; the account's records (`Account.results`); the rows on the day page (`.results-rows`) |
-| **Row** | The waiting pieces; a line of a dialog (`.results-rows`); a line of the board (`ROW_LENGTHS`) |
+| **Results** | The dialog; the account's records (`Account.results`) |
+| **Row** | The waiting pieces; a line of the board (`ROW_LENGTHS`) |
 | **Spin** | The player turning the intro; a date tile turning in the celebration (`tile.spin`) |
 | **Stage** | Where the selected piece lies; a set of animations (`createStage` in profileMotion.js) |
 | **Stats** | The profile's cards (`#history-stats`); the statistics dialog (`#stats`) |

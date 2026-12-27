@@ -228,7 +228,7 @@ function createProfileMotion() {
       return;
     }
     const grid = $('history-month');
-    const statsNow = () => [...dialog.querySelectorAll('.stat-cards > div')];
+    const statsNow = () => [...dialog.querySelectorAll('#history-stats > div')];
     const colorsOf = (elements) => elements.map((element) => getComputedStyle(element).backgroundColor);
     const wasBlank = grid.classList.contains('loading');
     const oldGrid = grid.cloneNode(true);
