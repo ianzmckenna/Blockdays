@@ -91,7 +91,7 @@ function createProfile(state, dialogs, calendar, motion) {
     draw: drawProfile,
     onHistory() {
       followPlayer();
-      if (!SavedHistory.results || !SavedHistory.solutionsFor(historyDay)) return;
+      if (!$('profile').open || !SavedHistory.results || !SavedHistory.solutionsFor(historyDay)) return;
       solutionsProblem = false;
       describeDay();
     },

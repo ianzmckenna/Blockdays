@@ -43,7 +43,7 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 - Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`. They only accept boards that are in the [generated lists of solutions](#solution-history-data), so those have to be there first.
 - Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account.
 - When players share a browser, each solve only goes to the account it was made with, or else to the first one that signs in.
-- The account's history is also kept in the browser, so the profile and the library have it right away, even before the account can be reached. It loads in the background after signing in, for the current month, and after that only new results are read again. The solutions of a month are read once per visit, when a calendar shows it, along with the months on either side if they aren't in the browser yet.
+- The account's history is also kept in the browser, so the profile and the library have it right away, even before the account can be reached. It loads in the background after signing in, for the current month, and after that only new results are read again. The solutions of a month are read once per visit, when a calendar shows it, along with the months on either side if they aren't in the browser yet. Solves that haven't been sent yet show there too.
 - Signing out takes the account's solves and history out of the browser, and off the board. Any that haven't been sent yet wait there for that player to sign in again.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
