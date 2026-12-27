@@ -17,6 +17,8 @@ async function openSignedIn(date = TODAY) {
   await page.server.signIn('ann');
   return page;
 }
+// The same accounts, but in a browser that has nothing saved.
+const openElsewhere = ({ server }) => openPage({ date: TODAY, before: { server } });
 const saved = ({ server }, part) => [...server.records]
   .filter(([key]) => key.includes(`/${part}/`)).map(([, data]) => data);
 const results = (page) => saved(page, 'dailyResults');
@@ -386,8 +388,8 @@ test('results count again once the account can be reached', async () => {
   // As if that had been on another device.
   const other = await openPage({ date: TODAY });
   for (const [key, record] of page.server.records) other.server.records.set(key, record);
-  await other.server.signIn('ann');
   other.server.online = false;
+  await other.server.signIn('ann');
   await other.play(1);
   other.results.open();
   await settle();
@@ -416,10 +418,11 @@ const isBlank = ({ $ }) => {
 };
 
 test('the profile is blank until both the history and the days are there', async () => {
-  const page = await openSignedIn();
-  await page.play(0);
+  const { server, play } = await openSignedIn();
+  await play(0);
   let release;
-  page.server.hold = new Promise((resolve) => { release = resolve; });
+  server.hold = new Promise((resolve) => { release = resolve; });
+  const page = await openElsewhere({ server });
   page.profile.open();
   await settle();
   assert.ok(isBlank(page));
@@ -458,8 +461,9 @@ test('the profile is blank for another account until its own history is there', 
 });
 
 test('without a connection, a profile that never loaded says so, and tries again the next time', async () => {
-  const page = await openSignedIn();
+  const page = await openPage({ date: TODAY });
   page.server.online = false;
+  await page.server.signIn('ann');
   page.profile.open();
   assert.ok(isBlank(page));
   await settle();
@@ -480,7 +484,9 @@ test('while connecting, the profile is only blank for a player who was signed in
     page.profile.open();
     return page;
   };
-  const page = await connecting(await openSignedIn());
+  const { server: knownServer, storages: known } = await openSignedIn();
+  known.localStorage.removeItem('save-the-date-history'); // as before that was saved
+  const page = await connecting({ server: knownServer, storages: known });
   assert.ok(isBlank(page));
   assert.equal(page.$('player-name').textContent, 'Connecting…');
   await page.server.signIn('ann');
@@ -672,14 +678,15 @@ test('the calendar has what the page of a day found, such as solves from another
 });
 
 test('other months are loaded when they’re turned to, and again if that didn’t work', async () => {
-  const page = await openSignedIn('2026-11-30');
-  await page.play(0);
-  page.state.month = 11;
+  const page = await openSignedIn();
+  // As if that had been on another device.
+  page.server.records.set('users/ann/solutionDiscoveries/10-30/solutions/a', { dateKey: '2026-10-30', durationMs: 1000 });
   await openCalendar(page);
   page.server.online = false;
   page.$('history-back').click();
+  page.$('history-back').click();
   await settle();
-  assert.equal(page.$('history-name').textContent, 'November');
+  assert.equal(page.$('history-name').textContent, 'October');
   assert.equal(looks(page, 30), '');
   assert.match(page.$('player-status').textContent, /couldn’t be loaded/);
   page.server.online = true;
@@ -723,9 +730,10 @@ test('the calendar marks today and the day being played, whether or not they’r
 });
 
 test('no day of the profile is marked until it has loaded', async () => {
-  const page = await openSignedIn();
+  const page = await openPage({ date: TODAY });
   let release;
   page.server.hold = new Promise((resolve) => { release = resolve; });
+  await page.server.signIn('ann');
   page.profile.open();
   await settle();
   assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [[], []]);
@@ -870,10 +878,11 @@ test('signing in and out while the library is open goes between the session’s 
 });
 
 test('the library looks like it does while signed out until its days have loaded, or if they can’t be', async () => {
-  const page = await openSignedIn();
-  await page.play(0);
+  const { server, play } = await openSignedIn();
+  await play(0);
   let release;
-  page.server.hold = new Promise((resolve) => { release = resolve; });
+  server.hold = new Promise((resolve) => { release = resolve; });
+  const page = await openElsewhere({ server });
   const guest = await openPage({ date: TODAY });
   await openLibrary(guest);
   await openLibrary(page);

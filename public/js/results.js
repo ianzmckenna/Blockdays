@@ -29,20 +29,15 @@ function createResults(state, dialogs, profile) {
       draw(Store.foundCount(key));
       return;
     }
-    if (!isRetry) draw(null);
+    const dayKey = Dates.dayOf(key);
     const owners = Rules.owners(state).join('');
-    let found;
-    let isCounted = true;
-    try {
-      found = (await profile.foundFor(Dates.dayOf(key))).add(owners).size;
-    } catch (error) {
-      console.warn('Couldn’t count solutions:', error);
-      found = Store.foundCount(key);
-      isCounted = false;
-    }
+    const countNow = () => profile.foundFor(dayKey)?.add(owners).size ?? null;
+    if (countNow() || !isRetry) draw(countNow());
+    const loads = await Promise.all([SavedHistory.loadResults(), SavedHistory.loadDay(dayKey)]);
     if (count !== counts) return;
-    draw(found);
-    hasFailed = !isCounted;
+    hasFailed = !loads.every(Boolean);
+    // This browser may have found some that couldn't be sent yet.
+    draw(hasFailed ? Math.max(countNow(), Store.foundCount(key)) : countNow());
   }
   Account.onChange(() => {
     const isOutdated = hasFailed || Account.user?.uid !== countedFor;

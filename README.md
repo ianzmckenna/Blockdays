@@ -43,7 +43,8 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 - Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`. They only accept boards that are in the [generated lists of solutions](#solution-history-data), so those have to be there first.
 - Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account.
 - When players share a browser, each solve only goes to the account it was made with, or else to the first one that signs in.
-- Signing out takes the account's solves out of the browser, and off the board. Any that haven't been sent yet wait there for that player to sign in again.
+- The account's history is also kept in the browser, so the profile and the library have it right away, even before the account can be reached. It loads in the background after signing in, for the current month, and after that only new results are read again. The solutions of a month are read once per visit, when a calendar shows it, along with the months on either side if they aren't in the browser yet.
+- Signing out takes the account's solves and history out of the browser, and off the board. Any that haven't been sent yet wait there for that player to sign in again.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
 ## Tests
@@ -80,6 +81,7 @@ The scripts share names instead of importing them, so that the game opens from a
 - [public/js/dates.js](public/js/dates.js) - dates as text, such as `2026-12-22`, and the number of each puzzle.
 - [public/js/store.js](public/js/store.js) - saved solves, streaks, and found solutions.
 - [public/js/account.js](public/js/account.js) - Google sign-in, and saving to and reading from the account.
+- [public/js/savedHistory.js](public/js/savedHistory.js) - the account's history, as kept in the browser, and when more of it loads.
 - [public/js/game.js](public/js/game.js) - starts the game and connects its parts. It has the state they share, the timer, and going between the opening screen and a puzzle.
 - [public/js/rules.js](public/js/rules.js) - where pieces can go, and what a hint does.
 - [public/js/moves.js](public/js/moves.js) - everything a player can do to the pieces.

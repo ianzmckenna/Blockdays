@@ -26,8 +26,8 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Date tiles** | The two dark tiles that cover the date being played. | `tiles`, `.date-tile` | `dateSquares`, `buildBlockedGeometry`, "blocked date", "blocked squares" |
 | **Solution** | An arrangement of all eight pieces that solves a day. | `listSolutions`, `solutions` | `owners`, `owner`, `board`, `found`, `discoveries`, `solutionDiscoveries`, `answer` |
 | **Solve** | One time that a player finished a puzzle. | `addSolve`, `pending` | `record`, `first`, "completion", "attempts" |
-| **Result** | The account's record of a player's first solve of a puzzle on its own day, without hints. | `dailyResults`, `Account.results` | `history`, `daily`, `wins`, "the day's result" |
-| **History** | Everything an account has saved. | `loadHistory`, `#history` | "past solves", "player history" |
+| **Result** | The account's record of a player's first solve of a puzzle on its own day, without hints. | `dailyResults`, `Account.results` | `daily`, `wins`, "the day's result" |
+| **History** | Everything an account has saved, and the browser's copy of it. | `SavedHistory`, `#history` | "past solves", "player history" |
 | **Hint** | Places a piece, or points out one in the way. | `#hint`, `Rules.hint` | — |
 | **Player** | Whoever is playing, signed in or not. | `.player` | `user`, `uid` |
 
@@ -265,7 +265,7 @@ Say which one you mean.
 | **Done**, **solved**, **beaten** | All mean solved: `done` for the game, `'solved'` for the screen, `beaten` for a day |
 | **First** | The first solve of a date (`first`); solution #001 (`first` in rules.js) |
 | **Hint** | The hint button; a tooltip in the admin panels (`hint`) |
-| **History** | What an account has saved; its results only (`history` in calendars.js); parts of the profile and calendar (`history-…` ids) |
+| **History** | What an account has saved; the browser's copy of that (`SavedHistory`); parts of the profile and calendar (`history-…` ids) |
 | **Hover** | A held piece over the board; the pieces on the intro; the mouse over a button |
 | **Key** | The calendar's key; the Reset key; a date (`state.key`); a keyboard key (`#keys`, `.keys`) |
 | **Lift** | Starting to drag a piece (`lift`); holding a piece with the keyboard, in the help |

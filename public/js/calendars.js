@@ -50,18 +50,12 @@ function createCalendar(state, motion) {
   //   note = what to say under the days, and problemNote for when they couldn't be loaded, if it's any different
   //   onPick = what to do with a picked day, such as '12-22'
   //   draw = draws what's around the calendar, if anything
-  //   onHistory = what to do once `history` has loaded, before that's drawn, if anything
+  //   onHistory = what to do once more of the history has loaded, before that's drawn, if anything
   let host = null;
   let month = 0;
-  let history = null; // the account's result for each day, once loaded
-  let historyProblem = false;
-  let uid = null; // whose account all of this is from
+  let uid = null; // whose history it shows
+  let connected = null; // whose account it's connected to
   let arrived = false; // whether this account's history has been on show
-  let historyLoads = 0; // to tell the latest load from earlier ones that took longer
-  let found = new Map(); // what the account has about the solutions found for each day, for the months loaded so far
-  let months = new Map(); // 'loading', 'loaded', or 'failed' for each of those months
-  let monthsUploaded = 0; // how many solves had been sent to the account when they were asked for
-  let uploaded = 0; // how many solves had been sent to the account when the history was last asked for
   let keyShown = false;
 
   // This doesn't open the dialog itself.
@@ -70,71 +64,38 @@ function createCalendar(state, motion) {
     showKey(false);
     host = nextHost;
     month = firstMonth;
-    if (!arrived) historyProblem = false; // It's asked for again.
     $(host.parent).append($('calendar'));
     $('history-month').replaceChildren(); // The days start over, without anything the other dialog did to them.
+    SavedHistory.loadResults();
+    loadMonths();
     draw();
-    load();
   }
 
   // --- Loading ------------------------------------------------------------------------
-  function load() {
-    loadHistory();
-    loadMonth();
-  }
-
-  async function loadHistory() {
-    const { user } = Account;
-    if (!user) return;
-    const thisLoad = ++historyLoads;
-    uploaded = Account.uploaded;
-    let results = null;
-    try {
-      results = await Account.results();
-    } catch (error) {
-      console.warn('Couldn’t load history:', error);
-    }
-    if (thisLoad !== historyLoads || Account.user?.uid !== user.uid) return;
-    historyProblem = !results;
-    history = results ?? history;
-    host.onHistory?.();
-    draw();
-  }
-
-  // The solutions for each day of the month on show. They're saved by day, so there's no asking
-  // for them all at once. A month is only asked for again after solves were sent, or if it didn't work.
-  async function loadMonth() {
-    const { user } = Account;
-    if (!user) return;
-    if (monthsUploaded !== Account.uploaded) months = new Map();
-    monthsUploaded = Account.uploaded;
-    const round = months;
+  // The month on show, even if it's here already, since it may have solves from another device by now. The ones on
+  // either side only if they aren't here, so that they usually are by the time the player turns to them.
+  async function loadMonths() {
     const asked = month;
-    if (['loading', 'loaded'].includes(round.get(asked))) return;
-    round.set(asked, 'loading');
-    const dayKeys = Dates.daysOf(asked);
-    let loaded = null;
-    try {
-      loaded = await Promise.all(dayKeys.map(Account.solutions));
-    } catch (error) {
-      console.warn('Couldn’t load the calendar:', error);
+    await SavedHistory.loadMonth(asked);
+    if (asked !== month || !$(host.dialog).open || SavedHistory.hasFailed(asked)) return;
+    for (const next of [(asked + 1) % 12, (asked + 11) % 12]) {
+      if (!SavedHistory.hasMonth(next)) SavedHistory.loadMonth(next);
     }
-    if (round !== months || Account.user?.uid !== user.uid) return;
-    round.set(asked, loaded ? 'loaded' : 'failed');
-    loaded?.forEach((records, i) => found.set(dayKeys[i], records));
-    draw();
   }
 
   // Whether the days are blank for now.
-  const isWaiting = () => Boolean(host.needsAccount) && Account.isSignedIn && !arrived && !historyProblem;
+  const isWaiting = () => (
+    Boolean(host.needsAccount) && SavedHistory.isThere && !arrived && !SavedHistory.resultsProblem);
   // Without a connection from the start, it isn't known who's signed in, but the last time it was someone.
   const isUnreachable = () => Account.state === 'failed' && Store.signedOut === false;
-  const hasProblem = () => historyProblem || months.get(month) === 'failed' || isUnreachable();
+  const hasProblem = () => SavedHistory.resultsProblem || isUnreachable()
+    || (Boolean(Account.user) && SavedHistory.hasFailed(month));
 
   // --- Drawing ------------------------------------------------------------------------
   function lookOf(dayKey) {
     if (!arrived) return Records.lookOfDay(Records.onDay(Store.solves, dayKey), false);
-    return Records.lookOfDay(found.get(dayKey) ?? [], Records.onDay(history, dayKey).length > 0);
+    const hasResult = Records.onDay(SavedHistory.results, dayKey).length > 0;
+    return Records.lookOfDay(SavedHistory.solutionsFor(dayKey) ?? [], hasResult);
   }
   function noteNow() {
     if (isWaiting()) return 'Loading your history…';
@@ -145,9 +106,9 @@ function createCalendar(state, motion) {
   function draw() {
     if (!host) return;
     // If it's still on show, it's about to close, and shouldn't change on its way out.
-    if (host.needsAccount && !Account.isSignedIn) return;
+    if (host.needsAccount && !SavedHistory.isThere) return;
     // Everything comes in at once, so it waits for the days too, even if they turn out not to load.
-    if (!arrived && Account.user && history && ['loaded', 'failed'].includes(months.get(month))) {
+    if (!arrived && SavedHistory.results && (SavedHistory.hasMonth(month) || SavedHistory.hasFailed(month))) {
       arrived = true;
       motion.reveal($(host.dialog), draw);
       return;
@@ -182,10 +143,9 @@ function createCalendar(state, motion) {
       month = nextMonth;
       draw();
     });
-    loadMonth();
+    loadMonths();
   }
-  const monthOf = (dayKey) => Dates.monthAndDay(dayKey).month;
-  const monthOfToday = () => monthOf(Dates.dayOf(Dates.today()));
+  const monthOfToday = () => Dates.monthAndDay(Dates.dayOf(Dates.today())).month;
   // Goes the shorter way around the year.
   function goToToday() {
     const next = monthOfToday();
@@ -205,20 +165,15 @@ function createCalendar(state, motion) {
     if (!$('key-open').contains(target) && !$('month-key').contains(target)) showKey(false);
   }
 
-  Account.onChange(() => {
-    const isOpen = host && $(host.dialog).open;
-    const nextUid = Account.user?.uid ?? null;
-    if (nextUid !== uid) {
-      uid = nextUid;
-      history = null;
-      historyProblem = false;
+  SavedHistory.onChange(() => {
+    if (SavedHistory.uid !== uid) {
+      uid = SavedHistory.uid;
       arrived = false;
-      found = new Map();
-      months = new Map();
-      if (isOpen) load();
-    } else if (isOpen && Account.uploaded !== uploaded) {
-      load(); // A solve that was still being sent has arrived.
     }
+    const isNew = (Account.user?.uid ?? null) !== connected;
+    connected = Account.user?.uid ?? null;
+    if (isNew && host && $(host.dialog).open) loadMonths();
+    host?.onHistory?.();
     draw();
   });
 
@@ -240,10 +195,6 @@ function createCalendar(state, motion) {
   return {
     open, draw,
     closeKey: () => showKey(false),
-    // What the account has about a day's solutions, or null if its month hasn't loaded.
-    solutionsFor: (dayKey) => (months.get(monthOf(dayKey)) === 'loaded' ? found.get(dayKey) : null),
-    setSolutions: (dayKey, records) => found.set(dayKey, records),
-    get history() { return history; },
     get hasArrived() { return arrived; },
     get isWaiting() { return isWaiting(); },
     get hasProblem() { return hasProblem(); },
