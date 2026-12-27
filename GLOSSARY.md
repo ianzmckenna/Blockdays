@@ -138,11 +138,12 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Help** | The How To Play dialog. | `#help`, `seenHelp` | "How To Play", "How to play" |
-| **Example** | The board picture of January 1's solution #001, or of July 1 on January 1. | `#example`, `#example-board`, `drawExample` | — |
-| **Example calendar** | The empty board under the example's pieces, with every month and day. | `#example-calendar` | — |
+| **Example** | The picture at the top: a solved January 1, or July 1 on January 1, with the red piece being dragged into place. | `#example`, `drawExample` | — |
+| **Example board** | The board picture in it. January 1's is solution #001. | `#example-board` | — |
+| **Example calendar** | The empty board under the example's pieces, with every month and day. | `#example-calendar` | "The calendar" |
 | **Pointer** | The arrow that drags the red piece in, or a finger on touchscreens. | `.pointer` | `.cursor`, `.finger` |
-| **Turns** | The pictures of the tools, with their keys. | `.turns` | — |
-| **Shortcuts** | The rest of the keyboard keys. Touchscreens don't show any. | `.shortcuts` | `#keys` (all the keys, for screen readers) |
+| **Turns** | The pictures of the tools under Rotate, Flip and Hint, with their keys. | `.turns` | "Pictures of the buttons" |
+| **Shortcuts** | The rest of the keyboard keys: Pick a piece, Lift, Move, Place and Reset. Touchscreens don't show any keys. | `.shortcuts` | `.keys`, `#keys` (all the keys, for screen readers) |
 
 ### Results
 
@@ -189,13 +190,13 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Calendar** | The days of one month, with the pager and the key. | `#calendar`, `createCalendar` | `history-` in most of its ids |
-| **Pager** | The month's name, with an arrow on either side. | `.pager`, `#history-back`, `#history-next` | `.month-title`, `#history-name`, `turnMonth` |
+| **Pager** | The month's name, with an arrow on either side. | `.pager`, `#history-back`, `#history-next` | `.month-title`, `#history-name`, `turnMonth`, `turnTo` |
 | **Month** | The grid of days. | `.month`, `#history-month`, `drawMonth` | `grid` |
 | **Day**, or **day cell** | One day in the grid. | `#history-month button` | "day buttons", "the cell", "calendar page" |
 | **Today** | The day with its number in a circle. | `.today`, `Dates.today` | "today's circle" |
 | **Playing** | The day with a border, whose puzzle is open. | `.playing` | "the day being played" |
-| **Today button** | Goes to today's month. It's only there in other months. | `#go-today`, `goToToday` | — |
-| **Key** | The bubble that explains today, playing and the days' looks. | `#month-key`, `showKey` | `#month-looks`, "bubble" |
+| **Today button** | Goes to today's month. It's only there in other months. | `#go-today`, `goToToday` | "Go to today" |
+| **Key** | The bubble that explains today, playing and the days' looks. | `#month-key`, `showKey` | `#month-looks`, `.mark` (today and playing), "bubble" |
 | **Key button** | The question mark that opens it. | `#key-open` | "question mark" |
 | **Note** | The line under the days. | `#history-note` | — |
 | **Wave** | The shimmer over the days and stats while they load. | `wave`, `.loading` | `isWaiting`, "blank" |
@@ -205,7 +206,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Day page** | Everything about the picked day. | `#history-day`, `.on-day`, `openDay` | "the day's page", "A day in the profile", `turnPage` |
-| **Picked day** | The day it's about. | `historyDay` | `.current`, "the day that was open" |
+| **Picked day** | The day it's about. In the calendar, it looks like the others. | `historyDay` | `.current`, "the day that was open" |
 | **Back button** | Goes back to profile main. | `#day-back` | — |
 | **Day rows** | Best time (no hints) and Found for this date. | `#day-best`, `#day-found` | `.results-rows` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
@@ -256,7 +257,7 @@ Say which one you mean.
 | Word | Meanings |
 | --- | --- |
 | **Board** | The 3D board; a board picture (`.board`); a solution saved as text (`board` in account.js) |
-| **Calendar** | The month of days in the profile and library; the puzzle's board, in puzzle.js, shapes.js and the help |
+| **Calendar** | The month of days in the profile and library (`#calendar`); the puzzle's board, in puzzle.js, shapes.js and the help (`#example-calendar`) |
 | **Cell** | A day in the calendar; a square of the board; one block of a piece |
 | **Current** | The picked day in the calendar, and the dot of the solution on show (both `.current`); the streak that's still going ("Current streak") |
 | **Day** | A day in any year; a day's button in the calendar; a game for one date (`Store.day`) |
