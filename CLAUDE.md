@@ -1,1 +1,1 @@
-Always deliver detailed mockups and screenshots when making visual changes to the repository.
+When a visual change involves UI/UX a decision, use Claude Design to show me multiple detailed mockups to choose from before implementing. For every visual change, including small ones, include screenshots of the result.
