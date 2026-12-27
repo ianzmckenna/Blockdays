@@ -109,12 +109,11 @@
     state.day = date.getDate();
     moves.begin(game);
 
-    const dayOfYear = Math.round((date - new Date(date.getFullYear(), 0, 1)) / 864e5) + 1;
     view.setDate({ month: state.month, day: state.day });
     const long = date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     $('date').textContent = long;
     $('splash-date').textContent = long;
-    $('splash-number').textContent = `No. ${dayOfYear}`;
+    $('splash-number').textContent = `No. ${Store.numberFor(state.key)}`;
     $('play').textContent = state.game.done ? 'See Puzzle' : state.game.order.length ? 'Continue' : 'Play';
     timer.tick();
   }

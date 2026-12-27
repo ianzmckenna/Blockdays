@@ -52,6 +52,16 @@ test('shift moves over the ends of months and years, and the changes of the cloc
   assert.equal(Store.shift('2026-11-01', 1), '2026-11-02');
 });
 
+test('puzzles are numbered the same in any year, with February 29 last', () => {
+  const Store = openStore();
+  const numbers = (year) => ['01-01', '02-28', '03-01', '07-04', '12-31'].map((day) => Store.numberFor(`${year}-${day}`));
+  assert.deepEqual(numbers(2026), [1, 59, 60, 185, 365]);
+  assert.deepEqual(numbers(2024), numbers(2026));
+  assert.equal(Store.numberFor('2024-02-29'), 366);
+  const all = Array.from({ length: 366 }, (_, i) => Store.numberFor(Store.shift('2024-01-01', i)));
+  assert.equal(new Set(all).size, 366);
+});
+
 test('a solved puzzle is kept when the page is opened again', () => {
   openStore().setDay('2026-12-22', solved);
   assert.deepEqual(reopenStore().day('2026-12-22'), solved);
