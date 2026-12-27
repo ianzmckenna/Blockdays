@@ -10,7 +10,7 @@ Signing in doesn't work from a file, so to use accounts, serve the `public` fold
 npx http-server public -c-1
 ```
 
-Add `?date=2026-07-04` to the address to open a past date. Unfinished puzzles are saved in the browser, and so are solves, except [while signed out](#accounts).
+Add `?date=2026-07-04` to the address to open a past date. Solves are saved in the browser, except [while signed out](#accounts). Unfinished puzzles aren't saved: they last until another date is opened, or the page is refreshed or closed.
 
 Every solution for a date has a number, such as #047, which the results and the shared text show. The numbers come from the order of `listSolutions` in [public/js/puzzle.js](public/js/puzzle.js), so changing that order, or the order of the pieces, would change numbers that players have already shared. A test checks for that.
 
@@ -41,13 +41,13 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 - Each solution has the date it was solved on the player's device, which decides the badge.
 - Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or times.
 - Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`.
-- Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account. Unfinished puzzles stay in the browser.
+- Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account.
 - When players share a browser, each solve only goes to the account it was made with, or else to the first one that signs in.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
 ## Tests
 
-The tests cover the puzzle, the rules, saved progress, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
+The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 22 or newer, and nothing else installed:
 
 ```sh
 npm test
@@ -64,7 +64,7 @@ npm test
 - [public/js/motion.js](public/js/motion.js) - when and how the pieces move. The constants at the top change the feel.
 - [public/js/resetKey.js](public/js/resetKey.js) - the Reset Game key.
 - [public/js/settings.js](public/js/settings.js) - the player's settings. It loads first, so the page never appears in the wrong colors.
-- [public/js/store.js](public/js/store.js) - saved progress, streaks, and found solutions.
+- [public/js/store.js](public/js/store.js) - saved solves, streaks, and found solutions.
 - [public/js/account.js](public/js/account.js) - Google sign-in, and saving to and reading from the account.
 - [public/js/game.js](public/js/game.js) - starts the game and connects its parts. It has the state they share, the timer, and going between the opening screen and a puzzle.
 - [public/js/rules.js](public/js/rules.js) - where pieces can go, and what a hint does.

@@ -39,7 +39,7 @@
     key: '', // the date being played, such as '2026-12-22'
     month: 0, // from 0 to 11
     day: 1,
-    game: null, // { pieces: [{ o, at }], order, elapsed, hints, done, first }, as saved in Store
+    game: null, // { pieces: [{ o, at }], order, elapsed, hints, done, first }, as saved in Store once it's solved
     playing: false, // or on the opening screen
     selected: -1,
     drag: null, // a piece being dragged with a pointer: see input.js
@@ -65,15 +65,12 @@
   };
   setInterval(timer.tick, 250);
   document.addEventListener('visibilitychange', () => {
-    // Count up to the moment of leaving, and nothing while away.
-    timer.restart();
-    if (document.hidden && state.playing) moves.saveTime();
+    timer.restart(); // Count nothing while away.
     if (!document.hidden) {
       followTabs();
       catchUp();
     }
   });
-  addEventListener('pagehide', () => { if (state.playing) moves.saveTime(); });
   addEventListener('storage', () => followTabs()); // Another tab saved something.
 
   // --- Parts --------------------------------------------------------------------------------------
@@ -94,15 +91,23 @@
   let isDaily = false; // whether the puzzle was today's when it was opened
   const isOutdated = () => isDaily && state.key !== Store.today();
 
+  // The puzzle as it's open now, or else as it was last solved, or else a new one. Unfinished puzzles aren't saved,
+  // so they're gone once another date is opened.
+  function gameFor(key) {
+    if (state.game && key === state.key && !moves.isBehind()) return state.game;
+    const saved = Store.day(key);
+    return saved?.done ? structuredClone(saved) : { ...Rules.blank(), first: saved?.first };
+  }
+
   function load(nextKey) {
-    if (state.playing) moves.saveTime();
     Store.refresh();
+    const game = gameFor(nextKey);
     state.key = nextKey;
     isDaily = state.key === Store.today();
     const date = Store.dateFor(state.key);
     state.month = date.getMonth();
     state.day = date.getDate();
-    moves.begin(structuredClone(Store.day(state.key) ?? Rules.blank()));
+    moves.begin(game);
 
     const dayOfYear = Math.round((date - new Date(date.getFullYear(), 0, 1)) / 864e5) + 1;
     view.setDate({ month: state.month, day: state.day });
@@ -133,7 +138,7 @@
     }
   }
 
-  // Returns to the opening screen. The puzzle is saved, to continue from there, or from the library once it's a new day.
+  // Returns to the opening screen. The puzzle stays open, to continue from there, unless it's a new day.
   function goBack() {
     timer.tick();
     load(isOutdated() ? Store.today() : state.key);
@@ -144,10 +149,9 @@
     $('play').focus({ preventScroll: true });
   }
 
-  // Goes on from where another tab got to with the same puzzle, unless a piece is being held here.
+  // Shows the solve if another tab has solved the same puzzle, unless it's been started here too.
   function followTabs() {
     if (state.drag || state.carried || !moves.isBehind()) return;
-    if ($('results').open) dialogs.close(); // They're about the board from before.
     load(state.key);
     if (!state.playing) return;
     moves.frameBoard();
