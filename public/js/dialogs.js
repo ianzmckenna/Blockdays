@@ -37,6 +37,11 @@ function createDialogs(state, timer) {
     });
   }
 
+  // All of the calendar's text, since the board can show up before the pieces that cover it.
+  for (const { x, label } of Puzzle.squares) {
+    Page.add($('example-calendar'), 'span', '', label).style.gridColumn = x + 4; // The next row starts where this goes back to 1.
+  }
+
   // --- Settings -------------------------------------------------------------------------------------
   const settingInputs = document.querySelectorAll('#settings input');
   function drawSettings() {
