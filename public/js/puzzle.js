@@ -200,10 +200,13 @@ const Puzzle = (() => {
     });
   }
 
-  // Solution #001 for January 1, for the opening screen and the help. Written out because listing them all takes a while.
+  // Solution #001 for January 1, for the help. Written out because listing them all takes a while.
   const JANUARY_1 = '.11666221667.211577223357400355740035444003';
+  // Leaves out June 31, for the opening screen, so it doesn't give any date away.
+  // No solution for a real date has more than three of its pieces in the same places.
+  const JUNE_31 = '00066.000667333367735222745521274511144451.';
 
-  return { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions, listSolutions, locate, JANUARY_1 };
+  return { MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered, dateSquares, solve, countSolutions, listSolutions, locate, JANUARY_1, JUNE_31 };
 })();
 
 if (typeof module !== 'undefined') module.exports = Puzzle;
