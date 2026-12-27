@@ -9,9 +9,9 @@
   const parts = [
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Dates, () => Store,
-    () => Account, () => Rules, () => Page, () => Board, () => Records, () => createDialogs, () => createResults,
-    () => createCalendar, () => createLibrary, () => createProfileMotion, () => createProfile, () => createMoves,
-    () => createInput,
+    () => Account, () => SavedHistory, () => Rules, () => Page, () => Board, () => Records, () => createDialogs,
+    () => createResults, () => createCalendar, () => createLibrary, () => createProfileMotion, () => createProfile,
+    () => createMoves, () => createInput,
   ];
   try {
     parts.forEach((part) => part());
