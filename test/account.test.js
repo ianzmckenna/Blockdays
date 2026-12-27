@@ -711,3 +711,85 @@ test('the calendar’s key opens and closes, without closing the profile', async
   await openCalendar(page);
   assert.equal($('month-key').hidden, true);
 });
+
+// --- The library ------------------------------------------------------------------------
+const openLibrary = async (page) => {
+  page.library.open();
+  await settle();
+};
+const isUnsolved = (page) => page.$('history-month').children.every((day) => !day.className);
+
+test('the library has the same days as the profile, but picking one plays it', async () => {
+  const page = await openSignedIn(LIBRARY_DAY);
+  await page.play(0);
+  await openLibrary(page);
+  assert.equal(looks(page, 20), 'beaten hintless');
+  assert.equal(page.$('key-open').hidden, false);
+  assert.match(page.$('history-note').textContent, /play/);
+  page.$('history-month').children[19].click();
+  assert.deepEqual(page.played, [LIBRARY_DAY]);
+  assert.equal(page.$('library').open, false);
+  assert.equal(page.$('profile').open, false);
+
+  // The same day in the profile opens its page, and doesn't look picked in the library afterwards.
+  await openDay(page, LIBRARY_DAY.slice(5));
+  assert.equal(page.$('day-name').textContent, 'December 20');
+  assert.equal(page.$('profile').open, true);
+  assert.equal(page.played.length, 1);
+  await openLibrary(page);
+  assert.equal(looks(page, 20), 'beaten hintless');
+  assert.ok(!page.$('history-month').children[19].ariaPressed);
+});
+
+test('while signed out, every day in the library looks unsolved, and can be played', async () => {
+  const page = await openPage({ date: TODAY });
+  await page.play(0);
+  await openLibrary(page);
+  assert.ok(isUnsolved(page));
+  page.$('history-back').click();
+  assert.equal(page.$('history-name').textContent, 'November');
+  page.$('history-month').children[2].click();
+  assert.deepEqual(page.played, ['2026-11-03']);
+});
+
+test('signing out while the library is open makes its days look unsolved', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  await openLibrary(page);
+  assert.ok(!isUnsolved(page));
+  await page.server.signIn(null);
+  assert.ok(isUnsolved(page));
+  assert.equal(page.$('library').open, true);
+  await page.server.signIn('ann');
+  assert.equal(looks(page, 22), 'beaten hintless on-time starred');
+});
+
+test('the library looks like it does while signed out until its days have loaded, or if they can’t be', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  let release;
+  page.server.hold = new Promise((resolve) => { release = resolve; });
+  const guest = await openPage({ date: TODAY });
+  await openLibrary(guest);
+  await openLibrary(page);
+  const lookOf = ({ $ }) => [$('history-month').className, $('history-month').inert, $('key-open').hidden, $('history-note').textContent,
+    $('history-month').children.map((day) => day.ariaLabel)];
+  assert.ok(isUnsolved(page));
+  assert.deepEqual(lookOf(page), lookOf(guest));
+  page.$('history-month').children[20].click();
+  assert.deepEqual(page.played, ['2026-12-21']);
+
+  await openLibrary(page);
+  page.server.online = false;
+  release();
+  await settle();
+  assert.ok(isUnsolved(page));
+  assert.match(page.$('history-note').textContent, /couldn’t be loaded/);
+  page.$('history-month').children[19].click();
+  assert.deepEqual(page.played, ['2026-12-21', LIBRARY_DAY]);
+
+  page.server.online = true;
+  await openLibrary(page);
+  assert.equal(looks(page, 22), 'beaten hintless on-time starred');
+  assert.match(page.$('history-note').textContent, /^Pick a day/);
+});

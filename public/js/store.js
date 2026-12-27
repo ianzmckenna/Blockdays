@@ -112,13 +112,6 @@ const Store = (() => {
     return `${year}-${dayKey}`;
   }
 
-  // 'solved', 'started', or '' for a day such as '12-22', counting every year.
-  function progress(dayKey) {
-    const games = Object.entries(allDays()).filter(([key]) => key.slice(5) === dayKey).map(([, day]) => day);
-    if (games.some((day) => day.first)) return 'solved';
-    return games.some((day) => day.order.length) ? 'started' : '';
-  }
-
   // `onTime` is the set of dates solved on the day itself. Others don't count.
   function streaks(onTime) {
     let longest = 0;
@@ -168,7 +161,7 @@ const Store = (() => {
   }
 
   return {
-    keyFor, dateFor, today, shift, lastDate, progress, streaks, addSolution, queue, unqueue, pending, setDay, setSignedOut, refresh,
+    keyFor, dateFor, today, shift, lastDate, streaks, addSolution, queue, unqueue, pending, setDay, setSignedOut, refresh,
     day: (key) => visit.days[key] ?? data.days[key],
     foundCount: (key) => allFound(key.slice(5)).length,
     get signedOut() { return data.signedOut; },

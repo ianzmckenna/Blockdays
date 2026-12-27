@@ -34,7 +34,7 @@ Add `?intro` to the address, on your own computer, for controls over the camera,
 
 ## Accounts
 
-The person icon opens the profile: stats, and a calendar of past solves, with the solutions found for each day. While signed out, it opens a page to sign in with Google instead. In the calendar, which has a key under its question mark, solved days are pale yellow, or bright yellow if a solution had no hints. Tabs on top mean one was found on the day itself, and a star means a single solution was both. Each solution has a badge with the same looks, which is empty if it was found on another day with hints. The bars icon opens the statistics, which are only a placeholder for now with a button to the profile, or the same sign-in page while signed out. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
+The person icon opens the profile: stats, and a calendar of past solves, with the solutions found for each day. The library has the same calendar, but picking a day there plays its puzzle. While signed out, or until the account's history has loaded, all of the library's days look unsolved. While signed out, the person icon opens a page to sign in with Google instead. In the calendar, which has a key under its question mark, solved days are pale yellow, or bright yellow if a solution had no hints. Tabs on top mean one was found on the day itself, and a star means a single solution was both. Each solution has a badge with the same looks, which is empty if it was found on another day with hints. The bars icon opens the statistics, which are only a placeholder for now with a button to the profile, or the same sign-in page while signed out. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
 
 - The first solve without hints of a puzzle on its own day is saved with its time, even after one with hints. Solves of past dates and repeat solves only count as solutions found.
 - A solution first found with hints stays marked that way, even if it's found again without any.
@@ -73,9 +73,9 @@ npm test
 - [public/js/board.js](public/js/board.js) - flat pictures of a solved board, for the results, the profile, and the help.
 - [public/js/dialogs.js](public/js/dialogs.js) - opening and closing dialogs, the help, and the settings.
 - [public/js/results.js](public/js/results.js) - the results of a solved puzzle, and sharing them.
-- [public/js/calendars.js](public/js/calendars.js) - the month of days, and the library.
-- [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the history of past solves, and the statistics.
-- [public/js/profileMotion.js](public/js/profileMotion.js) - how the profile moves once it has loaded, when a day or the calendar's key opens and closes, and between months.
+- [public/js/calendars.js](public/js/calendars.js) - the calendar that the profile and the library share, and the library.
+- [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the profile with the solutions for each day, and the statistics.
+- [public/js/profileMotion.js](public/js/profileMotion.js) - how the profile and the calendar move once they've loaded, when a day or the calendar's key opens and closes, and between months.
 - [public/js/page.js](public/js/page.js) - small helpers for adding to the page and wording times.
 - [test](test) - the automated tests.
 - [testing](testing) - the stand-ins for the page and the account that the tests use, so they never reach a real one.

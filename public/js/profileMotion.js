@@ -1,5 +1,5 @@
-// How the profile moves: a day of the calendar grows into its page and back, the days turn around once they've loaded
-// and into those of another month, and the key pops out of its arrow.
+// How the profile and the calendar move: a day of the calendar grows into its page in the profile and back, the days turn
+// around once they've loaded and into those of another month, and the key pops out of its arrow.
 // With reduced motion, everything changes at once instead.
 function createProfileMotion() {
   const { $, add } = Page;
@@ -126,42 +126,44 @@ function createProfileMotion() {
     { top: `${grid.offsetTop}px`, left: `${grid.offsetLeft}px`, width: `${grid.offsetWidth}px` });
 
   // --- Once the history has loaded ------------------------------------------------------------
-  // The blank days turn around in the direction of the wave that was passing over them, and the stats come up.
-  function reveal(change) {
+  // The days turn around, in the direction of the wave if one was passing over them. In the profile, the stats come up.
+  // `dialog` is the one that the calendar is in.
+  function reveal(dialog, change) {
     // Turning to a month that's already there can be what it was waiting for. Then turnMonth moves the days.
     if (isTurning) {
       change();
       return;
     }
     month.stop();
-    const dialog = $('profile');
     // If it's there before the dialog is, it looks like it always was.
     if (Settings.calm || !dialog.open || dialog.getAnimations().some(({ animationName }) => animationName === 'rise')) {
       change();
       return;
     }
     const grid = $('history-month');
-    const stats = $('history-stats');
-    const colorsIn = (list) => [...list.children].map((element) => getComputedStyle(element).backgroundColor);
+    const statsNow = () => [...dialog.querySelectorAll('.stat-cards > div')];
+    const colorsOf = (elements) => elements.map((element) => getComputedStyle(element).backgroundColor);
+    const wasBlank = grid.classList.contains('loading');
     const oldGrid = grid.cloneNode(true);
-    const dayColors = colorsIn(grid);
-    const statColors = colorsIn(stats);
+    const dayColors = colorsOf([...grid.children]);
+    const statColors = colorsOf(statsNow());
     change();
     placeOver(oldGrid, grid);
 
     month.play((move, after) => {
       // The wave stops where it is.
-      [...oldGrid.children].forEach((day, i) => Object.assign(day.style, { animation: 'none', background: dayColors[i] }));
+      if (wasBlank) [...oldGrid.children].forEach((day, i) => Object.assign(day.style, { animation: 'none', background: dayColors[i] }));
       addOld(after, oldGrid, grid, 'old-month');
       turnDays(move, oldGrid, grid, 1, (i) => ((i % 7) + Math.floor(i / 7)) * 24);
-      const newColors = colorsIn(stats);
-      [...stats.children].forEach((stat, i) => {
+      const stats = statsNow();
+      const newColors = colorsOf(stats);
+      stats.forEach((stat, i) => {
         move(stat, { backgroundColor: [statColors[i], newColors[i]] }, 200, { easing: 'linear' });
         for (const part of stat.children) {
           move(part, { opacity: [0, 1], transform: ['translateY(9px)', 'none'] }, 260, { delay: i * 45, easing: EASE_OUT });
         }
       });
-      for (const id of ['key-open', 'history-note']) move($(id), { opacity: [0, 1] }, 240, { easing: 'linear' });
+      if (wasBlank) for (const id of ['key-open', 'history-note']) move($(id), { opacity: [0, 1] }, 240, { easing: 'linear' });
     });
   }
 

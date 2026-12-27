@@ -126,7 +126,7 @@ async function openPage({ date, before }) {
     Date, structuredClone, setTimeout: (run, delay) => timers.push({ run, delay }), clearTimeout: (id) => { if (id) timers[id - 1].isCleared = true; },
   });
   run(context, SCRIPTS);
-  const page = vm.runInContext('({ Puzzle, Store, Account, Rules, createProfile, createResults, createMoves })', context);
+  const page = vm.runInContext('({ Puzzle, Store, Account, Rules, createProfileMotion, createCalendar, createProfile, createLibrary, createResults, createMoves })', context);
   await fire('load');
 
   const $ = document.getElementById;
@@ -134,7 +134,11 @@ async function openPage({ date, before }) {
   const [, month, day] = date.split('-').map(Number);
   const state = { key: date, month: month - 1, day, game: page.Rules.blank(), playing: true, selected: -1, drag: null, carried: null };
   const dialogs = { open: (id) => { for (const other of DIALOGS) $(other).open = other === id; } };
-  const profile = page.createProfile(state, dialogs);
+  const motion = page.createProfileMotion();
+  const calendar = page.createCalendar(motion);
+  const profile = page.createProfile(state, dialogs, calendar, motion);
+  const played = []; // the dates picked in the library
+  const library = page.createLibrary(state, dialogs, calendar, (key) => played.push(key));
   const results = page.createResults(state, dialogs, profile);
   const view = { sync() {}, showGhost() {}, setView: () => 0 };
   const moves = page.createMoves(state, view, { tick() {}, restart() {} }, () => {});
@@ -151,7 +155,7 @@ async function openPage({ date, before }) {
     });
     await settle();
   }
-  return { ...page, $, document, server, storages, timers, fire, state, moves, profile, results, play };
+  return { ...page, $, document, server, storages, timers, fire, state, moves, profile, library, played, results, play };
 }
 
 // Opens the whole game, with game.js, but without the 3D scene or accounts, in a tab of its own.
