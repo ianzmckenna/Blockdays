@@ -20,7 +20,8 @@ service cloud.firestore {
       return value is string && value.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
     }
 
-    // A real date that has begun somewhere in the world. Clocks are at most 14 hours ahead of UTC.
+    // A real date that has begun somewhere in the world. Time zones are at most 14 hours ahead of UTC,
+    // and the 15th hour allows for a device clock that runs fast.
     // Solves can arrive long after their date, since they wait while there's no connection.
     function isPastDate(value) {
       let month = int(value[5:7]);
@@ -29,7 +30,7 @@ service cloud.firestore {
       return isDateKey(value)
         && date.month() == month
         && date.day() == day
-        && date <= request.time + duration.value(14, 'h');
+        && date <= request.time + duration.value(15, 'h');
     }
 
     // Up to a week, in ms.
