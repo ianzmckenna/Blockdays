@@ -283,7 +283,6 @@ footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); poin
   transition: --hint-shown 0.35s, visibility 0.35s, background-color 0.15s, transform 0.1s;
 }
 .no-hints .hint { --hint-shown: 0; visibility: hidden; }
-.no-hints .about-hints { display: none; }
 .tool svg {
   width: 57.5%;
   height: 57.5%;
@@ -293,7 +292,7 @@ footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); poin
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#flip-sideways svg, #flip-over svg { width: 62.5%; height: 62.5%; }
+#flip-sideways svg, #flip-over svg, .turns :last-child > .tool svg { width: 62.5%; height: 62.5%; }
 .tool:active:not(:disabled) { transform: scale(0.93); }
 .tool:disabled { border-color: var(--tool-off-line); color: var(--tool-off); pointer-events: none; } /* Safari could still zoom on a disabled button. */
 @media (hover: hover) {
@@ -386,21 +385,7 @@ dialog .close { position: absolute; top: 12px; right: 12px; }
 dialog h2:focus { outline: none; }
 dialog h2 { margin: 0 0 16px; padding: 0 32px; font: 700 34px/1.1 var(--display); text-align: center; text-wrap: balance; }
 .lead { margin: 0 0 14px; font-size: 18px; line-height: 1.35; }
-dialog ul { margin: 0 0 18px; padding-left: 20px; }
-dialog li { margin: 5px 0; }
 .caption { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
-kbd {
-  display: inline-block;
-  min-width: 21px;
-  padding: 0 5px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  font: 12px/19px var(--body);
-  text-align: center;
-}
-.keyboard { line-height: 1.9; }
-.keyboard span { white-space: nowrap; }
-@media (hover: none) { .keyboard { display: none; } }
 
 /* A picture of a solved board: see board.js, which sets where each tile goes, in squares. */
 .board { --cell: 26px; position: relative; flex: none; width: calc(7 * var(--cell)); height: calc(7 * var(--cell)); }
@@ -417,10 +402,90 @@ kbd {
 .board .date-tile {
   background-image: url('pieces/date.png');
   color: #fff;
-  font: calc(0.4 * var(--cell))/var(--cell) var(--label);
+  font: calc(0.35 * var(--cell))/var(--cell) var(--label);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* The help. Its picture is drawn with 100 units to a square. */
+#example {
+  --cell: 28px;
+  position: relative;
+  width: calc(7 * var(--cell));
+  margin: calc(16px + 0.4 * var(--cell)) auto calc(14px + 2 * var(--cell)); /* room for the frame, and for the piece under it */
+}
+#example svg { position: absolute; inset: 0; overflow: visible; }
+#example-board { --cell: inherit; }
+.calendar { --frame: #f2f2f2; --edge: #999; --groove: #b3b3b3; --square: #e6e6e6; --number: #b4b4b4; } /* close to the ones in shapes.js */
+.dark .calendar { --frame: #62646d; --edge: #3f4147; --groove: #303238; --square: #4c4e56; --number: #9496a0; }
+.calendar path { stroke-linejoin: round; }
+.calendar .frame { fill: var(--frame); stroke: var(--edge); stroke-width: 8; }
+.calendar .groove { fill: var(--groove); stroke: var(--groove); stroke-width: 28; }
+.calendar .squares { fill: var(--square); stroke: var(--square); stroke-width: 38; }
+.calendar .joints { stroke: var(--square); stroke-width: 50; }
+.calendar text { fill: var(--number); font: 30px var(--label); text-anchor: middle; }
+.pointer path { stroke-linejoin: round; }
+.pointer .cursor { fill: #121212; stroke: #fff; stroke-width: 9; }
+.pointer .finger { display: none; fill: #fff; stroke: #121212; }
+/* The red piece, which comes first, and what's holding it. They wait under the board, and drag into place over and over. */
+#example-board .piece:first-child, .pointer {
+  --shadow: none;
+  --away: calc(0.22 * var(--cell)) calc(2.62 * var(--cell));
+  z-index: 1;
+  translate: var(--away);
+  filter: var(--shadow);
+}
+#example-board .piece:first-child { --shadow: drop-shadow(calc(0.2 * var(--cell)) calc(0.26 * var(--cell)) 0 rgb(0 0 0 / 0.2)); }
+.dark #example-board .piece:first-child { --shadow: drop-shadow(calc(0.2 * var(--cell)) calc(0.26 * var(--cell)) 0 rgb(0 0 0 / 0.45)); }
+:root:not(.calm) :is(#example-board .piece:first-child, .pointer) { animation: drag-in 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+@keyframes drag-in {
+  0%, 12%, 100% { translate: var(--away); filter: var(--shadow); }
+  38%, 78% { translate: 0 0; filter: drop-shadow(0 0 0 rgb(0 0 0 / 0)); }
+}
+#help .lead { margin-bottom: 20px; text-align: center; text-wrap: balance; }
+
+/* Pictures of the buttons, with their keys under them. */
+.turns { --tool: 48px; --column: 52px; display: flex; justify-content: center; gap: 56px; }
+.turns > div { display: grid; grid-template-columns: repeat(2, var(--column)); justify-items: center; gap: 8px 14px; }
+.turns strong { order: 1; grid-column: span 2; font: 16px/1.2 var(--label); }
+.turns .tool { pointer-events: none; }
+.keys { display: flex; align-items: center; justify-content: center; gap: 3px; }
+kbd {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, var(--card));
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--soft);
+  font: 13px/1 var(--label);
+}
+kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.2;
   text-align: center;
 }
-#example { --cell: 30px; }
+.shortcuts .keys { margin-bottom: 8px; }
+.shortcuts .keys:has(+ .keys) { margin-bottom: 3px; } /* the up arrow, over the others */
+.shortcuts :nth-child(even) > .keys > kbd { padding: 0 9px; } /* Space and Enter */
+@media (max-width: 440px) { .shortcuts { justify-content: space-evenly; } } /* on two rows */
+@media (hover: none) {
+  .shortcuts, .turns .keys, .pointer .cursor { display: none; }
+  .pointer .finger { display: block; }
+  #example { --cell: 27px; margin-bottom: calc(16px + 2.44 * var(--cell)); } /* The finger reaches lower. */
+  .turns { --tool: min(54px, 14vw); --column: var(--tool); gap: min(36px, 9vw); }
+  .turns > div { gap: 9px 10px; }
+}
 
 #results-title { margin-bottom: 6px; } /* keeps the date right below it */
 .results-date { margin: 0; color: var(--muted); font-size: 17px; text-align: center; }
@@ -698,7 +763,7 @@ label.setting { cursor: pointer; }
   line-height: 1.35;
   list-style: none;
 }
-.month-key li { grid-column: span 2; display: flex; align-items: center; gap: 12px; margin: 0; }
+.month-key li { grid-column: span 2; display: flex; align-items: center; gap: 12px; }
 .month-key .mark { grid-column: auto; } /* today and the day being played, which share a row */
 .month-key span { flex: none; width: 34px; height: 34px; border-radius: 22%; }
 .month-key strong { display: block; color: var(--ink); font-family: var(--label); font-size: 15px; }

@@ -74,7 +74,7 @@
   addEventListener('storage', () => followTabs()); // Another tab saved something.
 
   // --- Parts --------------------------------------------------------------------------------------
-  const dialogs = createDialogs(timer);
+  const dialogs = createDialogs(state, timer);
   const motion = createProfileMotion();
   const calendar = createCalendar(state, motion);
   const profile = createProfile(state, dialogs, calendar, motion);

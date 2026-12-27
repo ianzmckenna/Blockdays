@@ -150,3 +150,22 @@ test('starting over in one tab leaves the solve and its results open in another'
   assert.equal(one.$('results').open, true);
   assert.equal(one.state.game.done, true);
 });
+
+// --- The help ---------------------------------------------------------------------------
+
+test('the help shows a solved January 1, except on January 1', () => {
+  const pictureOn = (date) => {
+    const game = openGame({ clock: { now: date.getTime() } });
+    game.$('play').click();
+    game.$('open-help').click();
+    const tiles = game.$('example-board').children;
+    assert.equal(tiles.filter((tile) => tile.className === 'piece').length, 8);
+    // The page has the first piece on its way in, to the bottom right.
+    const { '--x': x, '--y': y, '--width': width, '--height': height } = tiles[0].style;
+    assert.deepEqual([x, y, width, height], [4, 4, 3, 2]);
+    return tiles.filter((tile) => tile.className === 'date-tile').map((tile) => tile.textContent);
+  };
+  assert.deepEqual(pictureOn(new Date(2026, 11, 22, 8)), ['Jan', '1']);
+  assert.deepEqual(pictureOn(new Date(2027, 0, 1, 8)), ['Jul', '1']);
+  assert.deepEqual(pictureOn(new Date(2027, 6, 1, 8)), ['Jan', '1']);
+});
