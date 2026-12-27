@@ -493,7 +493,7 @@ kbd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-wi
   .turns > div { gap: 9px min(10px, 2vw); }
 }
 
-#results-title { margin-bottom: 6px; } /* keeps the date right below it */
+#results-title { margin-bottom: 4px; } /* keeps the date right below it */
 .results-date { margin: 0; color: var(--muted); font-size: 17px; text-align: center; }
 .solve { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0; }
 .solve p { margin: 0; text-align: right; }
