@@ -572,6 +572,7 @@ const looks = ({ $ }, day) => {
   const button = $('history-month').children[day - 1];
   return ['beaten', 'hintless', 'on-time', 'starred'].filter((name) => button.classList.contains(name)).join(' ');
 };
+const labelOf = ({ $ }, day) => $('history-month').children[day - 1].ariaLabel;
 const openCalendar = async (page) => {
   page.profile.open();
   await settle();
@@ -579,10 +580,10 @@ const openCalendar = async (page) => {
 const LIBRARY_DAY = '2026-12-20';
 
 for (const [name, date, solves, look, text] of [
-  ['with hints on another day', LIBRARY_DAY, [{ hints: 1 }], 'beaten', 'solved'],
-  ['without hints on another day', LIBRARY_DAY, [{}], 'beaten hintless', 'solved without hints'],
-  ['with hints on the day', TODAY, [{ hints: 1 }], 'beaten on-time', 'solved on the day'],
-  ['without hints on the day', TODAY, [{}], 'beaten hintless on-time starred', 'solved on the day without hints'],
+  ['with hints on another day', LIBRARY_DAY, [{ hints: 1 }], 'beaten', 'playing, solved'],
+  ['without hints on another day', LIBRARY_DAY, [{}], 'beaten hintless', 'playing, solved without hints'],
+  ['with hints on the day', TODAY, [{ hints: 1 }], 'beaten on-time', 'today, playing, solved on the day'],
+  ['without hints on the day', TODAY, [{}], 'beaten hintless on-time starred', 'today, playing, solved on the day without hints'],
 ]) {
   test(`a day solved ${name} looks like it in the calendar`, async () => {
     const page = await openSignedIn(date);
@@ -590,7 +591,7 @@ for (const [name, date, solves, look, text] of [
     await openCalendar(page);
     const day = Number(date.slice(8));
     assert.equal(looks(page, day), look);
-    assert.equal(page.$('history-month').children[day - 1].ariaLabel, `December ${day}, ${text}`);
+    assert.equal(labelOf(page, day), `December ${day}, ${text}`);
     assert.equal(looks(page, 5), '');
   });
 }
@@ -610,7 +611,7 @@ test('turning to another month shows its days, and back again', async () => {
   assert.equal(page.$('history-month').children.length, 31);
   assert.equal(looks(page, 3), '');
   assert.equal(looks(page, 22), 'beaten hintless on-time starred');
-  assert.equal(page.$('history-month').children[21].ariaLabel, 'December 22, solved on the day without hints');
+  assert.equal(labelOf(page, 22), 'December 22, today, playing, solved on the day without hints');
 });
 
 test('only one solution that was both gets a star, not two that were one each', async () => {
@@ -620,7 +621,7 @@ test('only one solution that was both gets a star, not two that were one each', 
   await page.play(1);
   await openCalendar(page);
   assert.equal(looks(page, 22), 'beaten hintless on-time');
-  assert.equal(page.$('history-month').children[21].ariaLabel, 'December 22, solved on the day, and without hints');
+  assert.equal(labelOf(page, 22), 'December 22, playing, solved on the day, and without hints');
 });
 
 test('an old result without a solution gets a star', async () => {
@@ -684,6 +685,63 @@ test('one account’s calendar isn’t shown to the next', async () => {
   assert.equal(looks(page, 22), '');
 });
 
+// The days of the month on show that are marked as 'today' or as 'playing'.
+const marked = ({ $ }, mark) => $('history-month').children.filter((day) => day.classList.contains(mark)).map((day) => day.dataset.day);
+
+test('the calendar marks today and the day being played, whether or not they’re solved', async () => {
+  const page = await openPage({ date: LIBRARY_DAY });
+  for (const solve of [null, {}]) {
+    if (solve) await page.play(0, solve);
+    page.library.open();
+    assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [['12-22'], ['12-20']]);
+    assert.equal(labelOf(page, 22), 'December 22, today');
+    assert.equal(labelOf(page, 20), solve ? 'December 20, playing, solved without hints' : 'December 20, playing');
+    assert.equal(labelOf(page, 21), 'December 21');
+  }
+  page.$('history-back').click();
+  assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [[], []]);
+
+  Object.assign(page.state, { key: TODAY, day: 22 });
+  page.library.open();
+  assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [['12-22'], ['12-22']]);
+  setNow(2026, 11, 23, 12);
+  page.library.open();
+  assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [['12-23'], ['12-22']]);
+});
+
+test('no day of the profile is marked until it has loaded', async () => {
+  const page = await openSignedIn();
+  let release;
+  page.server.hold = new Promise((resolve) => { release = resolve; });
+  page.profile.open();
+  await settle();
+  assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [[], []]);
+  page.$('history-back').click();
+  assert.equal(page.$('go-today').inert, true);
+  release();
+  await settle();
+  assert.equal(page.$('go-today').inert, false);
+  page.$('go-today').click();
+  await settle();
+  assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [['12-22'], ['12-22']]);
+});
+
+test('the Today button is there in other months, and goes back to today', async () => {
+  const page = await openPage({ date: '2026-03-14' });
+  const { $ } = page;
+  page.library.open();
+  assert.equal($('history-name').textContent, 'March');
+  assert.equal($('go-today').inert, false);
+  $('go-today').click();
+  assert.equal($('history-name').textContent, 'December');
+  assert.equal($('go-today').inert, true);
+  assert.equal(page.document.activeElement, $('history-month').children[21]);
+  assert.equal(page.played.length, 0);
+  $('history-next').click();
+  assert.equal($('history-name').textContent, 'January');
+  assert.equal($('go-today').inert, false);
+});
+
 test('the calendar’s key opens and closes, without closing the profile', async () => {
   const page = await openSignedIn();
   await openCalendar(page);
@@ -717,7 +775,7 @@ const openLibrary = async (page) => {
   page.library.open();
   await settle();
 };
-const isUnsolved = (page) => page.$('history-month').children.every((day) => !day.className);
+const isUnsolved = (page) => page.$('history-month').children.every((_, i) => !looks(page, i + 1));
 
 test('the library has the same days as the profile, but picking one plays it', async () => {
   const page = await openSignedIn(LIBRARY_DAY);

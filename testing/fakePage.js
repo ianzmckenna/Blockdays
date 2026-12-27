@@ -135,7 +135,7 @@ async function openPage({ date, before }) {
   const state = { key: date, month: month - 1, day, game: page.Rules.blank(), playing: true, selected: -1, drag: null, carried: null };
   const dialogs = { open: (id) => { for (const other of DIALOGS) $(other).open = other === id; } };
   const motion = page.createProfileMotion();
-  const calendar = page.createCalendar(motion);
+  const calendar = page.createCalendar(state, motion);
   const profile = page.createProfile(state, dialogs, calendar, motion);
   const played = []; // the dates picked in the library
   const library = page.createLibrary(state, dialogs, calendar, (key) => played.push(key));

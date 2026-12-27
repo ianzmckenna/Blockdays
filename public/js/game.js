@@ -76,7 +76,7 @@
   // --- Parts --------------------------------------------------------------------------------------
   const dialogs = createDialogs(timer);
   const motion = createProfileMotion();
-  const calendar = createCalendar(motion);
+  const calendar = createCalendar(state, motion);
   const profile = createProfile(state, dialogs, calendar, motion);
   const results = createResults(state, dialogs, profile);
   const library = createLibrary(state, dialogs, calendar, (key) => {

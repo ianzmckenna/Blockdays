@@ -84,7 +84,7 @@
 }
 :root.calm { --fade: 0s; }
 /* These ease into colors of their own, and would trail behind the page's. */
-.fading :is(.pill, .tool, .switch, #history-month button), .fading .switch::before { transition: none; }
+.fading :is(.pill, .tool, .switch, #history-month button, #go-today), .fading .switch::before { transition: none; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -587,6 +587,29 @@ label.setting { cursor: pointer; }
   background-repeat: no-repeat;
 }
 @media (max-width: 400px) { .month .starred { padding: 0 0 6px; background-position: 0 1px; } } /* makes room for the star in smaller cells */
+/* The day being played has a border, and today's number is in a circle. */
+.month .playing { border-color: var(--ink); }
+.month .today { min-height: 0; } /* The circle never makes its cell bigger than the others. */
+.month .today span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--card);
+}
+.month .today.beaten span { background: var(--on-yellow); color: var(--page-color); }
+.month .today.starred { padding: 0 0 10px; }
+@media (max-width: 400px) {
+  .month .today span { width: 22px; height: 22px; }
+  .month .today.starred { padding: 0 0 11px; }
+}
+@media (max-width: 350px) {
+  .month .today span { width: 19px; height: 19px; font-size: 13px; }
+  .month .today.starred { padding: 0 0 10px; }
+}
 .badge.starred { background-position: -13px -24px; background-size: 200% 200%; }
 
 /* The profile before it has loaded: the same boxes and days, but blank, with a wave passing over them. */
@@ -594,6 +617,39 @@ label.setting { cursor: pointer; }
 .month.loading button { border-color: transparent; background: var(--soft); color: transparent; }
 :root:not(.calm) .loading:is(.stat-cards, .month) > * { animation: wave 1.8s ease-in-out calc(var(--steps) * 0.1s) infinite; }
 @keyframes wave { 0%, 42%, 100% { background-color: var(--soft); } 20% { background-color: var(--line); } }
+
+/* Goes to today's month, from the end of the last row. Its box is as big as a day's cell, without knowing how big that is. */
+.month-days { position: relative; }
+.go-today {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: calc((100% - 30px) / 7);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+#go-today {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--soft);
+  font: 14px/1 var(--label);
+  pointer-events: auto;
+  transition: background-color 0.15s, opacity 0.2s, visibility 0.2s;
+}
+#go-today::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); } /* today's circle */
+#go-today::after { content: ''; position: absolute; inset: -6px; } /* makes it easier to press */
+#go-today[inert] { opacity: 0; visibility: hidden; }
+@media (hover: hover) { #go-today:hover { background: var(--line); } }
 
 /* The key opens in a bubble over the days, from the question mark beside the month. */
 .month-title { position: relative; }
@@ -630,6 +686,7 @@ label.setting { cursor: pointer; }
   left: 50%;
   translate: -50%;
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 14px;
   width: min(340px, 100vw - 52px);
   margin: 0;
@@ -641,12 +698,23 @@ label.setting { cursor: pointer; }
   line-height: 1.35;
   list-style: none;
 }
-.month-key li { display: flex; align-items: center; gap: 12px; margin: 0; }
+.month-key li { grid-column: span 2; display: flex; align-items: center; gap: 12px; margin: 0; }
+.month-key .mark { grid-column: auto; } /* today and the day being played, which share a row */
 .month-key span { flex: none; width: 34px; height: 34px; border-radius: 22%; }
 .month-key strong { display: block; color: var(--ink); font-family: var(--label); font-size: 15px; }
 .month-key .starred { background-position: -17px -32px; background-size: 200% 200%; }
-@media (max-width: 350px) { .month-key ul { gap: 10px; padding: 14px; font-size: 13px; line-height: 1.3; } }
-@media (hover: hover) { .month button:hover { border-color: var(--ink); } }
+.month-key .mark span { display: grid; place-items: center; border: 1px solid var(--line); background: none; }
+.month-key .mark .playing { border-color: var(--ink); }
+.month-key .today::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); }
+@media (max-width: 480px) { .month-key ul { gap: 12px; padding: 16px; } }
+@media (max-width: 350px) { .month-key ul { gap: 8px; padding: 12px; font-size: 13px; line-height: 1.3; } }
+/* Lighter than the border of the day being played, so that they don't look the same. */
+.month { --hover-line: 38%; }
+.dark .month { --hover-line: 55%; }
+@media (hover: hover) {
+  .month button:not(.playing):hover { border-color: color-mix(in srgb, var(--ink) var(--hover-line), var(--card)); }
+  .month .beaten:not(.playing):hover { border-color: color-mix(in srgb, var(--on-yellow) 38%, var(--page-color)); }
+}
 
 @media (max-width: 480px) {
   dialog { padding: 26px 22px 24px; }

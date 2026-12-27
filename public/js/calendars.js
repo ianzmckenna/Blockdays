@@ -5,22 +5,29 @@ const daysOf = (m) => Array.from({ length: new Date(2024, m + 1, 0).getDate() },
 
 // Fills in a month of day buttons, the same in any year. `lookOf` and `onPick` are given days
 // such as '12-22'. The look is the button's classes, and `textOf` puts it in words.
-function drawMonth(grid, m, lookOf, onPick, textOf) {
+// `today` and `playing` are the days to mark as those, if any.
+function drawMonth(grid, m, { lookOf, onPick, textOf, today, playing }) {
   const { MONTHS } = Puzzle;
   const dayKeys = daysOf(m);
   // The same month keeps its buttons, and so the player's place, and any animation they're in.
   if (grid.children[0]?.dataset.day !== dayKeys[0]) {
     grid.replaceChildren();
     for (const [i, dayKey] of dayKeys.entries()) {
-      const button = Page.add(grid, 'button', '', i + 1);
+      const button = Page.add(grid, 'button');
+      Page.add(button, 'span', '', i + 1); // which today's circle goes around
       button.dataset.day = dayKey;
       button.addEventListener('click', () => onPick(dayKey));
     }
   }
   for (const [i, dayKey] of dayKeys.entries()) {
     const look = lookOf(dayKey);
-    grid.children[i].className = look;
-    grid.children[i].ariaLabel = `${MONTHS[m]} ${i + 1}${look ? `, ${textOf(look)}` : ''}`;
+    const button = grid.children[i];
+    const isToday = dayKey === today;
+    const isPlaying = dayKey === playing;
+    button.className = look;
+    button.classList.toggle('today', isToday);
+    button.classList.toggle('playing', isPlaying);
+    button.ariaLabel = [`${MONTHS[m]} ${i + 1}`, isToday && 'today', isPlaying && 'playing', look && textOf(look)].filter(Boolean).join(', ');
   }
 }
 
@@ -47,8 +54,8 @@ const isOnTime = (record) => solvedOn(record) === record.dateKey;
 // There's only one calendar, which moves into the profile or the library when that opens. It has the days that the
 // player's account says are solved, or while nobody's signed in, the ones solved in this tab.
 // The library also looks that way until the account's days have loaded.
-// `motion` is from profileMotion.js.
-function createCalendar(motion) {
+// `state` is the game's, from game.js, and `motion` is from profileMotion.js.
+function createCalendar(state, motion) {
   const { MONTHS } = Puzzle;
   const { $ } = Page;
 
@@ -160,19 +167,34 @@ function createCalendar(motion) {
     grid.inert = isWaiting();
     $('history-name').textContent = MONTHS[month];
     $('history-note').textContent = isWaiting() ? 'Loading your history…' : (hasProblem() && place.problemNote) || place.note;
-    drawMonth(grid, month, hasLooks ? lookOf : () => '', (dayKey) => place.onPick(dayKey), (look) => LOOK_TEXTS[look]);
+    drawMonth(grid, month, {
+      lookOf: hasLooks ? lookOf : () => '',
+      onPick: (dayKey) => place.onPick(dayKey),
+      textOf: (look) => LOOK_TEXTS[look],
+      today: hasLooks && Store.today().slice(5),
+      playing: hasLooks && state.key.slice(5),
+    });
+    $('go-today').inert = !hasLooks || month === monthOfToday(); // It's only there in other months. This lets it fade.
     // How far along each day is in the wave that passes over them from the corner, along with the profile's stats.
     if (isWaiting()) [...grid.children].forEach((day, i) => day.style.setProperty('--steps', 2 + (i % 7) + Math.floor(i / 7)));
     place.draw?.();
   }
 
-  const turnMonth = (by) => {
+  // `by` is 1 if it's a later month, or -1 if it's an earlier one.
+  function turnTo(nextMonth, by) {
     motion.turnMonth(by, () => {
-      month = (month + by + 12) % 12;
+      month = nextMonth;
       draw();
     });
     loadMonth();
-  };
+  }
+  const monthOfToday = () => Number(Store.today().slice(5, 7)) - 1;
+  // Goes the shorter way around the year.
+  function goToToday() {
+    const next = monthOfToday();
+    turnTo(next, (next - month + 12) % 12 <= 6 ? 1 : -1);
+    $('history-month').querySelector('.today').focus({ preventScroll: true }); // The button is gone now.
+  }
 
   // What the looks of the days mean. It closes once the player goes on to something else.
   // It can have the focus itself, or else pressing on it would move the focus out of it.
@@ -201,8 +223,9 @@ function createCalendar(motion) {
     draw();
   });
 
-  $('history-back').addEventListener('click', () => turnMonth(-1));
-  $('history-next').addEventListener('click', () => turnMonth(1));
+  $('history-back').addEventListener('click', () => turnTo((month + 11) % 12, -1));
+  $('history-next').addEventListener('click', () => turnTo((month + 1) % 12, 1));
+  $('go-today').addEventListener('click', goToToday);
   $('key-open').addEventListener('click', () => showKey(!keyShown));
   for (const id of ['profile', 'library']) {
     $(id).addEventListener('click', leaveKey);

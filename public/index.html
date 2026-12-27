@@ -180,6 +180,8 @@
               <button class="icon" id="key-open" aria-label="What the days’ looks mean" title="What the days’ looks mean" aria-expanded="false" aria-controls="month-key"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.75" fill="currentColor" stroke="none"/><path d="M9.3 9.4a2.75 2.75 0 1 1 4.2 2.3c-.95.6-1.5 1.05-1.5 2.05"/><circle cx="12" cy="17" r="1.25" stroke="none"/></svg></button>
               <div id="month-key" class="month-key" tabindex="-1" hidden>
                 <ul id="month-looks">
+                  <li class="mark"><span class="today"></span><strong>Today</strong></li>
+                  <li class="mark"><span class="playing"></span><strong>Playing</strong></li>
                   <li><span class="beaten"></span><div><strong>Solved</strong>On any date, even with hints.</div></li>
                   <li><span class="beaten on-time"></span><div><strong>On the day</strong>On its own date, even with hints.</div></li>
                   <li><span class="beaten hintless"></span><div><strong>No hints</strong>On any date, without hints.</div></li>
@@ -189,7 +191,11 @@
             </div>
             <button class="icon" id="history-next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
           </div>
-          <div id="history-month" class="month"></div>
+          <div class="month-days">
+            <div id="history-month" class="month"></div>
+            <!-- In the last row, which always has space for it, since months are at most four weeks and three days. -->
+            <div class="go-today"><button id="go-today" aria-label="Go to today">Today</button></div>
+          </div>
           <p id="history-note" class="caption" role="status"></p>
         </div>
       </div>
