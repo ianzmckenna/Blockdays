@@ -212,7 +212,9 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Day cards** | Best time, which leaves out solves with hints, and how many of the day's solutions were found, with the found bar. They're the results' found cards. | `.found-cards`, `#day-best`, `#day-found` | `.stat-cards` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
+| **Solution label** | The solution number and its badge, above the picture. | `#day-label`, `#day-number` | — |
 | **Badge** | The square beside its number, and under it in the results, with the looks of a day. It's empty for a solution found with hints on another day. | `#day-badge`, `#results-badge`, `drawBadge`, `Records.lookOfSolution` | — |
+| **Solution time** | How long the solution took, with its hints, under the picture. | `#day-time`, `#day-hints` | — |
 | **Solved date** | When the solution was first solved. The time is when it was saved, and it's left out if that was on a later date. | `#day-date`, `#day-solved`, `Records.whenSolved` | — |
 | **Dots** | Which solution is on show. | `#day-dots` | Words, such as 2 of 9, for more than `MOST_DOTS` |
 
