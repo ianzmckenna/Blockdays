@@ -4,7 +4,8 @@
 // `calendar` is from calendars.js, and `motion` from profileMotion.js.
 function createProfile(state, dialogs, calendar, motion) {
   const { MONTHS, countSolutions, listSolutions, locate } = Puzzle;
-  const { $, add, clockText, solutionLabel, hintText, drawFigures, drawBadge } = Page;
+  const { $, add, clockText, solutionLabel, hintText, drawFigures } = Page;
+  const badge = createBadge('day', 'profile', motion);
   const NBSP = '\u00a0'; // keeps words on the same line
   const MOST_DOTS = 8; // With more solutions than this, they're counted in words instead.
 
@@ -132,6 +133,7 @@ function createProfile(state, dialogs, calendar, motion) {
 
   function openDay(dayKey) {
     calendar.closeKey();
+    badge.close();
     motion.stop();
     motion.turnPage(dayKey, true, () => {
       scrolled = $('profile').scrollTop;
@@ -142,6 +144,8 @@ function createProfile(state, dialogs, calendar, motion) {
     });
   }
   function closeDay() {
+    badge.close();
+    motion.stop(); // The copies can't have it halfway.
     motion.turnPage(historyDay, false, () => {
       showDay(false);
       $('profile').scrollTop = scrolled;
@@ -310,7 +314,7 @@ function createProfile(state, dialogs, calendar, motion) {
     const clock = when.at && Dates.clockOf(when.at);
     Board.draw($('day-board'), { ...Dates.monthAndDay(historyDay), placements: locate(owners) });
     $('day-number').textContent = solutionLabel(number);
-    const badgeText = drawBadge($('day-badge'), look);
+    const badgeText = badge.draw(look);
     $('day-time').textContent = clockText(time);
     $('day-hints').textContent = hintText(hints).replace('no', 'No');
     $('day-date').textContent = dateText;
@@ -329,6 +333,8 @@ function createProfile(state, dialogs, calendar, motion) {
   }
 
   function turnSolution(by) {
+    badge.close();
+    motion.stop();
     const from = solutions[shown];
     shown = (shown + by + solutions.length) % solutions.length;
     motion.turnSolution(by, locate(from.owners), locate(solutions[shown].owners), drawDay);

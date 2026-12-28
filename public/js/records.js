@@ -46,6 +46,13 @@ const Records = (() => {
     [STARRED]: 'solved on the day without hints',
   };
 
+  // The same as the key in index.html has them, for the bubbles of the badges. An empty badge has none.
+  const KEY_TEXTS = {
+    'beaten hintless': 'Solved without hints',
+    'beaten on-time': 'Solved on the day',
+    [STARRED]: 'On the day without hints',
+  };
+
   // `records` are the day's solutions, and `hasResult` is whether it also has a result.
   function lookOfDay(records, hasResult) {
     if (hasResult || records.some((record) => !record.hints && isOnTime(record))) return STARRED;
@@ -62,7 +69,7 @@ const Records = (() => {
     return wasOnTime ? STARRED : 'beaten hintless';
   }
 
-  return { onDay, isOnTime, whenSolved, bestTime, LOOK_TEXTS, lookOfDay, lookOfSolution };
+  return { onDay, isOnTime, whenSolved, bestTime, LOOK_TEXTS, KEY_TEXTS, lookOfDay, lookOfSolution };
 })();
 
 if (typeof module !== 'undefined') module.exports = Records;

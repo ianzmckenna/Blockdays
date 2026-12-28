@@ -10,8 +10,8 @@
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Dates, () => Store,
     () => Account, () => SavedHistory, () => Rules, () => Page, () => Board, () => Records, () => createDialogs,
-    () => createResults, () => createCalendar, () => createArchive, () => createProfileMotion, () => createProfile,
-    () => createMoves, () => createInput,
+    () => createBubble, () => createResults, () => createCalendar, () => createArchive, () => createProfileMotion,
+    () => createProfile, () => createMoves, () => createInput,
   ];
   try {
     parts.forEach((part) => part());
@@ -85,7 +85,7 @@
   const motion = createProfileMotion();
   const calendar = createCalendar(state, motion);
   const profile = createProfile(state, dialogs, calendar, motion);
-  const results = createResults(state, dialogs, profile);
+  const results = createResults(state, dialogs, profile, motion);
   const archive = createArchive(state, dialogs, calendar, (key) => {
     load(key);
     start();

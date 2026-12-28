@@ -197,7 +197,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Today** | The day with its number in a circle. | `.today`, `Dates.today` | "today's circle" |
 | **Playing** | The day with a border, whose puzzle is open. | `.playing` | "the day being played" |
 | **Today button** | Goes to today's month. It's only there in other months. | `#go-today`, `goToToday` | "Go to today" |
-| **Key** | The bubble that explains today, playing and the days' looks. | `#month-key`, `showKey` | `#month-looks`, `.mark` (today and playing), "bubble" |
+| **Key** | The bubble that explains today, playing and the days' looks. | `#month-key`, `createBubble` | `#month-looks`, `.mark` (today and playing), "bubble" |
 | **Key button** | The question mark that opens it. | `#key-open` | "question mark" |
 | **Note** | The line under the days. | `#history-note` | — |
 | **Wave** | The shimmer over the days and stats while they load. | `wave`, `.loading` | `isWaiting`, "blank" |
@@ -214,6 +214,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
 | **Solution label** | The solution number and its badge, above the picture. | `#day-label`, `#day-number` | — |
 | **Badge** | The square beside its number, and under it in the results, with the looks of a day. It's empty for a solution found with hints on another day. | `#day-badge`, `#results-badge`, `drawBadge`, `Records.lookOfSolution` | — |
+| **Badge bubble** | Says what the badge is for, once it's pressed. An empty badge has none. | `#day-bubble`, `#results-bubble`, `createBadge`, `Records.KEY_TEXTS` | "bubble" |
 | **Solution time** | How long the solution took, with its hints, under the picture. | `#day-time`, `#day-hints` | — |
 | **Solved date** | When the solution was first solved. The time is when it was saved, and it's left out if that was on a later date. | `#day-date`, `#day-solved`, `Records.whenSolved` | — |
 | **Day outline** | The board's outer and inner walls in dots, in place of the day solution while there's none to show. "No solutions yet" is above it, and what's going on is under it. | `#day-outline`, `#day-empty` | "no solutions", "empty state" |

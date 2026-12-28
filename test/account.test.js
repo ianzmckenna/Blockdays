@@ -168,6 +168,38 @@ test('the results have a badge for the solve on show, even once it’s opened ag
   assert.match(badge(page, 'results-badge'), /starred/);
 });
 
+test('pressing a badge says what it is for, unless it’s empty', async () => {
+  for (const [date, hints, text] of [
+    [TODAY, 0, 'On the day without hints'], [TODAY, 1, 'Solved on the day'], ['2026-12-20', 0, 'Solved without hints'], ['2026-12-20', 1, null],
+  ]) {
+    const page = await openSignedIn(date);
+    await page.play(0, { hints });
+    await openDay(page, date.slice(5));
+    page.results.open();
+    for (const name of ['day', 'results']) {
+      const [button, bubble] = [page.$(`${name}-badge`), page.$(`${name}-bubble`)];
+      assert.equal(button.disabled, !text);
+      assert.ok(bubble.hidden);
+      if (!text) continue;
+      button.click();
+      assert.ok(!bubble.hidden && button.ariaExpanded);
+      assert.equal(page.$(`${name}-bubble-text`).textContent, text);
+      button.click();
+      assert.ok(bubble.hidden && !button.ariaExpanded);
+    }
+  }
+});
+
+test('a badge’s bubble closes when turning to another solution', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  await page.play(1);
+  await openDay(page);
+  page.$('day-badge').click();
+  page.$('solution-next').click();
+  assert.ok(page.$('day-bubble').hidden);
+});
+
 test('the arrows beside a solution only work when the day has others', async () => {
   const page = await openSignedIn();
   await page.play(0);

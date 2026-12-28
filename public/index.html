@@ -188,7 +188,10 @@
       <div class="solve-text">
         <p>Solution</p>
         <strong id="results-number"></strong>
-        <span id="results-badge" class="badge" role="img"><svg viewBox="0 0 22 22"><path id="badge-line" d="M1.5 5.5a4 4 0 0 1 4-4M9.2 1.5h3.6M16.5 1.5a4 4 0 0 1 4 4M20.5 9.2v3.6M20.5 16.5a4 4 0 0 1-4 4M12.8 20.5H9.2M5.5 20.5a4 4 0 0 1-4-4M1.5 12.8V9.2"/></svg></span>
+        <div class="badge-box">
+          <button id="results-badge" class="badge" aria-expanded="false" aria-controls="results-bubble"><svg viewBox="0 0 22 22"><path id="badge-line" d="M1.5 5.5a4 4 0 0 1 4-4M9.2 1.5h3.6M16.5 1.5a4 4 0 0 1 4 4M20.5 9.2v3.6M20.5 16.5a4 4 0 0 1-4 4M12.8 20.5H9.2M5.5 20.5a4 4 0 0 1-4-4M1.5 12.8V9.2"/></svg></button>
+          <div id="results-bubble" class="badge-bubble" tabindex="-1" hidden><p id="results-bubble-text"></p></div>
+        </div>
       </div>
     </div>
     <p class="order-name">Your order</p>
@@ -296,7 +299,10 @@
       <div id="day-solution" class="day-solution">
         <div id="day-label">
           <strong id="day-number"></strong>
-          <span id="day-badge" class="badge" role="img"><svg viewBox="0 0 22 22"><use href="#badge-line"/></svg></span>
+          <div class="badge-box">
+            <button id="day-badge" class="badge" aria-expanded="false" aria-controls="day-bubble"><svg viewBox="0 0 22 22"><use href="#badge-line"/></svg></button>
+            <div id="day-bubble" class="badge-bubble" tabindex="-1" hidden><p id="day-bubble-text"></p></div>
+          </div>
         </div>
         <div class="day-picture">
           <button class="icon" id="solution-back" aria-label="Previous solution"><svg viewBox="0 0 24 24"><use href="#back-icon"/></svg></button>
@@ -376,6 +382,7 @@
   <script src="js/dialogs.js"></script>
   <script src="js/results.js"></script>
   <script src="js/calendars.js"></script>
+  <script src="js/bubbles.js"></script>
   <script src="js/profileMotion.js"></script>
   <script src="js/profile.js"></script>
   <script src="js/moves.js"></script>
