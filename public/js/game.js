@@ -52,6 +52,7 @@
   // --- Timer ------------------------------------------------------------------------------------
   const LONGEST_TICK = 2000; // in ms; a longer gap means the computer was asleep, which not every browser tells
   let lastTick = performance.now();
+  let shownTime = '';
   const timer = {
     // Counts the time since the last tick, unless the game was paused.
     tick() {
@@ -60,7 +61,11 @@
         state.game.elapsed += Math.min(now - lastTick, LONGEST_TICK) / 1000;
       }
       lastTick = now;
-      if (state.game) $('timer').textContent = clockText(state.game.elapsed);
+      if (!state.game) return;
+      const time = clockText(state.game.elapsed);
+      if (time === shownTime) return; // Writing it again would have the browser lay out and draw the page again.
+      shownTime = time;
+      $('timer').textContent = time;
     },
     // Counts from now on, and leaves out the time since the last tick.
     restart() { lastTick = performance.now(); },
