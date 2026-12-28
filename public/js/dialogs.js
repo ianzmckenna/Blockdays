@@ -13,10 +13,14 @@ function createDialogs(state, timer) {
     close();
     if (id === 'help') drawExample();
     $(id).showModal();
+    Settings.recolorBars();
   }
   document.querySelectorAll('dialog').forEach((dialog) => {
     dialog.addEventListener('click', (e) => { if (e.target === dialog && outside(dialog, e)) dialog.close(); });
-    dialog.addEventListener('close', () => { timer.restart(); });
+    dialog.addEventListener('close', () => {
+      timer.restart();
+      Settings.recolorBars();
+    });
   });
   const outside = (dialog, e) => {
     const r = dialog.getBoundingClientRect();
