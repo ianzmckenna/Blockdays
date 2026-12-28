@@ -115,7 +115,7 @@ function createMotion(layout, rendering, view, wake) {
       actor.joining = spot === 'row' && (actor.spot !== 'row' || actor.joining);
       actor.held = i === held;
       actor.spot = spot;
-      actor.target.set(x, y, z);
+      actor.target.set(x, y, spot === 'intro' ? bobbedHeight(i) : z);
       actor.targetScale = scale;
       actor.isStill = false;
       if (Settings.calm) {
@@ -413,19 +413,19 @@ function createMotion(layout, rendering, view, wake) {
   }
 
   // Moves everything here forward in time. Returns whether any of it is still moving.
-  // Bobbing goes by `lively`, its own seconds.
+  // Bobbing goes by `lively`, its own seconds. Calm stops it partway, so the pieces stay at different heights.
   let bobbed = 0; // how far through it the pieces are, in radians
+  const bobbedHeight = (i) => introHeight(i) + Math.sin(bobbed + BOB_ORDER[i] * (Math.PI / 4)) * layout.intro.bobHeight;
   let lastYaw = 0; // which way the player looked from in the last frame
   function move(dt, lively) {
     let moving = false;
-    const { bobHeight, bobSeconds } = layout.intro;
-    bobbed += (lively * 2 * Math.PI) / bobSeconds;
+    if (!Settings.calm) bobbed += (lively * 2 * Math.PI) / layout.intro.bobSeconds;
     const isBobbing = view.mode === 'intro' && !Settings.calm;
     const hasTurned = view.yaw !== lastYaw;
     lastYaw = view.yaw;
     pieces.forEach((actor, i) => {
       if (isBobbing) {
-        actor.target.z = introHeight(i) + Math.sin(bobbed + BOB_ORDER[i] * (Math.PI / 4)) * bobHeight;
+        actor.target.z = bobbedHeight(i);
         actor.isStill = false;
       }
       if (hasTurned && actor.isStill && actor.isApart) draw(actor); // so it doesn't turn along
