@@ -5,7 +5,7 @@ const Puzzle = require('../public/js/puzzle.js');
 globalThis.Puzzle = Puzzle; // rules.js finds it on the page.
 const Rules = require('../public/js/rules.js');
 
-const { PIECES, solve, covered, listSolutions, locate } = Puzzle;
+const { PIECES, solve, covered, listSolutions, locate, firstLike } = Puzzle;
 const RED = 0;
 const upright = { turns: 0, flipped: false };
 
@@ -137,4 +137,13 @@ test('owners says which piece is on each square', () => {
   const cells = covered(first.piece, first.o, first.at);
   assert.equal(owners.length, 43);
   owners.forEach((owner, i) => assert.equal(owner, cells.includes(i) ? first.piece : '.'));
+});
+
+test('solutions and new games only use the first orientation of each look', () => {
+  const isFirst = ({ o }, piece) => assert.deepEqual(o, firstLike(piece, o));
+  Rules.blank().pieces.forEach(isFirst);
+  for (let month = 0; month < 12; month++) {
+    locate(listSolutions(month, 28)[0]).forEach(isFirst);
+    solve(month, 28).forEach((p) => isFirst(p, p.piece));
+  }
 });

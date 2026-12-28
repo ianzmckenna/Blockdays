@@ -183,13 +183,13 @@ function createMoves(state, view, timer, onSolved) {
   }
 
   // --- Turning and flipping ----------------------------------------------------------------
-  // Each button's change, and what that does to where a piece is being held. Flips also have the axis
-  // they roll around: to the right, or forward (away from the player).
+  // Each button's change, what that does to where a piece is being held, and which way it goes: an axis, and an angle
+  // around it. Flips roll to the right, or forward (away from the player).
   const TURNS = {
-    'turn-left': { change: turnLeft, grip: ({ x, y }) => ({ x: -y, y: x }) },
-    'turn-right': { change: turnRight, grip: ({ x, y }) => ({ x: y, y: -x }) },
-    'flip-sideways': { change: flipSideways, grip: ({ x, y }) => ({ x: -x, y }), axis: [0, 1, 0] },
-    'flip-over': { change: flipOver, grip: ({ x, y }) => ({ x, y: -y }), axis: [-1, 0, 0] },
+    'turn-left': { change: turnLeft, grip: ({ x, y }) => ({ x: -y, y: x }), axis: [0, 0, 1], angle: Math.PI / 2 },
+    'turn-right': { change: turnRight, grip: ({ x, y }) => ({ x: y, y: -x }), axis: [0, 0, 1], angle: -Math.PI / 2 },
+    'flip-sideways': { change: flipSideways, grip: ({ x, y }) => ({ x: -x, y }), axis: [0, 1, 0], angle: Math.PI },
+    'flip-over': { change: flipOver, grip: ({ x, y }) => ({ x, y: -y }), axis: [-1, 0, 0], angle: Math.PI },
   };
 
   // Turns a piece where it is on the board. Lining up with the squares can shift it by half a square, so
@@ -220,24 +220,26 @@ function createMoves(state, view, timer, onSolved) {
     if (piece < 0 || state.game.done || !state.playing) return;
     if (state.carried && state.carried.piece !== piece) dropCarried();
     const target = state.game.pieces[piece];
-    target.o = TURNS[name].change(target.o);
+    const { change, grip, axis, angle } = TURNS[name];
+    target.o = Puzzle.firstLike(piece, change(target.o));
     if (state.drag?.lifted) {
       // Keep the same part of the piece under the pointer.
-      state.drag.grip = TURNS[name].grip(state.drag.grip);
+      state.drag.grip = grip(state.drag.grip);
       moveDrag();
     } else if (state.carried || target.at) {
       turnOnBoard(piece);
     } else {
       state.selected = piece;
     }
-    const { axis } = TURNS[name];
-    show({ flip: axis && { piece, axis, angle: backward ? -Math.PI : Math.PI } });
+    show({ turned: { piece, axis, angle: backward ? -angle : angle } });
   }
 
   // --- The whole game ------------------------------------------------------------------------
   // Starts from an open, solved, or new game.
   function begin(game) {
     state.game = game;
+    // Older solves were saved with pieces in any orientation.
+    game.pieces.forEach((p, i) => { p.o = Puzzle.firstLike(i, p.o); });
     known = savedCopy();
     state.selected = -1;
     selectNext();
