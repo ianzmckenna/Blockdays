@@ -63,7 +63,7 @@ The first screen: the pieces hover over the board, and the splash is beside or b
 | **Archive button** | Opens the archive. | `#splash-archive` | — |
 | **Splash date** | The date to play. | `#splash-date` | — |
 | **Puzzle number** | The day of the year, such as No. 356, not counting February 29, which is No. 366. | `#splash-number` | `Dates.numberFor` |
-| **June 31** | How the pieces over the board are arranged: for a date that doesn't exist, so they never give one away. | `JUNE_31` | — |
+| **June 31** | How the pieces over the board are arranged: for a date that doesn't exist, so they never give one away. A new game starts with them turned the same way. | `JUNE_31` | — |
 | **Sway** | The board slowly turning by itself. | `swayAngle`, `swayed` | `liveliness`, `lively` |
 | **Bob** | The pieces going up and down. | `bobHeight`, `bobbed` | "hovering" |
 | **Spin** | The player turning the board, by a drag or a flick. | `SPIN`, `spinBy` | `flickSpin`, `yaw`, "turned the opening screen" |

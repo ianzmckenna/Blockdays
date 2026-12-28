@@ -6,9 +6,9 @@
 const Rules = (() => {
   // Puzzle is only read inside functions, so that game.js can still say so if puzzle.js didn't load.
 
-  // A new game. Wide pieces start on end so they stand neatly in the row.
+  // A new game. The pieces start turned the way they are on the opening screen.
   const blank = () => ({
-    pieces: Puzzle.PIECES.map((p) => ({ o: { turns: p.wide ? 1 : 0, flipped: false }, at: null })),
+    pieces: Puzzle.locate(Puzzle.JUNE_31).map(({ o }) => ({ o, at: null })),
     order: [], elapsed: 0, hints: 0, done: false,
   });
 
