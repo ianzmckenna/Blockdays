@@ -30,6 +30,9 @@
 @property --hint-shown { syntax: '<number>'; inherits: true; initial-value: 1; }
 @property --darkness { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --chosen { syntax: '<number>'; inherits: true; initial-value: 0; }
+/* For profileMotion.js: how far a day has grown into its page, and how much something shows. */
+@property --grown { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --shown { syntax: '<number>'; inherits: false; initial-value: 1; }
 
 /* settings.js puts these classes on the page: dark, calm, no-timer, no-hints, and fading (between themes). */
 :root {
@@ -435,10 +438,26 @@ dialog h2 {
   top: calc(var(--y) * var(--cell));
   width: calc(var(--width) * var(--cell));
   height: calc(var(--height) * var(--cell));
-  background-image: var(--light-image);
   background-size: 100% 100%;
 }
-.dark .board .piece { background-image: var(--dark-image); }
+/* Safari asks the server about an image again for every element that gets it from a variable, and leaves it out until
+   there's an answer. It keeps the ones that are written out here. */
+.board .red { background-image: url('pieces/red.png'); }
+.board .blue { background-image: url('pieces/blue.png'); }
+.board .yellow { background-image: url('pieces/yellow.png'); }
+.board .orange { background-image: url('pieces/orange.png'); }
+.board .green { background-image: url('pieces/green.png'); }
+.board .purple { background-image: url('pieces/purple.png'); }
+.board .brown { background-image: url('pieces/brown.png'); }
+.board .cream { background-image: url('pieces/cream.png'); }
+.dark .board .red { background-image: url('pieces/red-dark.png'); }
+.dark .board .blue { background-image: url('pieces/blue-dark.png'); }
+.dark .board .yellow { background-image: url('pieces/yellow-dark.png'); }
+.dark .board .orange { background-image: url('pieces/orange-dark.png'); }
+.dark .board .green { background-image: url('pieces/green-dark.png'); }
+.dark .board .purple { background-image: url('pieces/purple-dark.png'); }
+.dark .board .brown { background-image: url('pieces/brown-dark.png'); }
+.dark .board .cream { background-image: url('pieces/cream-dark.png'); }
 .board .date-tile {
   background-image: url('pieces/date.png');
   color: #fff;
@@ -446,6 +465,9 @@ dialog h2 {
   text-align: center;
   text-transform: uppercase;
 }
+
+/* Has every image of the theme loaded before a dialog needs it: see board.js. */
+.board.preload { position: fixed; top: 0; left: 0; visibility: hidden; pointer-events: none; }
 
 /* The help. Its pointer is drawn with 100 units to a square. */
 #example, #example-board { --cell: 28px; }
@@ -490,10 +512,10 @@ dialog h2 {
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--light-image) 0 0 / 100% 100%;
+  background: url('pieces/red.png') 0 0 / 100% 100%;
 }
 .dark #example-board .piece:first-child::before, .dark #example-board .piece:first-child::after {
-  background-image: var(--dark-image);
+  background-image: url('pieces/red-dark.png');
 }
 /* The piece has a quarter turn, and its shadow turns with it, so this falls to the bottom right. */
 #example-board .piece:first-child::before {
@@ -686,12 +708,12 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 #profile.moving .close { z-index: 2; }
 .profile-layer { position: absolute; z-index: 1; left: 0; width: 100%; pointer-events: none; }
 .profile-layer > * { position: absolute; top: 0; width: 100%; }
-.profile-copy { overflow: hidden; }
+.profile-copy { overflow: hidden; will-change: opacity; }
 .profile-box { background: var(--card); }
-.profile-box .profile-copy { transform-origin: 0 0; }
-.profile-front { position: absolute; inset: 0; }
+.profile-box .profile-copy { transform-origin: 0 0; will-change: transform; }
+.profile-front { position: absolute; inset: 0; will-change: opacity; }
 .profile-face { position: absolute; top: 0; width: 100%; }
-.profile-face button { transform-origin: 0 0; transition: none; }
+.profile-face button { transform-origin: 0 0; transition: none; will-change: transform, opacity; }
 .day-solution { margin-top: 24px; }
 .day-solution p { margin: 0; }
 .day-picture { display: flex; align-items: center; justify-content: space-between; margin: 14px -14px 24px; }

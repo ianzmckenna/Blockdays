@@ -105,11 +105,19 @@ function createProfileMotion() {
       const layer = addLayer(after);
       const way = (small, large) => (opening ? [small, large] : [large, small]);
       const duration = opening ? 400 : 340;
+      // Browsers can move and fade things apart from the rest of the page. In Safari, those then run ahead of what the
+      // page has to draw itself, such as the window below. Variables always change along with the page, so everything
+      // goes by those. --grown goes from 0, for the day in the calendar, to 1, for its page, and `mix` follows it.
+      const mix = (small, large, unit = 'px') => `calc(${small}${unit} + ${large - small}${unit} * var(--grown))`;
+      const grow = (element, styles) => {
+        Object.assign(element.style, styles);
+        move(element, { '--grown': way(0, 1) }, duration);
+      };
       if (oldHeight !== newHeight) move(dialog, { height: [`${oldHeight}px`, `${newHeight}px`] }, duration);
       const now = pane().cloneNode(true);
       move(pane(), { opacity: [0, 0] }, duration); // The copies stand in for it.
       const [profile, dayPage] = opening ? [[old, oldView], [now, newView]] : [[now, newView], [old, oldView]];
-      move(addCopy(layer, ...profile, height), { opacity: way(1, 0.35) }, duration);
+      grow(addCopy(layer, ...profile, height), { opacity: mix(1, 0.35, '') });
 
       // A window opens from the day's square to the whole page, which may be shorter than the profile.
       const lifted = add(layer, 'div', 'profile-lifted');
@@ -119,9 +127,8 @@ function createProfileMotion() {
       const addWindow = (className, above, smallRound, largeRound) => {
         const element = add(lifted, 'div', className);
         element.style.height = `${height}px`;
-        const small = `inset(${day.top - above}px ${right}px ${bottom}px ${day.left}px round ${smallRound}px)`;
-        const large = `inset(0px 0px ${below}px 0px round ${largeRound}px)`;
-        move(element, { clipPath: way(small, large) }, duration);
+        const sides = [mix(day.top - above, 0), mix(right, 0), mix(bottom, below), mix(day.left, 0)];
+        grow(element, { clipPath: `inset(${sides.join(' ')} round ${mix(smallRound, largeRound)})` });
         return element;
       };
       const box = addWindow('profile-box', 0, day.width * 0.22, 10);
@@ -130,19 +137,22 @@ function createProfileMotion() {
       const scale = day.width / layer.offsetWidth;
       const contents = addCopy(box, ...dayPage, Math.max(height, day.height / scale));
       const front = add(contents, 'div', 'profile-front');
-      const place = `translate(${day.left}px, ${day.top}px)`;
-      move(contents, { transform: way(`${place} scale(${scale})`, 'translate(0px, 0px) scale(1)') }, duration);
+      const place = `translate(${mix(day.left, 0)}, ${mix(day.top, 0)})`;
+      grow(contents, { transform: `${place} scale(${mix(scale, 1, '')})` });
       // The day has a window of its own, with room for the tabs that stick out at the top.
       addWindow('profile-face month', day.height * 0.15, 0, 0).append(day.face);
       front.style.background = getComputedStyle(day.face).backgroundColor;
       Object.assign(day.face.style, { width: `${day.width}px`, height: `${day.height}px` });
       Object.assign(day.face.style, { borderColor: 'transparent', backgroundColor: 'transparent' }); // The front has its color.
-      move(day.face, { transform: way(`${place} scale(1)`, `translate(0px, 0px) scale(${1 / scale})`) }, duration);
+      grow(day.face, { transform: `${place} scale(${mix(1, 1 / scale, '')})` });
       // The number is mostly gone before the page comes through, so that they're hardly on top of each other.
       // The window moves the most at the start, both ways. So the fades come early when opening, late when going back,
       // and the window looks much the same at each size.
-      const fade = (element, [start, end]) => move(element, { opacity: way(1, 0) }, duration * (end - start),
-        { delay: duration * start, easing: 'ease-in-out' });
+      const fade = (element, [start, end]) => {
+        element.style.opacity = 'var(--shown)';
+        move(element, { '--shown': way(1, 0) }, duration * (end - start),
+          { delay: duration * start, easing: 'ease-in-out' });
+      };
       fade(day.face, opening ? [0.065, 0.158] : [0.5, 0.8]);
       fade(front, opening ? [0.096, 0.304] : [0.25, 0.7]);
       const shadow = (strength) => `drop-shadow(0 2px 8px rgb(0 0 0 / ${strength}))`;
