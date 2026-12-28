@@ -191,22 +191,46 @@ function createInput(state, view, moves, canvas) {
 
   // The real button follows the red key in the scene, and tells it when it's pressed.
   const reset = $('reset');
-  // The buttons around the board follow it too, and grow and shrink along with it.
-  const tools = document.querySelector('.tools.playing');
-  const results = document.querySelector('.tools.solved');
-  function follow(element, { left, top, square }) {
-    element.style.transform = `translate(${left}px, ${top}px)`;
-    element.style.setProperty('--square', `${square}px`);
-  }
-  view.onFrame = () => {
-    if (!state.playing) return;
-    follow(tools, view.toolsSpot());
-    follow(results, view.resultsSpot());
+  function resetSpot() {
     const { left, top, width, height } = view.resetArea();
     const tall = Math.max(height, 40); // big enough for a finger
-    reset.style.transform = `translate(${left}px, ${top - (tall - height) / 2}px)`;
-    reset.style.width = `${width}px`;
-    reset.style.height = `${tall}px`;
+    return { left, top: top - (tall - height) / 2, width, height: tall };
+  }
+  // The buttons around the board follow it too, and grow and shrink along with it. They're laid out once for each trip
+  // of the camera, as big as they'll be at the end of it. On the way, they're only moved and scaled, which browsers do
+  // without laying out or drawing anything again.
+  const toolGroup = { element: document.querySelector('.tools.playing'), spot: view.toolsSpot, square: 1 };
+  const results = { element: document.querySelector('.tools.solved'), spot: view.resultsSpot, square: 1 };
+  const resetSize = { width: 1, height: 1 };
+  function layOut() {
+    for (const group of [toolGroup, results]) {
+      group.square = group.spot().square;
+      group.element.style.setProperty('--square', `${group.square}px`);
+    }
+    const { width, height } = resetSpot();
+    Object.assign(resetSize, { width, height });
+    Object.assign(reset.style, { width: `${width}px`, height: `${height}px` });
+  }
+  let trip; // the one they're laid out for
+  let move; // where the camera was when they were last moved
+  let shown; // the group on show then
+  view.onFrame = () => {
+    const group = state.game.done ? results : toolGroup;
+    if (!state.playing || (move === view.moves && shown === group)) return;
+    move = view.moves;
+    shown = group;
+    if (trip !== view.trips) {
+      trip = view.trips;
+      view.onArrival(layOut);
+    }
+    const { left, top, square } = group.spot();
+    const { style } = group.element;
+    style.transform = `translate(${left}px, ${top}px) scale(${square / group.square})`;
+    // Without this, they'd be drawn again for every step of the way. With it, they'd be a little blurry once there.
+    style.willChange = square === group.square ? '' : 'transform';
+    const spot = resetSpot();
+    const scale = `scale(${spot.width / resetSize.width}, ${spot.height / resetSize.height})`;
+    reset.style.transform = `translate(${spot.left}px, ${spot.top}px) ${scale}`;
   };
   reset.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') view.touchReset({ hover: true }); });
   reset.addEventListener('pointerdown', () => view.touchReset({ press: true }));

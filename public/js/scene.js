@@ -81,15 +81,13 @@ function createScene(canvas) {
     return swaying || cameraMoving || piecesMoving || fading || keyMoving;
   }
 
-  new ResizeObserver(() => {
-    view.refit();
-    api.onLayout?.();
-  }).observe(canvas);
+  // Whatever this does has to call setView, which fits everything to the page's new size.
+  new ResizeObserver(() => api.onLayout?.()).observe(canvas);
 
-  const { setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint } = view;
+  const { setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival } = view;
   const { setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt } = motion;
   const api = {
-    setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint,
+    setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival,
     setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt,
     piecePosition: (i) => motion.pieces[i].position,
     pieceScale: (i) => motion.pieces[i].scale,
@@ -98,6 +96,8 @@ function createScene(canvas) {
     resetArea: () => view.areaOf(resetKey.corners),
     toolsSpot: () => view.spotOf(layout.toolsAt()),
     resultsSpot: () => view.spotOf(layout.resultsAt()),
+    get moves() { return view.moves; },
+    get trips() { return view.trips; },
     restyle: wake,
     // For the controls in admin.
     studio: {
