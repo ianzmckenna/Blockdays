@@ -100,6 +100,40 @@ test('an unfinished puzzle from when they were saved is left out, but its solve 
   assert.equal(game.first.time, 60);
 });
 
+test('a solve saved with pieces in other orientations opens looking the same', () => {
+  const clock = { now: at(22, 8) };
+  const game = openGame({ clock });
+  game.$('play').click();
+  game.place(8);
+  const saved = JSON.parse(game.localStorage.getItem('save-the-date'));
+  const [red] = saved.days[TODAY].pieces;
+  red.o = Puzzle.turnRight(Puzzle.turnRight(red.o)); // Red looks the same upside down.
+  game.localStorage.setItem('save-the-date', JSON.stringify(saved));
+  const [opened] = openGame({ clock, localStorage: game.localStorage }).state.game.pieces;
+  assert.notDeepEqual({ ...opened.o }, red.o);
+  assert.deepEqual({ ...opened.o }, Puzzle.firstLike(0, red.o));
+  assert.deepEqual([...Puzzle.covered(0, opened.o, opened.at)].sort(), Puzzle.covered(0, red.o, red.at).sort());
+});
+
+test('turning a piece shows the way it goes, even once it looks the same again', () => {
+  const { $, state, moves, view } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  const shown = [];
+  view.sync = (_, { turned }) => shown.push({ ...turned, axis: [...turned.axis] });
+  const [red] = state.game.pieces;
+  const start = { ...red.o };
+  moves.reorient('turn-right', { piece: 0 });
+  assert.notDeepEqual({ ...red.o }, start);
+  moves.reorient('turn-right', { piece: 0 });
+  assert.deepEqual({ ...red.o }, start); // Red looks the same upside down.
+  moves.reorient('flip-sideways', { piece: 0 });
+  moves.reorient('flip-sideways', { piece: 0, backward: true });
+  assert.deepEqual({ ...red.o }, start); // It looks the same flipped too.
+  const right = { piece: 0, axis: [0, 0, 1], angle: -Math.PI / 2 };
+  const flip = { piece: 0, axis: [0, 1, 0], angle: Math.PI };
+  assert.deepEqual(shown, [right, right, flip, { ...flip, angle: -Math.PI }]);
+});
+
 // --- Accounts ---------------------------------------------------------------------------
 
 async function openWithAccounts() {

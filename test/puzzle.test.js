@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 const Puzzle = require('../public/js/puzzle.js');
 
 const {
-  MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered,
+  MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, firstLike, covered,
   dateSquares, solve, countSolutions, listSolutions, locate,
 } = Puzzle;
 const upright = { turns: 0, flipped: false };
@@ -82,6 +82,21 @@ test('flips mirror a piece as it looks now, however it was turned', () => {
       assert.deepEqual(plain(orientedCells(piece, flipOver(o))), mirror(now, 1, -1), `${name} over`);
     }
   });
+});
+
+test('a piece has one orientation for each way it can look', () => {
+  const lookOf = (piece, o) => sorted(orientedCells(piece, o)).join(' ');
+  const counts = PIECES.map((_, piece) => {
+    const used = new Map(); // by look
+    for (const o of ORIENTATIONS) {
+      const first = firstLike(piece, o);
+      assert.equal(lookOf(piece, first), lookOf(piece, o));
+      assert.deepEqual(used.get(lookOf(piece, o)) ?? first, first);
+      used.set(lookOf(piece, o), first);
+    }
+    return used.size;
+  });
+  assert.deepEqual(counts, [2, 4, 4, 8, 4, 8, 8, 8]);
 });
 
 test('a piece that is partly off the calendar covers nothing', () => {
