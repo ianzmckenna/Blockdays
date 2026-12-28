@@ -93,7 +93,7 @@ function createFirebase() {
     await server.hold;
     if (!server.online) throw Object.assign(new Error('offline'), { code: 'unavailable' });
   };
-  const stamp = (date) => ({ toDate: () => date, toMillis: () => date.getTime() });
+  const stamp = (date) => ({ toMillis: () => date.getTime() });
   const snapshot = (data, id) => ({ id, exists: Boolean(data), data: () => data, metadata: { hasPendingWrites: false } });
   // The records right in a collection, with a query's `where` and `orderBy`. `reads` counts what Firestore would charge.
   const query = (at, isWanted, field) => ({
