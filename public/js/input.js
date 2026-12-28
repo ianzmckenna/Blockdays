@@ -1,6 +1,6 @@
 // Turns the pointer, the keyboard, and the buttons around the board into moves.
 // `state` is described in game.js.
-function createInput(state, view, moves, canvas) {
+function createInput(state, view, moves, canvas, hintPrompt) {
   const { $ } = Page;
 
   // --- Spinning the opening screen ------------------------------------------------------------
@@ -164,7 +164,7 @@ function createInput(state, view, moves, canvas) {
     else if (e.key === ' ' || e.key === 'Enter') pressMainKey(e);
     else if (e.key === 'Escape') moves.backToStage();
     else if (/^[1-8]$/.test(e.key)) moves.pick(Number(e.key) - 1);
-    else if (pressed === 'h' && !e.repeat && Settings.hints) moves.hint(); // Not while the button is hidden.
+    else if (pressed === 'h' && !e.repeat && Settings.hints) hintPrompt.request(); // Not while the button is hidden.
   }
 
   function pressArrow(e) {
@@ -187,7 +187,7 @@ function createInput(state, view, moves, canvas) {
 
   // --- Buttons --------------------------------------------------------------------------------
   const tools = document.querySelector('.tools.playing');
-  const ACTIONS = { hint: () => moves.hint() };
+  const ACTIONS = { hint: () => hintPrompt.request() };
   for (const id of Object.keys(moves.TURNS)) ACTIONS[id] = () => moves.reorient(id);
   for (const [id, act] of Object.entries(ACTIONS)) $(id).addEventListener('click', act);
 
@@ -261,6 +261,7 @@ function createInput(state, view, moves, canvas) {
     style.transform = `translate(${left}px, ${top}px) scale(${square / group.square})`;
     // Without this, they'd be drawn again for every step of the way. With it, they'd be a little blurry once there.
     style.willChange = square === group.square ? '' : 'transform';
+    if (hintPrompt.isOpen) hintPrompt.place();
     const spot = resetSpot();
     const scale = `scale(${spot.width / resetSize.width}, ${spot.height / resetSize.height})`;
     reset.style.transform = `translate(${spot.left}px, ${spot.top}px) ${scale}`;

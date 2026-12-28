@@ -1,7 +1,7 @@
 // The dialogs over the board: opening and closing them, the help, and the settings.
 // The results are in results.js, the archive in calendars.js, and the login, profile, and statistics in profile.js.
 
-// `timer` stops while a dialog is open.
+// `timer` stops while a dialog is open, unless it's the hint prompt.
 function createDialogs(state, timer) {
   const { $ } = Page;
 
@@ -18,7 +18,8 @@ function createDialogs(state, timer) {
   document.querySelectorAll('dialog').forEach((dialog) => {
     dialog.addEventListener('click', (e) => { if (e.target === dialog && outside(dialog, e)) dialog.close(); });
     dialog.addEventListener('close', () => {
-      timer.restart();
+      if (dialog === $('hint-prompt')) timer.tick();
+      else timer.restart();
       Settings.recolorBars();
     });
   });

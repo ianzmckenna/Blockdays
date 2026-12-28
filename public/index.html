@@ -179,6 +179,21 @@
     </div>
   </dialog>
 
+  <!-- A bubble over the hint button: see hintPrompt.js. -->
+  <dialog id="hint-prompt" aria-labelledby="hint-prompt-title" aria-describedby="hint-prompt-note">
+    <div class="hint-question">
+      <span id="hint-prompt-badge" class="badge" aria-hidden="true"></span>
+      <div>
+        <h2 id="hint-prompt-title" tabindex="-1" autofocus>Use a hint?</h2>
+        <p id="hint-prompt-note">You’ll miss the gold badge.</p>
+      </div>
+    </div>
+    <div class="dialog-buttons">
+      <button id="hint-prompt-yes" class="pill">Yes</button>
+      <button id="hint-prompt-no" class="pill solid">No</button>
+    </div>
+  </dialog>
+
   <dialog id="results" aria-labelledby="results-title">
     <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#close-icon"/></svg></button></form>
     <h2 id="results-title" tabindex="-1" autofocus>Solved!</h2>
@@ -386,6 +401,7 @@
   <script src="js/profileMotion.js"></script>
   <script src="js/profile.js"></script>
   <script src="js/moves.js"></script>
+  <script src="js/hintPrompt.js"></script>
   <script src="js/input.js"></script>
   <script src="js/game.js"></script>
 </body>

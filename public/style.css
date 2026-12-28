@@ -144,7 +144,7 @@ body {
   transition: --bar 0.4s -17ms, --bar-dimmed 0.4s -17ms, --dimmed 0.22s ease-in -17ms;
 }
 .bar.bottom { inset: auto 0 0; }
-body:has(dialog[open]) .bar { --dimmed: 1; transition-timing-function: ease, ease, ease-out; }
+body:has(dialog[open]:not(#hint-prompt)) .bar { --dimmed: 1; transition-timing-function: ease, ease, ease-out; }
 .recolor-bars #keys { position: fixed; }
 
 #scene {
@@ -419,7 +419,7 @@ body::after {
   pointer-events: none;
   transition: opacity 0.22s ease-in;
 }
-body:has(dialog[open])::after { opacity: 1; transition-timing-function: ease-out; }
+body:has(dialog[open]:not(#hint-prompt))::after { opacity: 1; transition-timing-function: ease-out; }
 /* Only iPhones and iPads support this. Both stay off the edges there, where Safari would find them instead of .bar,
    and leave its bars in the old colors. The shading's shadow covers the rest: Safari doesn't find those. */
 @supports (-webkit-touch-callout: none) {
@@ -686,6 +686,39 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 .saving p { flex: 1 1 120px; margin: 0; }
 .saving:not(:has(button:not([hidden]))) { padding: 0; border: 0; color: var(--muted); font-size: 14px; }
 .dialog-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Asks before a game's first hint, in a bubble over the hint button. hintPrompt.js sets where that is: --hint-x is its
+   middle, and --hint-y its top. It also measures --width, since the bubble is only as wide as its text. The page isn't
+   shaded, so that the board stays in view. */
+#hint-prompt {
+  --left: clamp(8px, var(--hint-x) - var(--width) / 2, 100vw - var(--width) - 8px); /* stays on the screen */
+  inset: auto auto calc(100% - var(--hint-y) + 15px) var(--left);
+  width: max-content;
+  max-width: none;
+  margin: 0;
+  padding: 18px 16px 16px;
+  overflow: visible; /* for the arrow */
+  box-shadow: none;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.22)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.22)); /* like the calendar's key */
+}
+.dark #hint-prompt { --card: var(--soft); }
+#hint-prompt::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  left: calc(var(--hint-x) - var(--left));
+  width: 20px;
+  height: 11px;
+  translate: -50%;
+  background: var(--card);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.hint-question { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.hint-question .badge { --size: 42px; flex: none; }
+#hint-prompt h2 { margin: 0 0 2px; padding: 0; font: 17px/1.25 var(--label); text-align: left; }
+#hint-prompt p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.3; }
+#hint-prompt .dialog-buttons { gap: 8px; }
+#hint-prompt .pill { flex: 1; }
 
 /* Signing in, under a few pages of the calendar that the profile will have. */
 #login { width: min(400px, calc(100vw - 24px)); text-align: center; }
