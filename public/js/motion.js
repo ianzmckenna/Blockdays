@@ -194,6 +194,8 @@ function createMotion(layout, rendering, view, wake) {
       actor.position.copy(actor.target);
       actor.velocity.set(0, 0, 0);
       actor.scale = actor.targetScale;
+      actor.turning = [];
+      actor.quaternion.copy(rotationFor(actor.orientation));
       Object.assign(actor.facing, { value: 0, velocity: 0 });
       actor.wait = 0; // It's only drawn there once it isn't waiting.
       actor.isStill = false;
