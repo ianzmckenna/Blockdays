@@ -5,6 +5,7 @@ const Shapes = (() => {
 
   // Colors and proportions, in board squares.
   const COLORS = {
+    table: '#fcfcfc', // the page shows through it, so this is --page in style.css
     cell: '#e6e6e6',
     cellLabel: '#c4c4c4',
     groove: '#b3b3b3',
@@ -20,6 +21,7 @@ const Shapes = (() => {
   // The date tiles are the same in both themes, so the board has to stay light enough for them to stand out.
   const DARK_COLORS = {
     ...COLORS,
+    table: '#1f2023',
     cell: '#4c4e56',
     cellLabel: '#9496a0',
     groove: '#303238',
