@@ -198,8 +198,8 @@
   }
 
   // The pieces hover over the board on the opening screen, arranged for a date that doesn't exist.
-  function showIntro() {
-    frameIntro();
+  function showIntro(options) {
+    frameIntro(options);
     view.sync(locate(JUNE_31));
   }
 
@@ -208,10 +208,9 @@
       moves.frameBoard({ jump: true });
       moves.show();
     } else {
-      showIntro();
+      showIntro({ jump: true });
     }
     view.settle();
-    if (!state.playing) frameIntro({ jump: true });
   };
 
   // --- Starting up ----------------------------------------------------------------------------------

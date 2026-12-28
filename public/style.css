@@ -282,7 +282,7 @@ footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); poin
   display: flex;
   gap: var(--gap);
 }
-.tools.solved { translate: -50%; }
+.tools.solved { translate: -50%; transform-origin: top; }
 .tool {
   flex: none;
   display: grid;
@@ -328,6 +328,7 @@ footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); poin
   border: 0;
   border-radius: 10px;
   background: none;
+  transform-origin: 0 0;
 }
 body.intro #reset { visibility: hidden; }
 .tools .pill {
