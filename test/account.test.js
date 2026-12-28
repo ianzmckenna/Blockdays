@@ -82,7 +82,7 @@ for (const when of ['signed in', 'signed out']) {
   });
 }
 
-test('library solves are never the day’s result', async () => {
+test('archive solves are never the day’s result', async () => {
   const page = await openSignedIn('2026-12-20');
   await page.play(0);
   assert.equal(results(page).length, 0);
@@ -644,11 +644,11 @@ const openCalendar = async (page) => {
   page.profile.open();
   await settle();
 };
-const LIBRARY_DAY = '2026-12-20';
+const ARCHIVE_DAY = '2026-12-20';
 
 for (const [name, date, solves, look, text] of [
-  ['with hints on another day', LIBRARY_DAY, [{ hints: 1 }], 'beaten', 'playing, solved'],
-  ['without hints on another day', LIBRARY_DAY, [{}], 'beaten hintless', 'playing, solved without hints'],
+  ['with hints on another day', ARCHIVE_DAY, [{ hints: 1 }], 'beaten', 'playing, solved'],
+  ['without hints on another day', ARCHIVE_DAY, [{}], 'beaten hintless', 'playing, solved without hints'],
   ['with hints on the day', TODAY, [{ hints: 1 }], 'beaten on-time', 'today, playing, solved on the day'],
   ['without hints on the day', TODAY, [{}], 'beaten hintless on-time starred', 'today, playing, solved on the day without hints'],
 ]) {
@@ -757,10 +757,10 @@ test('one account’s calendar isn’t shown to the next', async () => {
 const marked = ({ $ }, mark) => $('history-month').children.filter((day) => day.classList.contains(mark)).map((day) => day.dataset.day);
 
 test('the calendar marks today and the day being played, whether or not they’re solved', async () => {
-  const page = await openPage({ date: LIBRARY_DAY });
+  const page = await openPage({ date: ARCHIVE_DAY });
   for (const solve of [null, {}]) {
     if (solve) await page.play(0, solve);
-    page.library.open();
+    page.archive.open();
     assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [['12-22'], ['12-20']]);
     assert.equal(labelOf(page, 22), 'December 22, today');
     assert.equal(labelOf(page, 20), solve ? 'December 20, playing, solved without hints' : 'December 20, playing');
@@ -770,10 +770,10 @@ test('the calendar marks today and the day being played, whether or not they’r
   assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [[], []]);
 
   Object.assign(page.state, { key: TODAY, day: 22 });
-  page.library.open();
+  page.archive.open();
   assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [['12-22'], ['12-22']]);
   setNow(2026, 11, 23, 12);
-  page.library.open();
+  page.archive.open();
   assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [['12-23'], ['12-22']]);
 });
 
@@ -798,7 +798,7 @@ test('no day of the profile is marked until it has loaded', async () => {
 test('the Today button is there in other months, and goes back to today', async () => {
   const page = await openPage({ date: '2026-03-14' });
   const { $ } = page;
-  page.library.open();
+  page.archive.open();
   assert.equal($('history-name').textContent, 'March');
   assert.equal($('go-today').inert, false);
   $('go-today').click();
@@ -839,68 +839,68 @@ test('the calendar’s key opens and closes, without closing the profile', async
   assert.equal($('month-key').hidden, true);
 });
 
-// --- The library ------------------------------------------------------------------------
-const openLibrary = async (page) => {
-  page.library.open();
+// --- The archive ------------------------------------------------------------------------
+const openArchive = async (page) => {
+  page.archive.open();
   await settle();
 };
 const isUnsolved = (page) => page.$('history-month').children.every((_, i) => !looks(page, i + 1));
 
-test('the library has the same days as the profile, but picking one plays it', async () => {
-  const page = await openSignedIn(LIBRARY_DAY);
+test('the archive has the same days as the profile, but picking one plays it', async () => {
+  const page = await openSignedIn(ARCHIVE_DAY);
   await page.play(0);
-  await openLibrary(page);
+  await openArchive(page);
   assert.equal(looks(page, 20), 'beaten hintless');
   assert.equal(page.$('key-open').hidden, false);
   assert.match(page.$('history-note').textContent, /play/);
   page.$('history-month').children[19].click();
-  assert.deepEqual(page.played, [LIBRARY_DAY]);
-  assert.equal(page.$('library').open, false);
+  assert.deepEqual(page.played, [ARCHIVE_DAY]);
+  assert.equal(page.$('archive').open, false);
   assert.equal(page.$('profile').open, false);
 
-  // The same day in the profile opens its page, and doesn't look picked in the library afterwards.
-  await openDay(page, LIBRARY_DAY.slice(5));
+  // The same day in the profile opens its page, and doesn't look picked in the archive afterwards.
+  await openDay(page, ARCHIVE_DAY.slice(5));
   assert.equal(page.$('day-name-text').textContent, 'December 20');
   assert.equal(page.$('day-name-text').dataset.short, 'Dec 20');
   assert.equal(page.$('profile').open, true);
   assert.equal(page.played.length, 1);
-  await openLibrary(page);
+  await openArchive(page);
   assert.equal(looks(page, 20), 'beaten hintless');
   assert.ok(!page.$('history-month').children[19].ariaPressed);
 });
 
 for (const [name, date, solves, look] of [
-  ['with hints on another day', LIBRARY_DAY, [{ hints: 1 }], 'beaten'],
-  ['without hints on another day', LIBRARY_DAY, [{}], 'beaten hintless'],
+  ['with hints on another day', ARCHIVE_DAY, [{ hints: 1 }], 'beaten'],
+  ['without hints on another day', ARCHIVE_DAY, [{}], 'beaten hintless'],
   ['with hints on the day', TODAY, [{ hints: 1 }], 'beaten on-time'],
   ['with hints and then without on the day', TODAY, [{ hints: 1 }, {}], 'beaten hintless on-time starred'],
 ]) {
-  test(`while signed out, a day solved ${name} looks like it in the library until the tab is closed`, async () => {
+  test(`while signed out, a day solved ${name} looks like it in the archive until the tab is closed`, async () => {
     const page = await openPage({ date });
     for (const [i, solve] of solves.entries()) await page.play(i, solve);
     const day = Number(date.slice(8));
-    await openLibrary(page);
+    await openArchive(page);
     assert.equal(looks(page, day), look);
     assert.equal(looks(page, 5), '');
     assert.equal(page.$('key-open').hidden, false);
     assert.equal(page.$('history-month').classList.contains('loading'), false);
     const refreshed = await openPage({ date, before: page });
-    await openLibrary(refreshed);
+    await openArchive(refreshed);
     assert.equal(looks(refreshed, day), look, 'after a refresh');
     const { localStorage } = page.storages;
     const { sessionStorage } = (await openPage({ date })).storages;
     const inNewTab = await openPage({ date, before: { server: page.server, storages: { localStorage, sessionStorage } } });
-    await openLibrary(inNewTab);
+    await openArchive(inNewTab);
     assert.ok(isUnsolved(inNewTab));
   });
 }
 
-test('while signed out, unfinished puzzles look unsolved in the library, and any day can be played', async () => {
+test('while signed out, unfinished puzzles look unsolved in the archive, and any day can be played', async () => {
   const page = await openPage({ date: TODAY });
   const [{ o, at }] = page.Puzzle.locate(page.Puzzle.listSolutions(11, 22)[0]);
   page.state.game.pieces[0].o = o;
   page.moves.put(0, at);
-  await openLibrary(page);
+  await openArchive(page);
   assert.ok(isUnsolved(page));
   page.$('history-back').click();
   assert.equal(page.$('history-name').textContent, 'November');
@@ -908,11 +908,11 @@ test('while signed out, unfinished puzzles look unsolved in the library, and any
   assert.deepEqual(page.played, ['2026-11-03']);
 });
 
-test('signing in and out while the library is open goes between the session’s days and the account’s', async () => {
+test('signing in and out while the archive is open goes between the session’s days and the account’s', async () => {
   const page = await openPage({ date: TODAY });
   addResult(page, '2025-12-03');
   await page.play(0);
-  await openLibrary(page);
+  await openArchive(page);
   assert.equal(looks(page, 22), 'beaten hintless on-time starred');
   assert.equal(looks(page, 3), '');
   await page.server.signIn('ann');
@@ -920,21 +920,21 @@ test('signing in and out while the library is open goes between the session’s 
   assert.equal(looks(page, 3), 'beaten hintless on-time starred');
   await page.server.signIn(null);
   assert.ok(isUnsolved(page));
-  assert.equal(page.$('library').open, true);
+  assert.equal(page.$('archive').open, true);
   await page.play(1, { hints: 1 });
-  await openLibrary(page);
+  await openArchive(page);
   assert.equal(looks(page, 22), 'beaten on-time');
 });
 
-test('the library looks like it does while signed out until its days have loaded, or if they can’t be', async () => {
+test('the archive looks like it does while signed out until its days have loaded, or if they can’t be', async () => {
   const { server, play } = await openSignedIn();
   await play(0);
   let release;
   server.hold = new Promise((resolve) => { release = resolve; });
   const page = await openElsewhere({ server });
   const guest = await openPage({ date: TODAY });
-  await openLibrary(guest);
-  await openLibrary(page);
+  await openArchive(guest);
+  await openArchive(page);
   const lookOf = ({ $ }) => [$('history-month').className, $('history-month').inert, $('key-open').hidden, $('history-note').textContent,
     $('history-month').children.map((day) => day.ariaLabel)];
   assert.ok(isUnsolved(page));
@@ -942,17 +942,17 @@ test('the library looks like it does while signed out until its days have loaded
   page.$('history-month').children[20].click();
   assert.deepEqual(page.played, ['2026-12-21']);
 
-  await openLibrary(page);
+  await openArchive(page);
   page.server.online = false;
   release();
   await settle();
   assert.ok(isUnsolved(page));
   assert.match(page.$('history-note').textContent, /couldn’t be loaded/);
   page.$('history-month').children[19].click();
-  assert.deepEqual(page.played, ['2026-12-21', LIBRARY_DAY]);
+  assert.deepEqual(page.played, ['2026-12-21', ARCHIVE_DAY]);
 
   page.server.online = true;
-  await openLibrary(page);
+  await openArchive(page);
   assert.equal(looks(page, 22), 'beaten hintless on-time starred');
   assert.match(page.$('history-note').textContent, /^Pick a day/);
 });
