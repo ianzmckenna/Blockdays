@@ -1,66 +1,70 @@
 // The Reset Game key on the table. Only the look of it: the page has a see-through button in the same place.
 function createResetKey(layout, rendering, view, wake) {
   const { TABLE, KEY } = layout;
-  const { COLORS, DARK_COLORS } = Shapes;
-  const { scene, addMesh, painted, themed, mixed, makeLabel, drawText } = rendering;
+  const { lerp } = THREE.MathUtils;
 
   const key = {
-    group: new THREE.Group(),
+    part: rendering.addPart(Shapes.buildKey(KEY.width, KEY.height, KEY.thickness)),
     size: { value: 0, velocity: 0, target: 0 },
     press: { value: 0, velocity: 0, target: 0 },
     glow: { value: 0, velocity: 0, target: 0 },
+    isStill: false, // until something here changes
   };
-  key.group.position.set(KEY.x, KEY.y, TABLE);
-  scene.add(key.group);
-  key.mesh = addMesh(key.group, themed((dark) => {
-    const { reset, resetEdge } = dark ? DARK_COLORS : COLORS;
-    return Shapes.buildKeyGeometry(KEY.width, KEY.height, KEY.thickness, { face: reset, edge: resetEdge });
-  }), painted(), { cast: true });
-  key.label = makeLabel(key.group, 3, 0.6, KEY.thickness + 0.002, (g, unit) => {
-    drawText(g, 'Reset Game', 1.5 * unit, 0.3 * unit, 0.31 * unit, '#ffffff');
-  });
-  // Vertex colors are multiplied by the material's, so a tint is the ratio of two colors.
-  const resetTint = new THREE.Color();
-  rendering.onFade(() => {
-    key.label.material.color.copy(mixed('resetLabel'));
-    const [face, edge] = [mixed('reset'), mixed('resetEdge')];
-    resetTint.setRGB(edge.r / face.r, edge.g / face.g, edge.b / face.b, THREE.ColorManagement.workingColorSpace);
-  });
+  rendering.addLabel(key.part, 'Reset Game', { z: KEY.thickness + 0.002, paint: 'resetLabel' });
+
+  // While the pointer is on it, all of it is as dark as its edge.
+  let shine = 0;
+  function paintKey() {
+    const [face, edge] = [rendering.mixed('reset'), rendering.mixed('resetEdge')];
+    const tint = edge.clone();
+    for (const part of ['r', 'g', 'b']) tint[part] = lerp(1, edge[part] / face[part], shine);
+    rendering.setPaint('reset', face.multiply(tint));
+    rendering.setPaint('resetEdge', edge.multiply(tint));
+  }
+  rendering.onFade(paintKey);
 
   // Takes whether the pointer is over the real button, and whether it's pressed.
   function touch({ hover, press }) {
     if (hover !== undefined) key.glow.target = hover ? 1 : 0;
     if (press !== undefined) key.press.target = press ? 1 : 0;
+    key.isStill = false;
     wake();
   }
   // Shows a press that was too quick to see, or that came from the keyboard.
   function tap() {
     key.press.value = Math.max(key.press.value, 0.8);
+    key.isStill = false;
     wake();
   }
 
   // Moves the key forward in time. Returns whether it's still moving.
   function move(dt) {
-    let moving = false;
-    const step = (spring, stiffness, damping) => { if (moveSpring(spring, stiffness, damping, dt)) moving = true; };
-    key.size.target = view.mode === 'intro' ? 0 : 1;
-    step(key.size, 260, 22);
-    step(key.press, 1900, 57);
-    step(key.glow, 1400, 75);
-    const size = Math.max(key.size.value, 0.0001);
-    key.group.visible = size > 0.01;
-    key.group.scale.set(size, size, size * (1 - key.press.value * 0.55));
-    const glow = Math.max(key.glow.value, Math.min(key.press.value, 1));
-    key.mesh.material.color.setScalar(1).lerp(resetTint, glow);
-    return moving;
+    const target = view.mode === 'intro' ? 0 : 1;
+    if (key.isStill && key.size.target === target) return false;
+    key.size.target = target;
+    const isSizing = moveSpring(key.size, 260, 22, dt);
+    const isPressing = moveSpring(key.press, 1900, 57, dt);
+    const isGlowing = moveSpring(key.glow, 1400, 75, dt);
+    key.isStill = !isSizing && !isPressing && !isGlowing;
+
+    const size = key.size.value > 0.01 ? key.size.value : 0;
+    const { matrix } = key.part;
+    const [wide] = matrix.elements;
+    const tall = matrix.elements[10];
+    matrix.makeScale(size, size, size * (1 - key.press.value * 0.55)).setPosition(KEY.x, KEY.y, TABLE);
+    if (matrix.elements[0] !== wide || matrix.elements[10] !== tall) rendering.place(key.part);
+
+    const nextShine = Math.max(key.glow.value, Math.min(key.press.value, 1));
+    if (nextShine !== shine) {
+      shine = nextShine;
+      paintKey();
+    }
+    return !key.isStill;
   }
 
   // Where the key is on the page, for lining up the real button.
-  function area() {
-    const cornerAt = (right, up) => new THREE.Vector3(
-      KEY.x + (right * KEY.width) / 2, KEY.y + (up * KEY.height) / 2, TABLE + KEY.thickness);
-    return view.areaOf([cornerAt(-1, -1), cornerAt(-1, 1), cornerAt(1, -1), cornerAt(1, 1)]);
-  }
+  const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([right, up]) => new THREE.Vector3(
+    KEY.x + (right * KEY.width) / 2, KEY.y + (up * KEY.height) / 2, TABLE + KEY.thickness));
 
-  return { touch, tap, move, area };
+  return { touch, tap, move, corners };
 }
