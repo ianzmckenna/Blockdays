@@ -436,7 +436,7 @@ function createMotion(layout, rendering, view, wake) {
 
   return {
     pieces, sync, settle, setDate, showGhost, nudge, shake, celebrate, move, pieceAt,
-    // Whether the pieces are only bobbing on the opening screen.
+    // Whether the pieces go slower than this, in squares a second. On the opening screen, one of them is always faster.
     get slow() { return pieces.every((actor) => actor.velocity.length() < 0.5 && !actor.turning.length); },
   };
 }
