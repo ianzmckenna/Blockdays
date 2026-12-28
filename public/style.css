@@ -306,9 +306,9 @@ footer { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); poin
   background: var(--hint);
   color: var(--on-yellow);
   opacity: var(--hint-shown);
-  transition: --hint-shown 0.35s, visibility 0.35s, background-color 0.15s, transform 0.1s;
+  transition: --hint-shown 0.35s, visibility 0s, background-color 0.15s, transform 0.1s;
 }
-.no-hints .hint { --hint-shown: 0; visibility: hidden; }
+.no-hints .hint { --hint-shown: 0; visibility: hidden; transition-delay: 0s, 0.35s, 0s, 0s; }
 .tool svg { width: 57.5%; height: 57.5%; }
 #flip-sideways svg, #flip-over svg, .turns :nth-child(2) > .tool svg { width: 62.5%; height: 62.5%; }
 .tool:active:not(:disabled) { transform: scale(0.93); }
@@ -457,7 +457,7 @@ dialog h2 {
   width: calc(7 * var(--cell));
   margin: calc(16px + 0.5 * var(--cell)) auto calc(3 * var(--cell)); /* room for the frame and the piece under it */
 }
-#example svg { position: absolute; inset: 0; overflow: visible; }
+#example svg { display: block; overflow: visible; }
 #example-board { margin: 0; }
 #example-board::before, #example-calendar { z-index: -1; }
 #example-calendar {
@@ -474,32 +474,50 @@ dialog h2 {
 .dark #example-calendar { color: #9496a0; }
 /* Covers the calendar's own text while the picture loads. */
 #example-board .date-tile { border-radius: 24%; background-color: #1c1c1c; }
-.pointer { width: calc(3 * var(--cell)); } /* narrow, so the dialog doesn't scroll sideways when this is away */
+/* narrow, so the dialog doesn't scroll sideways when this is away */
+.pointer { position: absolute; top: 0; left: 0; width: calc(3 * var(--cell)); }
 .pointer path { stroke-linejoin: round; }
 .pointer .cursor { fill: #121212; stroke: #fff; stroke-width: 9; }
 .pointer .finger { display: none; fill: #fff; stroke: #121212; }
 /* The red piece, which comes first, and what's holding it. They wait under the board's short last row, and drag into
    place over and over. */
 #example-board .piece:first-child, .pointer {
-  --shadow: none;
   --away: calc(4 * var(--cell)) calc(2.5 * var(--cell));
   z-index: 1;
   translate: var(--away);
-  filter: var(--shadow);
+}
+/* Its shadow is a black copy of it. Browsers would draw everything again for each frame of a drop-shadow that moves. */
+#example-board .piece:first-child { background: none; }
+#example-board .piece:first-child::before, #example-board .piece:first-child::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--light-image) 0 0 / 100% 100%;
+}
+.dark #example-board .piece:first-child::before, .dark #example-board .piece:first-child::after {
+  background-image: var(--dark-image);
 }
 /* The piece has a quarter turn, and its shadow turns with it, so this falls to the bottom right. */
-#example-board .piece:first-child {
-  --shade: rgb(0 0 0 / 0.2);
-  --shadow: drop-shadow(calc(0.26 * var(--cell)) calc(-0.2 * var(--cell)) 0 var(--shade));
+#example-board .piece:first-child::before {
+  --shade: 0.2;
+  --fallen: calc(0.26 * var(--cell)) calc(-0.2 * var(--cell));
+  translate: var(--fallen);
+  filter: brightness(0);
+  opacity: var(--shade);
 }
-.dark #example-board .piece:first-child { --shade: rgb(0 0 0 / 0.45); }
-:root:not(.calm) :is(#example-board .piece:first-child, .pointer) {
-  animation: drag-in 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+.dark #example-board .piece:first-child::before { --shade: 0.45; }
+:root:not(.calm) :is(#example-board .piece:first-child, .pointer) { animation: drag-in 4.5s infinite; }
+:root:not(.calm) #example-board .piece:first-child::before { animation: land 4.5s infinite; }
+:root:not(.calm) :is(#example-board .piece:first-child, #example-board .piece:first-child::before, .pointer) {
+  animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
 }
 @keyframes drag-in {
-  /* eslint-disable-next-line css/no-invalid-properties -- it mixes up the variables inside this one */
-  0%, 12%, 100% { translate: var(--away); filter: var(--shadow); }
-  38%, 78% { translate: 0 0; filter: drop-shadow(0 0 0 rgb(0 0 0 / 0)); }
+  0%, 12%, 100% { translate: var(--away); }
+  38%, 78% { translate: 0 0; }
+}
+@keyframes land {
+  0%, 12%, 100% { translate: var(--fallen); opacity: var(--shade); }
+  38%, 78% { translate: 0 0; opacity: 0; }
 }
 #help .lead { margin-bottom: 20px; text-align: center; text-wrap: balance; }
 
@@ -852,10 +870,21 @@ label.setting { cursor: pointer; }
 /* The profile before it has loaded: the same boxes and days, but blank, with a wave passing over them. */
 .stat-cards.loading div > * { visibility: hidden; }
 .month.loading button { border-color: transparent; background: var(--soft); color: transparent; }
-:root:not(.calm) .loading:is(.stat-cards, .month) > * {
+/* The wave is another color over each of them, which comes and goes. Browsers can do that without drawing them again. */
+.loading:is(.stat-cards, .month) > * { position: relative; }
+.loading:is(.stat-cards, .month) > *::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--line);
+  opacity: 0;
+}
+.month.loading > *::after { inset: -1px; } /* over the border too */
+:root:not(.calm) .loading:is(.stat-cards, .month):not(.still) > *::after {
   animation: wave 1.8s ease-in-out calc(var(--steps) * 0.1s) infinite;
 }
-@keyframes wave { 0%, 42%, 100% { background-color: var(--soft); } 20% { background-color: var(--line); } }
+@keyframes wave { 0%, 42%, 100% { opacity: 0; } 20% { opacity: 1; } }
 
 /* Goes to today's month, from the end of the last row. Its box is as big as a day's cell, without knowing how big that
    is. */
@@ -884,12 +913,12 @@ label.setting { cursor: pointer; }
   background: var(--soft);
   font: 14px/1 var(--label);
   pointer-events: auto;
-  transition: background-color 0.15s, opacity 0.2s, visibility 0.2s;
+  transition: background-color 0.15s, opacity 0.2s, visibility 0s;
 }
 /* today's circle */
 #go-today::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
 #go-today::after { content: ''; position: absolute; inset: -6px; } /* makes it easier to press */
-#go-today[inert] { opacity: 0; visibility: hidden; }
+#go-today[inert] { opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 0.2s; }
 @media (hover: hover) { #go-today:hover { background: var(--line); } }
 
 /* The key opens in a bubble over the days, from the question mark beside the month. */
