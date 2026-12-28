@@ -192,7 +192,7 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   border-radius: 50%;
   background: none;
 }
-.icon:disabled { color: var(--tool-off); pointer-events: none; } /* as for .tool */
+.icon:disabled { color: var(--tool-off-line); pointer-events: none; } /* fainter than a .tool: there's no outline to go by */
 .icon svg { display: block; width: 24px; height: 24px; }
 .icon svg, .tool svg, kbd svg {
   fill: none;
