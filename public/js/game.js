@@ -11,7 +11,7 @@
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Dates, () => Store,
     () => Account, () => SavedHistory, () => Rules, () => Page, () => Board, () => Records, () => createDialogs,
     () => createBubble, () => createResults, () => createCalendar, () => createArchive, () => createProfileMotion,
-    () => createProfile, () => createMoves, () => createInput,
+    () => createProfile, () => createMoves, () => createHintPrompt, () => createInput,
   ];
   try {
     parts.forEach((part) => part());
@@ -53,11 +53,13 @@
   const LONGEST_TICK = 2000; // in ms; a longer gap means the computer was asleep, which not every browser tells
   let lastTick = performance.now();
   let shownTime = '';
+  // Dialogs pause the game, except for the hint prompt, which leaves the board in view.
+  const isPaused = () => isDialogOpen() && !$('hint-prompt').open;
   const timer = {
     // Counts the time since the last tick, unless the game was paused.
     tick() {
       const now = performance.now();
-      if (state.playing && !state.game.done && !document.hidden && !isDialogOpen()) {
+      if (state.playing && !state.game.done && !document.hidden && !isPaused()) {
         state.game.elapsed += Math.min(now - lastTick, LONGEST_TICK) / 1000;
       }
       lastTick = now;
@@ -91,7 +93,8 @@
     start();
   });
   const moves = createMoves(state, view, timer, results.open);
-  createInput(state, view, moves, canvas);
+  const hintPrompt = createHintPrompt(state, dialogs, moves);
+  createInput(state, view, moves, canvas, hintPrompt);
   Settings.onChange(view.restyle);
 
   // --- Opening a puzzle -----------------------------------------------------------------------------

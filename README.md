@@ -20,6 +20,8 @@ Drag or flick the opening screen to spin the board. `SPIN` in [public/js/camera.
 
 The gear icon opens the settings: theme, reduced motion, and whether to show the timer and the hint button. They're kept in the browser, separately from progress, and aren't part of an account. The theme and reduced motion follow the device until they're changed.
 
+Hints rule out the gold badge, so the first one in each game asks to be confirmed, on past dates too. It stops asking for a day that already has its star in the calendar.
+
 The dark theme's piece colors are the `dark` ones in [public/js/puzzle.js](public/js/puzzle.js), and its board colors are `DARK_COLORS` in [public/js/shapes.js](public/js/shapes.js).
 
 Switching themes fades the colors, over the time set by `--fade` in [public/style.css](public/style.css). For a new color variable to fade too, give it an `@property` line and add it to the `transition-property` list there.
@@ -85,6 +87,7 @@ The scripts share names instead of importing them, so that the game opens from a
 - [public/js/game.js](public/js/game.js) - starts the game and connects its parts. It has the state they share, the timer, and going between the opening screen and a puzzle.
 - [public/js/rules.js](public/js/rules.js) - where pieces can go, and what a hint does.
 - [public/js/moves.js](public/js/moves.js) - everything a player can do to the pieces.
+- [public/js/hintPrompt.js](public/js/hintPrompt.js) - asking before a game's first hint.
 - [public/js/input.js](public/js/input.js) - turns the pointer, the keyboard, and the buttons around the board into moves.
 - [public/js/board.js](public/js/board.js) - flat pictures of a solved board, for the results, the profile, and the help.
 - [public/js/dialogs.js](public/js/dialogs.js) - opening and closing dialogs, the help, and the settings.

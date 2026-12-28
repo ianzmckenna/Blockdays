@@ -11,7 +11,7 @@ const SCRIPTS = [...fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').mat
   .map(([, name]) => name).filter((name) => !IN_3D.includes(name));
 const scriptsWithout = (...names) => SCRIPTS.filter((name) => !names.includes(name));
 
-const DIALOGS = ['help', 'results', 'stats', 'login', 'profile', 'settings', 'archive'];
+const DIALOGS = ['help', 'hint-prompt', 'results', 'stats', 'login', 'profile', 'settings', 'archive'];
 
 // Lets everything that's waiting for an answer go on.
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
@@ -57,6 +57,7 @@ function createDocument() {
     click() { this.listeners.click?.forEach((listener) => listener({ target: this })); }
     focus() { document.activeElement = this; }
     scrollIntoView() {}
+    getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; }
     showModal() { this.open = true; }
     close() {
       if (!this.open) return;
@@ -174,7 +175,7 @@ async function openPage({ date, before }) {
     setTimeout: (run, delay) => timers.push({ run, delay }),
     clearTimeout: (id) => { if (id) timers[id - 1].isCleared = true; },
   });
-  runScripts(context, scriptsWithout('settings', 'dialogs', 'input', 'game'));
+  runScripts(context, scriptsWithout('settings', 'dialogs', 'hintPrompt', 'input', 'game'));
   const page = vm.runInContext(`({
     Puzzle, Store, Account, SavedHistory, Rules, createProfileMotion, createCalendar, createProfile, createArchive, createResults,
     createMoves,
@@ -222,6 +223,7 @@ function openGame({ clock, localStorage = createStorage(), server }) {
   let state;
   let view;
   let moves;
+  let hintPrompt;
   const context = vm.createContext({
     document, localStorage, sessionStorage: createStorage(), location: { protocol: server ? 'https:' : 'file:', hostname: '', search: '' }, navigator: {},
     firebase: server?.firebase,
@@ -235,13 +237,13 @@ function openGame({ clock, localStorage = createStorage(), server }) {
     createLayout() {}, createRendering() {}, createCamera() {}, createResetKey() {}, createMotion() {},
     createScene: () => new Proxy({}, { get: (its, name) => its[name] ?? (() => 0) }),
     // What game.js makes for itself.
-    createInput: (...parts) => { [state, view, moves] = parts; },
+    createInput: (...parts) => { [state, view, moves, , hintPrompt] = parts; },
   });
   runScripts(context, scriptsWithout('input'));
   const Puzzle = vm.runInContext('Puzzle', context);
   document.getElementById('help').open = false;
   return {
-    $: document.getElementById, state, view, moves, localStorage, tick: () => tick(),
+    $: document.getElementById, state, view, moves, hintPrompt, localStorage, tick: () => tick(),
     // Passes some time with the page open.
     wait(seconds) {
       for (let i = 0; i < seconds * 4; i++) {

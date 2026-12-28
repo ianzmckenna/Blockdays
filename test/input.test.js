@@ -29,9 +29,10 @@ function openButtons() {
   const done = [];
   const moves = {
     TURNS: Object.fromEntries(TURNS.map((id) => [id, {}])),
-    reorient: (id) => done.push(id), hint: () => done.push('hint'), resetGame: () => done.push('reset'),
+    reorient: (id) => done.push(id), resetGame: () => done.push('reset'),
   };
-  context.createInput({ playing: true, game: {} }, { touchReset() {}, tapReset() {} }, moves, createElement('scene'));
+  const hintPrompt = { request: () => done.push('hint') };
+  context.createInput({ playing: true, game: {} }, { touchReset() {}, tapReset() {} }, moves, createElement('scene'), hintPrompt);
 
   let now = 1000;
   function send(type, target, details) {

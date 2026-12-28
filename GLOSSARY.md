@@ -6,7 +6,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 
 - [High-level terms](#high-level-terms)
 - Screens: [Intro](#intro), [Play](#play), [Solved](#solved)
-- Dialogs: [Shared parts](#shared-parts), [Help](#help), [Results](#results), [Statistics](#statistics), [Login](#login), [Profile](#profile), [Archive](#archive), [Settings](#settings)
+- Dialogs: [Shared parts](#shared-parts), [Help](#help), [Hint prompt](#hint-prompt), [Results](#results), [Statistics](#statistics), [Login](#login), [Profile](#profile), [Archive](#archive), [Settings](#settings)
 - [Admin panels](#admin-panels)
 - [Words with several meanings](#words-with-several-meanings)
 
@@ -145,6 +145,13 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 | **Pointer** | The arrow that drags the red piece in, or a finger on touchscreens. | `.pointer` | `.cursor`, `.finger` |
 | **Turns** | The pictures of the tools under Rotate, Flip and Hint, with their keys. | `.turns` | "Pictures of the buttons" |
 | **Shortcuts** | The rest of the keyboard keys: Pick a piece, Lift, Move, Place and Reset. Touchscreens don't show any keys. | `.shortcuts` | `.keys`, `#keys` (all the keys, for screen readers) |
+
+### Hint prompt
+
+| Term | What it is | In the code | Other names |
+| --- | --- | --- | --- |
+| **Hint prompt** | The bubble over the hint button that asks before a game's first hint. Unlike other dialogs, it has no shading, and the timer goes on. | `#hint-prompt`, `createHintPrompt` | "bubble" |
+| **Prompt badge** | The badge that the game can still earn: `starred` today, and `hintless` on a past date. | `#hint-prompt-badge` | "gold badge" |
 
 ### Results
 
