@@ -186,13 +186,45 @@ function createInput(state, view, moves, canvas) {
   }
 
   // --- Buttons --------------------------------------------------------------------------------
-  for (const id of Object.keys(moves.TURNS)) $(id).addEventListener('click', () => moves.reorient(id));
-  $('hint').addEventListener('click', moves.hint);
+  const tools = document.querySelector('.tools.playing');
+  const ACTIONS = { hint: () => moves.hint() };
+  for (const id of Object.keys(moves.TURNS)) ACTIONS[id] = () => moves.reorient(id);
+  for (const [id, act] of Object.entries(ACTIONS)) $(id).addEventListener('click', act);
+
+  // Each finger presses its own button, without waiting for a click. When two taps overlap, Safari only clicks once,
+  // halfway between them, which is the hint button for the two that flip.
+  const CLICK_MS = 500; // how long after a touch its click can still come
+  const presses = new Map(); // where each finger went down on a button, by pointer: { button, x, y }
+  let touchedAt = -Infinity; // when a finger that went down on one of these buttons was last lifted or interrupted
+  const expectClick = () => { touchedAt = -Infinity; }; // The next one isn't from that finger.
+  document.addEventListener('pointerdown', (e) => {
+    const button = tools.contains(e.target) ? e.target.closest('button') : null;
+    if (button && e.pointerType === 'touch') presses.set(e.pointerId, { button, x: e.clientX, y: e.clientY });
+    else expectClick();
+  }, true);
+  document.addEventListener('pointerup', (e) => {
+    const press = presses.get(e.pointerId);
+    if (!press) return;
+    presses.delete(e.pointerId);
+    touchedAt = e.timeStamp;
+    // Sliding off a button before letting go cancels it. It shrinks while it's pressed, so a finger on its edge that
+    // stays still can end up just outside.
+    const { button, x, y } = press;
+    const isStill = Math.hypot(e.clientX - x, e.clientY - y) < 6;
+    if (isStill || button.contains(document.elementFromPoint(e.clientX, e.clientY))) ACTIONS[button.id]();
+  });
+  document.addEventListener('pointercancel', (e) => { if (presses.delete(e.pointerId)) touchedAt = e.timeStamp; });
+  document.addEventListener('keydown', expectClick, true); // Keys can click buttons too.
+  // Wherever it lands: the last hint can put another button there.
+  document.addEventListener('click', (e) => {
+    if (e.timeStamp - touchedAt > CLICK_MS) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
 
   // The real button follows the red key in the scene, and tells it when it's pressed.
   const reset = $('reset');
   // The buttons around the board follow it too, and grow and shrink along with it.
-  const tools = document.querySelector('.tools.playing');
   const results = document.querySelector('.tools.solved');
   function follow(element, { left, top, square }) {
     element.style.transform = `translate(${left}px, ${top}px)`;
