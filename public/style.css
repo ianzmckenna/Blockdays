@@ -820,7 +820,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
   text-align: center;
   text-wrap: balance;
 }
-.solve-text .badge-box, #day-label { position: relative; } /* what the bubble is under */
+.solve-text .badge-box, #day-label:not(.old-text) { position: relative; } /* what the bubble is under */
 .badge { display: block; width: var(--size); height: var(--size); padding: 0; border: 0; border-radius: 22%; background: none; }
 .badge:disabled { pointer-events: none; } /* an empty one */
 .badge svg { display: block; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; }
