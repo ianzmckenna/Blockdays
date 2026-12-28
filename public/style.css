@@ -553,25 +553,27 @@ dialog h2 {
 }
 /* The piece has a quarter turn, and its shadow turns with it, so this falls to the bottom right. */
 #example-board .piece:first-child::before {
-  --shade: 0.2;
   --fallen: calc(0.26 * var(--cell)) calc(-0.2 * var(--cell));
   translate: var(--fallen);
   filter: brightness(0);
-  opacity: var(--shade);
+  opacity: 0.2;
 }
-.dark #example-board .piece:first-child::before { --shade: 0.45; }
-:root:not(.calm) :is(#example-board .piece:first-child, .pointer) { animation: drag-in 4.5s infinite; }
-:root:not(.calm) #example-board .piece:first-child::before { animation: land 4.5s infinite; }
-:root:not(.calm) :is(#example-board .piece:first-child, #example-board .piece:first-child::before, .pointer) {
-  animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+.dark #example-board .piece:first-child::before { opacity: 0.45; }
+:root:not(.calm) :is(#example-board .piece:first-child, .pointer) {
+  animation: drag-in 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+:root:not(.calm) #example-board .piece:first-child::before {
+  animation: land 4.5s linear infinite;
 }
 @keyframes drag-in {
   0%, 12%, 100% { translate: var(--away); }
   38%, 78% { translate: 0 0; }
 }
+/* The shadow only changes on the half of the way that's closer to the piece's place, so it can still be seen until the
+   piece is there. At 22% and 86%, it's about halfway. */
 @keyframes land {
-  0%, 12%, 100% { translate: var(--fallen); opacity: var(--shade); }
-  38%, 78% { translate: 0 0; opacity: 0; }
+  0%, 22%, 86%, 100% { translate: var(--fallen); }
+  38%, 78% { translate: 0 0; }
 }
 #help .lead { margin-bottom: 20px; text-align: center; text-wrap: balance; }
 
