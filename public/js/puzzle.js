@@ -42,7 +42,6 @@ const Puzzle = (() => {
     const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     // Pieces turn around the middle of their bounding box.
     piece.photoAt = { x: (left + right) / 2, y: (bottom + top) / 2 };
-    piece.wide = right - left > top - bottom;
     piece.cells = piece.photo.map(([x, y]) => [x - piece.photoAt.x, y - piece.photoAt.y]);
     // The same cells as rows of 1s and 0s from the top down, for building the model.
     piece.rows = Array.from({ length: top - bottom + 1 }, () => Array(right - left + 1).fill(0));

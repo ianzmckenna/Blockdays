@@ -28,6 +28,10 @@ test('a new game has every piece off the board', () => {
   assert.equal(done, false);
 });
 
+test('a new game has the pieces turned the way they are on the opening screen', () => {
+  assert.deepEqual(Rules.blank().pieces.map((p) => p.o), locate(Puzzle.JUNE_31).map((p) => p.o));
+});
+
 test('new games don’t share anything', () => {
   Rules.blank().pieces[0].o.turns = 3;
   assert.notEqual(Rules.blank().pieces[0].o.turns, 3);
