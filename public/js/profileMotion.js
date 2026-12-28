@@ -1,6 +1,6 @@
 // How the profile and the calendar move: a day of the calendar grows into its page in the profile and back, the days
 // turn around once they've loaded and into those of another month, the pieces of a day's solution make way for the next
-// one's, and the key pops out of its arrow.
+// one's, and bubbles pop out of their arrows.
 // With reduced motion, everything changes at once instead.
 function createProfileMotion() {
   const { $, add } = Page;
@@ -32,7 +32,7 @@ function createProfileMotion() {
   }
   const page = createStage();
   const month = createStage();
-  const key = createStage();
+  const bubbles = createStage();
   const solution = createStage();
 
   // --- Between the profile and a day ------------------------------------------------------
@@ -384,17 +384,17 @@ function createProfileMotion() {
     });
   }
 
-  // --- The key ------------------------------------------------------------------------------
-  function showKey(value) {
-    key.stop();
-    const bubble = $('month-key');
+  // --- Bubbles ------------------------------------------------------------------------------
+  // `card` is the part of it to have in view.
+  function showBubble(bubble, value, card) {
+    bubbles.stop();
     const wasHidden = bubble.hidden;
     bubble.hidden = !value;
     // On short screens, it may not all be in view.
-    if (value) $('month-looks').scrollIntoView({ block: 'nearest', behavior: Settings.calm ? 'auto' : 'smooth' });
+    if (value) card.scrollIntoView({ block: 'nearest', behavior: Settings.calm ? 'auto' : 'smooth' });
     if (Settings.calm || wasHidden !== value) return;
     bubble.hidden = false;
-    key.play((move, after) => {
+    bubbles.play((move, after) => {
       after(() => { bubble.hidden = !value; });
       move(bubble, { opacity: value ? [0, 1] : [1, 0] }, value ? 90 : 120, { easing: 'linear' });
       if (value) move(bubble, { transform: ['scale(.35)', 'none'] }, 280, { easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
@@ -403,8 +403,8 @@ function createProfileMotion() {
   }
 
   function stop() {
-    for (const stage of [page, month, key, solution]) stage.stop();
+    for (const stage of [page, month, bubbles, solution]) stage.stop();
   }
 
-  return { turnPage, turnMonth, turnSolution, reveal, showKey, stop };
+  return { turnPage, turnMonth, turnSolution, reveal, showBubble, stop };
 }

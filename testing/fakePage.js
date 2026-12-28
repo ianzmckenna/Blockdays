@@ -182,7 +182,7 @@ async function openPage({ date, before }) {
   await fire('load');
 
   const $ = document.getElementById;
-  $('month-key').hidden = true; // as in index.html
+  for (const id of ['month-key', 'day-bubble', 'results-bubble']) $(id).hidden = true; // as in index.html
   const [, month, day] = date.split('-').map(Number);
   const state = {
     key: date, month: month - 1, day, game: page.Rules.blank(), playing: true, selected: -1, drag: null, carried: null,
@@ -193,7 +193,7 @@ async function openPage({ date, before }) {
   const profile = page.createProfile(state, dialogs, calendar, motion);
   const played = []; // the dates picked in the archive
   const archive = page.createArchive(state, dialogs, calendar, (key) => played.push(key));
-  const results = page.createResults(state, dialogs, profile);
+  const results = page.createResults(state, dialogs, profile, motion);
   const view = { sync() {}, showGhost() {}, setView: () => 0 };
   const moves = page.createMoves(state, view, { tick() {}, restart() {} }, () => {});
   moves.begin(state.game);

@@ -56,12 +56,14 @@ function createCalendar(state, motion) {
   let uid = null; // whose history it shows
   let connected = null; // whose account it's connected to
   let arrived = false; // whether this account's history has been on show
-  let keyShown = false;
+
+  // What the looks of the days mean.
+  const key = createBubble($('key-open'), $('month-key'), ['profile', 'archive'], motion, $('month-looks'));
 
   // This doesn't open the dialog itself.
   function open(nextHost, firstMonth) {
     motion.stop();
-    showKey(false);
+    key.close();
     host = nextHost;
     month = firstMonth;
     $(host.parent).append($('calendar'));
@@ -125,7 +127,7 @@ function createCalendar(state, motion) {
       return;
     }
     const hasLooks = arrived || !host.needsAccount;
-    if (!hasLooks) showKey(false);
+    if (!hasLooks) key.close();
     $('key-open').hidden = !hasLooks; // There's nothing to explain yet.
     const grid = $('history-month');
     grid.classList.toggle('loading', isWaiting());
@@ -164,18 +166,6 @@ function createCalendar(state, motion) {
     $('history-month').querySelector('.today').focus({ preventScroll: true }); // The button is gone now.
   }
 
-  // What the looks of the days mean. It closes once the player goes on to something else.
-  // It can have the focus itself, or else pressing on it would move the focus out of it.
-  function showKey(value) {
-    if (value === keyShown) return;
-    keyShown = value;
-    $('key-open').ariaExpanded = value;
-    motion.showKey(value);
-  }
-  function leaveKey({ target }) {
-    if (!$('key-open').contains(target) && !$('month-key').contains(target)) showKey(false);
-  }
-
   SavedHistory.onChange(() => {
     const isNew = (Account.user?.uid ?? null) !== connected;
     connected = Account.user?.uid ?? null;
@@ -187,21 +177,10 @@ function createCalendar(state, motion) {
   $('history-back').addEventListener('click', () => turnTo((month + 11) % 12, -1));
   $('history-next').addEventListener('click', () => turnTo((month + 1) % 12, 1));
   $('go-today').addEventListener('click', goToToday);
-  $('key-open').addEventListener('click', () => showKey(!keyShown));
-  for (const id of ['profile', 'archive']) {
-    $(id).addEventListener('click', leaveKey);
-    $(id).addEventListener('focusin', leaveKey);
-    $(id).addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || !keyShown) return;
-      e.preventDefault(); // Only the key closes, and not the dialog.
-      showKey(false);
-      $('key-open').focus();
-    });
-  }
 
   return {
     open, draw,
-    closeKey: () => showKey(false),
+    closeKey: key.close,
     get hasArrived() { return arrived; },
     get isWaiting() { return isWaiting(); },
     get hasProblem() { return hasProblem(); },

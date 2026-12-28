@@ -55,11 +55,12 @@ const Page = (() => {
     }
   }
 
-  // Gives a solution's badge one of the looks from Records, and returns that in words.
+  // Gives a solution's badge one of the looks from Records, and returns that in words. An empty one can't be pressed.
   function drawBadge(badge, look) {
     const text = Records.LOOK_TEXTS[look].replace('s', 'S');
     badge.className = `badge ${look}`;
     badge.ariaLabel = text;
+    badge.disabled = !look;
     return text;
   }
 
