@@ -416,8 +416,11 @@ function createRendering(canvas, layout, wake) {
     const toSun = light.toSun.value.set(Math.sin(around) * Math.cos(up), Math.cos(around) * Math.cos(up), Math.sin(up));
     // Sunlight is parallel, so only its direction matters. The distance just has to clear the pieces.
     sun.position.copy(toSun).multiplyScalar(25);
-    sun.position.x += middle;
-    sun.lookAt(middle, 0, 0); // Shadows only reach so far from where it points.
+    // Shadows only reach so far from where it points, so that goes around with the view too.
+    const [x, y] = [middle * Math.cos(yaw), middle * Math.sin(yaw)];
+    sun.position.x += x;
+    sun.position.y += y;
+    sun.lookAt(x, y, 0);
     sun.updateMatrixWorld();
     light.sunMatrix.value.multiplyMatrices(ON_MAP, sun.projectionMatrix).multiply(sun.matrixWorldInverse);
     drift.x = -toSun.x / toSun.z;

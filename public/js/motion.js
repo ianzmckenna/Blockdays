@@ -18,11 +18,12 @@ function moveSpring(spring, stiffness, damping, dt) {
 
 function createMotion(layout, rendering, view, wake) {
   const { PIECES, squares } = Puzzle;
-  const { PIECE_HALF, TABLE, Y_AXIS, introHeight, rotationFor, placesFor } = layout;
+  const { PIECE_HALF, TABLE, BOARD, Y_AXIS, Z_AXIS, introHeight, rotationFor, placesFor } = layout;
 
   // Feel.
   const SPRING = 260;
   const DAMPING = 25;
+  const FACING_DAMPING = 2 * Math.sqrt(SPRING); // just enough not to swing past upright
   const TURN_SECONDS = 0.28;
   // Each piece's turn to bob, in eighths of a cycle. Pieces that touch are at least two apart.
   const BOB_ORDER = [0, 1, 4, 5, 6, 2, 3, 7];
@@ -42,6 +43,10 @@ function createMotion(layout, rendering, view, wake) {
       target: new THREE.Vector3(),
       quaternion: new THREE.Quaternion(), // turned and flipped
       lean: new THREE.Euler(), // tips while being dragged, and shakes when in the way
+      // Whether it stays where it is for the player while the board turns, rather than turning along. If so, its
+      // position, velocity and target are as the player sees them. That's the same once the board is upright.
+      isApart: false,
+      facing: { value: 0, velocity: 0, target: 0 }, // how far from upright a change of that left it
       lift: 0, // clear of the board, while turning
       shake: { value: 0, velocity: 0, target: 0 },
       scale: 1, targetScale: 1, wait: 0, turning: [], held: false, spot: null, joining: false,
@@ -101,6 +106,7 @@ function createMotion(layout, rendering, view, wake) {
   function sync(pieceStates, { held = -1, heldAt = null, selected = -1, stagger = 0, flip = null } = {}) {
     const places = placesFor(pieceStates, { mode: view.mode, held, heldAt, selected });
     pieceStates.forEach(({ o }, i) => setOrientation(i, o, flip?.piece === i ? flip : null));
+    pieces.forEach((actor, i) => setApart(actor, places[i].spot === 'row' || places[i].spot === 'stage'));
     if (!Settings.calm) setOff(places, held, stagger);
     pieces.forEach((actor, i) => {
       const { spot, x, y, z, scale } = places[i];
@@ -116,6 +122,16 @@ function createMotion(layout, rendering, view, wake) {
       }
     });
     wake();
+  }
+
+  // Off the board, pieces don't turn along with it, so they go straight to their places even if the player had spun
+  // the opening screen and it's still turning back upright. This changes sides without moving the piece.
+  function setApart(actor, isApart) {
+    if (isApart === actor.isApart) return;
+    const angle = isApart ? -view.yaw : view.yaw;
+    for (const vector of [actor.position, actor.velocity, actor.target]) vector.applyAxisAngle(Z_AXIS, angle);
+    actor.facing.value += angle;
+    actor.isApart = isApart;
   }
 
   // Decides when each piece leaves for its new place, and which ones hop on the way.
@@ -176,6 +192,7 @@ function createMotion(layout, rendering, view, wake) {
       actor.position.copy(actor.target);
       actor.velocity.set(0, 0, 0);
       actor.scale = actor.targetScale;
+      Object.assign(actor.facing, { value: 0, velocity: 0 });
       actor.wait = 0; // It's only drawn there once it isn't waiting.
       actor.isStill = false;
     }
@@ -251,7 +268,10 @@ function createMotion(layout, rendering, view, wake) {
     let time = dt;
     if (actor.wait > 0) {
       actor.wait -= dt;
-      if (actor.wait >= 0) return true;
+      if (actor.wait >= 0) {
+        if (actor.isApart) draw(actor);
+        return true;
+      }
       time = -actor.wait; // The wait ended partway through this frame, so move for the rest of it.
     }
     // All of it has to move, so this doesn't stop at the first one that says it did.
@@ -261,18 +281,25 @@ function createMotion(layout, rendering, view, wake) {
     const isLeaning = moveLean(actor, time);
     const isShaking = moveShake(actor, time);
     const isTurning = moveBody(actor, time);
+    const isFacing = moveSpring(actor.facing, SPRING, FACING_DAMPING, time);
     draw(actor);
-    return isKicking || isTravelling || isScaling || isLeaning || isShaking || isTurning;
+    return isKicking || isTravelling || isScaling || isLeaning || isShaking || isTurning || isFacing;
   }
+
+  // Where something is in the scene, given where it is for a piece or tile.
+  const inScene = ({ isApart }, vector) => (isApart ? vector.applyAxisAngle(Z_AXIS, view.yaw) : vector);
 
   // Has it drawn where it is now.
   const raised = new THREE.Vector3();
   const turn = new THREE.Quaternion();
+  const leaning = new THREE.Quaternion();
   const size = new THREE.Vector3();
-  function draw({ part, position, quaternion, lean, lift, scale }) {
-    raised.copy(position);
+  function draw(actor) {
+    const { part, position, quaternion, lean, lift, scale, facing, isApart } = actor;
+    inScene(actor, raised.copy(position));
     raised.z += lift * scale;
-    turn.setFromEuler(lean).multiply(quaternion);
+    turn.setFromAxisAngle(Z_AXIS, facing.value + (isApart ? view.yaw : 0));
+    turn.multiply(leaning.setFromEuler(lean)).multiply(quaternion);
     part.matrix.compose(raised, turn, size.setScalar(scale));
     rendering.place(part);
   }
@@ -287,11 +314,21 @@ function createMotion(layout, rendering, view, wake) {
     return true;
   }
 
+  // How low something can go now. The corners of the board reach past its sides while it's turning, even over the end
+  // of the row, so pieces stay above it until it's out of the way.
+  function floorFor({ part: { at, reach }, target, isApart }) {
+    if (!isApart || view.yaw === 0) return target.z;
+    const isOverBoard = at.x + reach.x > BOARD.left && at.x - reach.x < BOARD.right
+      && at.y + reach.y > BOARD.bottom && at.y - reach.y < BOARD.top;
+    return isOverBoard ? Math.max(target.z, BOARD.height + reach.z) : target.z;
+  }
+
   function movePosition(actor, dt) {
     const { position, velocity, target } = actor;
     const pull = actor.joining ? STEP_IN.pull : 1;
     const stiffness = actor.held ? 700 : SPRING * pull;
     const damping = actor.held ? 50 : DAMPING * Math.sqrt(pull);
+    const floor = floorFor(actor);
     const steps = Math.ceil(dt / SPRING_STEP);
     const step = dt / steps;
     for (let i = 0; i < steps; i++) {
@@ -300,8 +337,8 @@ function createMotion(layout, rendering, view, wake) {
       velocity.z += ((target.z - position.z) * stiffness - velocity.z * damping) * step;
       position.addScaledVector(velocity, step);
       // Land with a small knock rather than sinking into the board.
-      if (position.z < target.z && velocity.z < 0) {
-        position.z = target.z;
+      if (position.z < floor && velocity.z < 0) {
+        position.z = floor;
         velocity.z *= -0.25;
       }
     }
@@ -374,16 +411,20 @@ function createMotion(layout, rendering, view, wake) {
   // Moves everything here forward in time. Returns whether any of it is still moving.
   // Bobbing goes by `lively`, its own seconds.
   let bobbed = 0; // how far through it the pieces are, in radians
+  let lastYaw = 0; // which way the player looked from in the last frame
   function move(dt, lively) {
     let moving = false;
     const { bobHeight, bobSeconds } = layout.intro;
     bobbed += (lively * 2 * Math.PI) / bobSeconds;
     const isBobbing = view.mode === 'intro' && !Settings.calm;
+    const hasTurned = view.yaw !== lastYaw;
+    lastYaw = view.yaw;
     pieces.forEach((actor, i) => {
       if (isBobbing) {
         actor.target.z = introHeight(i) + Math.sin(bobbed + BOB_ORDER[i] * (Math.PI / 4)) * bobHeight;
         actor.isStill = false;
       }
+      if (hasTurned && actor.isStill && actor.isApart) draw(actor); // so it doesn't turn along
       if (moveOn(actor, dt)) moving = true;
     });
     for (const tile of tiles) if (moveOn(tile, dt)) moving = true;
@@ -415,6 +456,7 @@ function createMotion(layout, rendering, view, wake) {
   }
 
   // The piece at a point on the page, or -1.
+  const goingTo = new THREE.Vector3();
   function pieceAt(clientX, clientY, pieceStates) {
     const { ray } = view.castFrom(clientX, clientY);
     const hits = pieces.map((actor) => distanceTo(actor, ray));
@@ -425,8 +467,9 @@ function createMotion(layout, rendering, view, wake) {
     if (!p) return -1;
     let best = -1;
     let nearest = 1; // in parts of how far off still counts
-    pieces.forEach(({ target, spot }, i) => {
-      const distance = Math.hypot(p.x - target.x, p.y - target.y) / (spot === 'row' ? 0.85 : 1.9);
+    pieces.forEach((actor, i) => {
+      const { x, y } = inScene(actor, goingTo.copy(actor.target));
+      const distance = Math.hypot(p.x - x, p.y - y) / (actor.spot === 'row' ? 0.85 : 1.9);
       if (pieceStates[i].at || distance >= nearest) return;
       nearest = distance;
       best = i;
@@ -436,6 +479,7 @@ function createMotion(layout, rendering, view, wake) {
 
   return {
     pieces, sync, settle, setDate, showGhost, nudge, shake, celebrate, move, pieceAt,
+    positionOf: (i) => inScene(pieces[i], pieces[i].position.clone()),
     // Whether the pieces go slower than this, in squares a second. On the opening screen, one of them is always faster.
     get slow() { return pieces.every((actor) => actor.velocity.length() < 0.5 && !actor.turning.length); },
   };

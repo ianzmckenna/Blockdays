@@ -101,7 +101,7 @@ function createLayout() {
   }
 
   return {
-    PIECE_HALF, TABLE, HELD_Z, INTRO, KEY, Z_AXIS, Y_AXIS,
+    PIECE_HALF, TABLE, HELD_Z, BOARD, INTRO, KEY, Z_AXIS, Y_AXIS,
     arrange, toolsAt, resultsAt, playArea, solvedArea, introArea, middle, introHeight, rotationFor, placesFor,
     get intro() { return intro; },
     setIntro: (values) => { intro = values; },

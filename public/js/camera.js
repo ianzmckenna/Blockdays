@@ -307,9 +307,12 @@ function createCamera(canvas, layout, rendering, wake) {
     const t = (from.z - PIECE_HALF) / (from.z - HELD_Z);
     return { x: from.x + (at.x - from.x) * t, y: from.y + (at.y - from.y) * t };
   }
-  // Where a spot on the table is on the canvas, and how big a square is there.
+  // Where a spot on the table is on the canvas, and how big a square is there. Like the pieces off the board, it stays
+  // where it is for the player while the board turns.
   function spotOf({ x, y }) {
-    const area = areaOf([new THREE.Vector3(x, y, TABLE), new THREE.Vector3(x + 1, y, TABLE)]);
+    const points = [new THREE.Vector3(x, y, TABLE), new THREE.Vector3(x + 1, y, TABLE)];
+    const yaw = overview ? 0 : Math.atan2(-camera.up.x, camera.up.y); // where it's aimed now, which can be at `goal`
+    const area = areaOf(points.map((point) => point.applyAxisAngle(Z_AXIS, yaw)));
     return { left: area.left, top: area.top, square: area.width };
   }
   // The box around some points in the scene, measured from the canvas's corner, as the buttons over it are. Leave out
@@ -334,6 +337,8 @@ function createCamera(canvas, layout, rendering, wake) {
     grabSpin, spinBy, flickSpin, endSpin,
     castFrom, pointAt, dropPoint, areaOf, spotOf, onArrival,
     get mode() { return mode; },
+    // How far the player's view has turned around the board. It's 0 while playing, once the board is back upright.
+    get yaw() { return view.yaw - astray; },
     get slow() { return slow; },
     get moves() { return moves; },
     get trips() { return trips; },
