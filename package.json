@@ -10,6 +10,7 @@
     "@eslint/js": "^10.0.0",
     "@stylistic/eslint-plugin": "^6.1.1",
     "eslint": "^10.17.0",
-    "globals": "^17.15.1"
+    "globals": "^17.15.1",
+    "playwright": "^1.66.1"
   }
 }
