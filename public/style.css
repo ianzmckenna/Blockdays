@@ -27,6 +27,10 @@
 @property --pill-off-line { syntax: '<color>'; inherits: true; initial-value: #b5b5b5; }
 @property --tool-off { syntax: '<color>'; inherits: true; initial-value: #a3a3a3; }
 @property --tool-off-line { syntax: '<color>'; inherits: true; initial-value: #c4c4c4; }
+@property --shade { syntax: '<color>'; inherits: true; initial-value: rgb(255 255 255 / 0.62); }
+@property --bar { syntax: '<color>'; inherits: true; initial-value: #fcfcfc; }
+@property --bar-dimmed { syntax: '<color>'; inherits: true; initial-value: #fefefe; }
+@property --dimmed { syntax: '<number>'; inherits: false; initial-value: 0; }
 @property --hint-shown { syntax: '<number>'; inherits: true; initial-value: 1; }
 @property --darkness { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --chosen { syntax: '<number>'; inherits: true; initial-value: 0; }
@@ -41,7 +45,10 @@
   transition: var(--fade);
   /* "all" would leave variables out. */
   transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --soft, --hover,
-    --tool-hover, --beaten, --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line;
+    --tool-hover, --beaten, --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line, --shade;
+  /* For .bar: --page, and what it looks like under --shade. */
+  --bar: #fcfcfc;
+  --bar-dimmed: #fefefe;
   --page: #fcfcfc;
   --card: #fff; /* dialogs and buttons */
   --ink: #121212;
@@ -59,6 +66,7 @@
   --pill-off-line: #b5b5b5;
   --tool-off: #a3a3a3;
   --tool-off-line: #c4c4c4;
+  --shade: rgb(255 255 255 / 0.62); /* behind dialogs */
   --yellow: #f5cd47;
   --on-yellow: #121212;
   --focus: #4a88c7;
@@ -70,6 +78,8 @@
 :root.dark {
   color-scheme: dark;
   --darkness: 1;
+  --bar: #1f2023;
+  --bar-dimmed: #101012;
   --page: #1f2023;
   --card: #2a2b2f;
   --ink: #f2f2f2;
@@ -87,6 +97,7 @@
   --pill-off-line: #505156;
   --tool-off: #77787e;
   --tool-off-line: #505156;
+  --shade: rgb(0 0 0 / 0.5);
 }
 :root.calm { --fade: 0s; }
 /* These ease into colors of their own, and would trail behind the page's. */
@@ -117,6 +128,24 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* Safari on iPhones colors its bars like the fixed element at that edge of the page, if it's over 10px tall. These have the
+   colors for it, but no content box, so they never show. They dim along with the page behind a dialog.
+   Safari only looks again when something becomes fixed, or stops being fixed, so settings.js switches #keys as they fade.
+   It then takes 0.1s to fade from the last color it saw to the new one. Seeing a new color every frame, it's always one
+   frame behind, so these are a frame ahead of the page. */
+.bar {
+  position: fixed;
+  z-index: 8; /* right below the shading */
+  inset: 0 0 auto;
+  padding-top: 12px;
+  background: color-mix(in srgb, var(--bar-dimmed) calc(100% * var(--dimmed)), var(--bar)) content-box;
+  pointer-events: none;
+  transition: --bar 0.4s -17ms, --bar-dimmed 0.4s -17ms, --dimmed 0.22s ease-in -17ms;
+}
+.bar.bottom { inset: auto 0 0; }
+body:has(dialog[open]) .bar { --dimmed: 1; transition-timing-function: ease, ease, ease-out; }
+.recolor-bars #keys { position: fixed; }
 
 #scene {
   position: fixed;
@@ -385,14 +414,19 @@ body::after {
   position: fixed;
   z-index: 9; /* right below a dialog that's closing */
   inset: 0;
-  background: rgb(255 255 255 / 0.62);
+  background: var(--shade);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.22s ease-in, background-color var(--fade);
+  transition: opacity 0.22s ease-in;
 }
-body:has(dialog[open])::after { opacity: 1; transition-timing-function: ease-out, ease; }
+body:has(dialog[open])::after { opacity: 1; transition-timing-function: ease-out; }
+/* Only iPhones and iPads support this. Both stay off the edges there, where Safari would find them instead of .bar,
+   and leave its bars in the old colors. The shading's shadow covers the rest: Safari doesn't find those. */
+@supports (-webkit-touch-callout: none) {
+  dialog::backdrop { inset: 8px 0; height: auto; }
+  body::after { inset: 8px; box-shadow: 0 0 0 8px var(--shade); }
+}
 .dark dialog { box-shadow: 0 6px 30px rgb(0 0 0 / 0.6); }
-.dark body::after { background: rgb(0 0 0 / 0.5); }
 dialog[open] { animation: rise 0.22s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 /* Closing is the same backwards. The game already goes on underneath. Older browsers skip this, and close at once. */
@@ -1021,7 +1055,10 @@ label.setting { cursor: pointer; }
 
 /* eslint-disable css/no-important -- over everything above */
 .calm *, .calm *::before, .calm *::after {
-  transition-duration: 0.01ms !important;
+  /* Not just very short: each element would start after the one it's in, so colors took Safari a few frames to change. */
+  transition-duration: 0s !important;
   animation-duration: 0.01ms !important;
 }
+/* These don't show. They start out almost done, and the last bit of the fade keeps Safari's bars from fading by themselves. */
+.calm .bar { transition: 0.25s linear(0.95, 1) !important; transition-property: --bar, --bar-dimmed, --dimmed !important; }
 /* eslint-enable css/no-important */

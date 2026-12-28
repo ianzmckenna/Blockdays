@@ -225,6 +225,7 @@ function openGame({ clock, localStorage = createStorage(), server }) {
   const context = vm.createContext({
     document, localStorage, sessionStorage: createStorage(), location: { protocol: server ? 'https:' : 'file:', hostname: '', search: '' }, navigator: {},
     firebase: server?.firebase,
+    requestAnimationFrame() {}, cancelAnimationFrame() {},
     matchMedia: () => ({ matches: false, addEventListener() {} }), console, structuredClone, URLSearchParams,
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
     Date: class extends Date { constructor(...parts) { super(...(parts.length ? parts : [clock.now])); } },
