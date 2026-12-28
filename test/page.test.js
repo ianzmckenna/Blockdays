@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-
+const Puzzle = require('../public/js/puzzle.js');
 const read = (file) => fs.readFileSync(path.join(__dirname, '../public', file), 'utf8');
 
 // An icon that's drawn once and used again would be blank, and a label would go unread.
@@ -24,5 +24,17 @@ test('game.js checks that every script before it has loaded', () => {
   for (const file of scripts) {
     const names = [...read(file).matchAll(/^(?:const|function) (\w+)/gm)].map(([, name]) => name);
     assert.ok(names.some((name) => checked.includes(name)), file);
+  }
+});
+
+// Without its class there, a piece would just be missing from every picture of a solved board.
+test('style.css has the picture of every piece in both themes', () => {
+  const styles = read('style.css');
+  for (const { name } of Puzzle.PIECES) {
+    const piece = name.toLowerCase();
+    for (const [rule, image] of [[`.board .${piece}`, `pieces/${piece}.png`], [`.dark .board .${piece}`, `pieces/${piece}-dark.png`]]) {
+      assert.ok(styles.includes(`\n${rule} { background-image: url('${image}'); }`), rule);
+      assert.ok(fs.existsSync(path.join(__dirname, '../public', image)), image);
+    }
   }
 });

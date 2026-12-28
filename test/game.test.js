@@ -243,7 +243,7 @@ test('the help shows solution #001 for January 1, except on January 1', () => {
     game.$('play').click();
     game.$('open-help').click();
     const tiles = game.$('example-board').children;
-    assert.equal(tiles.filter((tile) => tile.className === 'piece').length, 8);
+    assert.equal(tiles.filter((tile) => tile.classList.contains('piece')).length, 8);
     // The page has the first piece on its way in, to the bottom left, on its side.
     const placeOf = ({ style }) => [style['--x'], style['--y'], style['--width'], style['--height'], style.transform];
     assert.deepEqual(placeOf(tiles[0]), [-0.5, 4.5, 3, 2, 'rotate(90deg)']);
