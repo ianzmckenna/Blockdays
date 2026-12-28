@@ -11,7 +11,6 @@
       "firebase.json",
       "**/.*",
       "admin/**",
-      "scripts/**",
       "**/node_modules/**"
     ],
     "headers": [

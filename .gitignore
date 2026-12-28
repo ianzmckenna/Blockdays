@@ -71,9 +71,6 @@ node_modules/
 # ian's solution image folder
 solutions/
 
-# ian's custom scripts
-public/scripts/
-
 # special stuff
 secrets/
 
