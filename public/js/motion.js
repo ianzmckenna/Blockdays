@@ -178,6 +178,8 @@ function createMotion(layout, rendering, view, wake) {
   // When they all move at once, the selected piece goes back first, and the one taking its place waits
   // until it's clear. The pieces on the board follow, nearest the row first, so none passes through another.
   function staggerAll(places, joins, stagger) {
+    // Resetting again on the way home changes nothing, so it doesn't make them wait again.
+    if (places.every(({ spot }, i) => spot === pieces[i].spot)) return;
     const wasSelected = (i) => pieces[i].spot === 'stage';
     const turns = pieces.map((_, i) => i).filter(joins)
       .sort((a, b) => wasSelected(b) - wasSelected(a) || pieces[a].position.y - pieces[b].position.y);
