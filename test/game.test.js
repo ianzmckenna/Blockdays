@@ -68,7 +68,7 @@ test('an unfinished puzzle isn’t saved, and a solved one is', () => {
 test('an unfinished puzzle stays open on the way to the opening screen and back, but not to another day', () => {
   const game = openGame({ clock: { now: at(22, 8) } });
   const pick = (day) => {
-    game.$('splash-library').click();
+    game.$('splash-archive').click();
     game.$('history-month').children[day - 1].click();
   };
   game.$('play').click();

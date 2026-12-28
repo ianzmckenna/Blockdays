@@ -110,7 +110,7 @@ test('a day that couldn’t be loaded says so only until its solutions are there
 });
 
 test('signing out in another tab takes the history out of one that never connected', async () => {
-  for (const dialog of ['library', 'profile']) {
+  for (const dialog of ['archive', 'profile']) {
     const before = await openSignedIn();
     await before.play(0);
     const { initializeApp } = before.server.firebase;
@@ -124,7 +124,7 @@ test('signing out in another tab takes the history out of one that never connect
     await other.server.signIn(null);
     // Its own Store may hear before the event does.
     page.Store.refresh();
-    page.library.open();
+    page.archive.open();
     assert.ok(!isStarred(page));
     page[dialog].open();
     await page.fire('storage');
@@ -169,11 +169,11 @@ test('an answer from before signing out is dropped, even if the same player is b
   assert.equal(solved(page), '20');
 });
 
-test('the library also has it before the account can be reached', async () => {
+test('the archive also has it before the account can be reached', async () => {
   const before = await openSignedIn();
   await before.play(0);
   const page = await reopen(before, { isSlow: true });
-  page.library.open();
+  page.archive.open();
   assert.ok(isStarred(page));
 });
 
@@ -209,7 +209,7 @@ test('only what’s new is read again', async () => {
   // December, November, and January have nothing in them, but each day counts.
   assert.equal(await readsOf(again, () => again.profile.open()), 1 + 31 + 30 + 31);
   assert.equal(await readsOf(again, () => again.profile.open()), 1);
-  assert.equal(await readsOf(again, () => again.library.open()), 1);
+  assert.equal(await readsOf(again, () => again.archive.open()), 1);
   // A solve only adds its own day.
   assert.ok(await readsOf(again, () => again.play(0)) <= 3);
   assert.ok(isStarred(again));
@@ -232,7 +232,7 @@ test('signing out takes the history out of the browser', async () => {
   assert.equal(savedIn(page).uid, 'ann');
   await page.server.signIn(null);
   assert.equal(savedIn(page), null);
-  page.library.open();
+  page.archive.open();
   assert.ok(!isStarred(page));
 });
 
@@ -426,7 +426,7 @@ for (const [name, isSlow] of [['is still connecting', true], ['can’t be reache
     assert.equal(page.Account.user, null);
     await page.play(0);
 
-    page.library.open();
+    page.archive.open();
     assert.ok(isStarred(page));
     assert.ok(isStarred(page, 20));
     page.profile.open();
@@ -450,7 +450,7 @@ test('a solve that couldn’t be sent shows in the calendar, and stays while it�
   const page = await openSignedIn();
   page.server.online = false;
   await page.play(0);
-  page.library.open();
+  page.archive.open();
   await settle();
   assert.ok(isStarred(page));
   assert.deepEqual(savedIn(page).results, []); // Only what the account has is saved there.
@@ -469,7 +469,7 @@ test('a solve shows without a connection even if its month was never loaded', as
   const { server, storages } = before;
   const page = await openPage({ date: '2026-07-04', before: { server, storages } });
   await page.play(0, { hints: 1 });
-  page.library.open();
+  page.archive.open();
   assert.equal(page.SavedHistory.solutionsFor('07-04'), null);
   assert.ok(page.$('history-month').children[3].classList.contains('beaten'));
 });

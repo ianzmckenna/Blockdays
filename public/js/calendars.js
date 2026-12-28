@@ -1,4 +1,4 @@
-// The calendar of solved days, which the profile and the library share, and the library of every puzzle.
+// The calendar of solved days, which the profile and the archive share, and the archive of every puzzle.
 
 // Fills in a month of day buttons, the same in any year. `lookOf` and `onPick` are given days
 // such as '12-22'. The look is the button's classes, and `textOf` puts it in words.
@@ -36,9 +36,9 @@ function drawMonth(grid, month, { lookOf, onPick, textOf, today, playing }) {
 }
 
 // --- The calendar -----------------------------------------------------------------------
-// There's only one calendar, which moves into the profile or the library when that opens. It has the days that the
+// There's only one calendar, which moves into the profile or the archive when that opens. It has the days that the
 // player's account says are solved, or while nobody's signed in, the ones solved in this tab.
-// The library also looks that way until the account's days have loaded.
+// The archive also looks that way until the account's days have loaded.
 // `state` is the game's, from game.js, and `motion` is from profileMotion.js.
 function createCalendar(state, motion) {
   const { MONTHS } = Puzzle;
@@ -188,7 +188,7 @@ function createCalendar(state, motion) {
   $('history-next').addEventListener('click', () => turnTo((month + 1) % 12, 1));
   $('go-today').addEventListener('click', goToToday);
   $('key-open').addEventListener('click', () => showKey(!keyShown));
-  for (const id of ['profile', 'library']) {
+  for (const id of ['profile', 'archive']) {
     $(id).addEventListener('click', leaveKey);
     $(id).addEventListener('focusin', leaveKey);
     $(id).addEventListener('keydown', (e) => {
@@ -208,24 +208,24 @@ function createCalendar(state, motion) {
   };
 }
 
-// --- The library ------------------------------------------------------------------------
+// --- The archive ------------------------------------------------------------------------
 // `play` opens the puzzle for a date such as '2026-12-22'.
-function createLibrary(state, dialogs, calendar, play) {
+function createArchive(state, dialogs, calendar, play) {
   const { $ } = Page;
   const host = {
-    dialog: 'library',
-    parent: 'library',
+    dialog: 'archive',
+    parent: 'archive',
     note: 'Pick a day to play its puzzle.',
     problemNote: 'Your history couldn’t be loaded, but you can still pick a day to play.',
     onPick(dayKey) {
-      $('library').close();
+      $('archive').close();
       play(Store.lastDate(dayKey));
     },
   };
   return {
     open() {
       calendar.open(host, state.month);
-      dialogs.open('library');
+      dialogs.open('archive');
     },
   };
 }

@@ -6,7 +6,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 
 - [High-level terms](#high-level-terms)
 - Screens: [Intro](#intro), [Play](#play), [Solved](#solved)
-- Dialogs: [Shared parts](#shared-parts), [Help](#help), [Results](#results), [Statistics](#statistics), [Login](#login), [Profile](#profile), [Library](#library), [Settings](#settings)
+- Dialogs: [Shared parts](#shared-parts), [Help](#help), [Results](#results), [Statistics](#statistics), [Login](#login), [Profile](#profile), [Archive](#archive), [Settings](#settings)
 - [Admin panels](#admin-panels)
 - [Words with several meanings](#words-with-several-meanings)
 
@@ -60,7 +60,7 @@ The first screen: the pieces hover over the board, and the splash is beside or b
 | **Title** | The big "Blockdays". | `#splash h1` | — |
 | **Tagline** | "Block out everything but today." | `.tagline` | — |
 | **Play button** | Says Play, Continue or Admire. | `#play` | — |
-| **Library button** | Opens the library. | `#splash-library` | — |
+| **Archive button** | Opens the archive. | `#splash-archive` | — |
 | **Splash date** | The date to play. | `#splash-date` | — |
 | **Puzzle number** | The day of the year, such as No. 356, not counting February 29, which is No. 366. | `#splash-number` | `Dates.numberFor` |
 | **June 31** | How the pieces over the board are arranged: for a date that doesn't exist, so they never give one away. | `JUNE_31` | — |
@@ -186,7 +186,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Player row** | The player's name, their email and Sign out. | `.player`, `#player-name`, `#player-status` | — |
 | **Stats** | The four **stat cards** at the top: Solved, Current streak, Best time and Best streak. | `#history-stats`, `.stat-cards` | `drawFigures`, "the figures", "The numbers at the top of the profile" |
 
-**Calendar**, which the library shares
+**Calendar**, which the archive shares
 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
@@ -227,11 +227,11 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **`on-time`** | Two tabs on top | Solved on its own date | "Solved on the day", `isOnTime`, `daily` |
 | **`starred`** | A star | One solution was both | "On the day without hints" |
 
-### Library
+### Archive
 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
-| **Library** | The same calendar, but picking a day plays its puzzle. | `#library`, `createLibrary` | "archive" (only in old commits) |
+| **Archive** | The same calendar, but picking a day plays its puzzle. | `#archive`, `createArchive` | "library" (only in old commits) |
 
 ### Settings
 
@@ -261,7 +261,7 @@ Say which one you mean.
 | Word | Meanings |
 | --- | --- |
 | **Board** | The 3D board; a board picture (`.board`); a solution saved as text (`board` in account.js) |
-| **Calendar** | The month of days in the profile and library (`#calendar`); the puzzle's board, in puzzle.js, shapes.js and the help (`#example-calendar`) |
+| **Calendar** | The month of days in the profile and archive (`#calendar`); the puzzle's board, in puzzle.js, shapes.js and the help (`#example-calendar`) |
 | **Cell** | A day in the calendar; a square of the board; one block of a piece |
 | **Current** | The picked day in the calendar, and the dot of the solution on show (both `.current`); the streak that's still going ("Current streak") |
 | **Day** | A day in any year; a day's button in the calendar; a game for one date (`Store.day`) |

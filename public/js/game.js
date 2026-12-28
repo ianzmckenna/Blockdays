@@ -10,7 +10,7 @@
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Dates, () => Store,
     () => Account, () => SavedHistory, () => Rules, () => Page, () => Board, () => Records, () => createDialogs,
-    () => createResults, () => createCalendar, () => createLibrary, () => createProfileMotion, () => createProfile,
+    () => createResults, () => createCalendar, () => createArchive, () => createProfileMotion, () => createProfile,
     () => createMoves, () => createInput,
   ];
   try {
@@ -86,7 +86,7 @@
   const calendar = createCalendar(state, motion);
   const profile = createProfile(state, dialogs, calendar, motion);
   const results = createResults(state, dialogs, profile);
-  const library = createLibrary(state, dialogs, calendar, (key) => {
+  const archive = createArchive(state, dialogs, calendar, (key) => {
     load(key);
     start();
   });
@@ -226,7 +226,7 @@
   $('open-stats').addEventListener('click', profile.openStats);
   $('open-profile').addEventListener('click', profile.open);
   $('open-settings').addEventListener('click', () => dialogs.open('settings'));
-  for (const id of ['splash-library', 'results-library']) $(id).addEventListener('click', library.open);
+  for (const id of ['splash-archive', 'results-archive']) $(id).addEventListener('click', archive.open);
 
   // ?date=2026-07-04 opens a past puzzle.
   const query = new URLSearchParams(location.search);
