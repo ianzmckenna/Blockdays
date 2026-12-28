@@ -49,7 +49,7 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 
 ## Tests
 
-The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the faster shadows, which depend on the version of three.js. They need [Node.js](https://nodejs.org) 24 or newer, and nothing else installed. GitHub runs them with the version in [.node-version](.node-version) before every deploy:
+The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the shadows, which are the ones from three.js, only faster. They need [Node.js](https://nodejs.org) 24 or newer, and nothing else installed. GitHub runs them with the version in [.node-version](.node-version) before every deploy:
 
 ```sh
 npm test
@@ -73,7 +73,7 @@ The scripts share names instead of importing them, so that the game opens from a
 - [public/js/shapes.js](public/js/shapes.js) - the 3D models from the original Blockdays: board, pieces, date tiles, and Reset Game key. They are built in code, so there are no model files.
 - [public/js/scene.js](public/js/scene.js) - puts the 3D scene together from the five files below, and runs the animation.
 - [public/js/layout.js](public/js/layout.js) - where everything belongs in the scene.
-- [public/js/rendering.js](public/js/rendering.js) - light, shadows, colors, and drawing.
+- [public/js/rendering.js](public/js/rendering.js) - light, shadows, colors, and drawing. It has shaders of its own, which draw everything solid in one go.
 - [public/js/camera.js](public/js/camera.js) - the player's view, and spinning the opening screen.
 - [public/js/motion.js](public/js/motion.js) - when and how the pieces move. The constants at the top change the feel.
 - [public/js/resetKey.js](public/js/resetKey.js) - the Reset Game key.

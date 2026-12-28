@@ -273,7 +273,7 @@ Say which one you mean.
 | **Key** | The calendar's key; the Reset key; a date (`state.key`); a keyboard key (`#keys`, `.keys`) |
 | **Lift** | Starting to drag a piece (`lift`); holding a piece with the keyboard, in the help |
 | **Page** | The web page (`--page`); the day page; the look of a solved day (`--page-color`) |
-| **Place** | Putting a piece down (`place` in moves.js); where a piece belongs (`placesFor`) |
+| **Place** | Putting a piece down (`place` in moves.js); where a piece belongs (`placesFor`); having a piece, or anything else solid, drawn where it is now (`place` in rendering.js) |
 | **Playing** | Being on the play screen (`state.playing`, `.tools.playing`); the calendar's day whose puzzle is open (`.playing`), even from the intro |
 | **Record** | What's saved about a solve (`Records`); saving one (`Account.record`); a best time or streak, in Settings and the README |
 | **Results** | The dialog; the account's records (`Account.results`) |

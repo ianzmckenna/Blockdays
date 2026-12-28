@@ -19,6 +19,7 @@ function createScene(canvas) {
   const view = createCamera(canvas, layout, rendering, wake);
   const resetKey = createResetKey(layout, rendering, view, wake);
   const motion = createMotion(layout, rendering, view, wake);
+  rendering.build();
 
   // --- Animation ----------------------------------------------------------------------
   let running = false;
@@ -62,7 +63,7 @@ function createScene(canvas) {
     // A pause only counts as one long frame, so they pick up about where they were.
     const moving = moveAll(now, clamp(gap, 0.001, LONGEST_FRAME));
     api.onFrame?.();
-    rendering.draw(view.camera, motion.pieces, !moving);
+    rendering.draw(view.camera, !moving);
     if (moving) requestAnimationFrame(frame);
     else running = false;
   }
@@ -90,11 +91,11 @@ function createScene(canvas) {
   const api = {
     setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint,
     setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt,
-    piecePosition: (i) => motion.pieces[i].group.position,
+    piecePosition: (i) => motion.pieces[i].position,
     pieceScale: (i) => motion.pieces[i].scale,
     touchReset: resetKey.touch,
     tapReset: resetKey.tap,
-    resetArea: resetKey.area,
+    resetArea: () => view.areaOf(resetKey.corners),
     toolsSpot: () => view.spotOf(layout.toolsAt()),
     resultsSpot: () => view.spotOf(layout.resultsAt()),
     restyle: wake,
