@@ -153,20 +153,6 @@ const Puzzle = (() => {
     return found;
   }
 
-  const counts = new Map(); // The profile asks for the same ones again and again.
-  function countSolutions(month, day) {
-    const date = `${month}/${day}`;
-    if (!counts.has(date)) {
-      let count = 0;
-      search(dateSquares(month, day), 0, () => {
-        count++;
-        return false;
-      });
-      counts.set(date, count);
-    }
-    return counts.get(date);
-  }
-
   // Every solution for a date, as the piece on each square, "." being the date's (the same as Rules.owners).
   // They're sorted, and a solution's place in the list is its number. Players share those numbers,
   // so a board has to keep the same one for good: don't change the order of the pieces or of this list.
@@ -187,6 +173,7 @@ const Puzzle = (() => {
     });
     return solutions.sort();
   }
+  const countSolutions = (month, day) => listSolutions(month, day).length;
 
   // Where each piece of a solution is, as { o, at }, from the piece on each square.
   function locate(owners) {

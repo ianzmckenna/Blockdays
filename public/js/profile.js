@@ -82,6 +82,7 @@ function createProfile(state, dialogs, calendar, motion) {
   let solutionsProblem = false;
   let shown = 0; // which of them is on show
   let scrolled = 0; // how far down the profile was when a day was picked
+  let counted = null; // the results that the stats on show are from, and the date they were on: { results, today }
 
   const host = {
     dialog: 'profile',
@@ -155,6 +156,18 @@ function createProfile(state, dialogs, calendar, motion) {
     if (stats.classList.contains('loading')) return; // Drawing them again would start their wave over.
     drawFigures(stats, { solved: 0, streak: 0, longest: 0, best: null });
     [0, 3.5, 1, 4.5].forEach((steps, i) => stats.children[i].style.setProperty('--steps', steps));
+    counted = null;
+  }
+  // The calendar draws the profile for every month the player turns to, and these stay the same.
+  function drawStatsOf(results) {
+    const today = Dates.today();
+    if (counted?.results === results && counted.today === today) return;
+    counted = { results, today };
+    drawFigures($('history-stats'), {
+      solved: results.length,
+      ...Store.streaks(new Set(results.map((result) => result.dateKey))),
+      best: Records.bestTime(results),
+    });
   }
 
   function playerStatus() {
@@ -177,11 +190,7 @@ function createProfile(state, dialogs, calendar, motion) {
     if (isWaiting) drawBlankStats();
     $('history-stats').classList.toggle('loading', isWaiting);
     if (!hasArrived) return;
-    drawFigures($('history-stats'), {
-      solved: results.length,
-      ...Store.streaks(new Set(results.map((result) => result.dateKey))),
-      best: Records.bestTime(results),
-    });
+    drawStatsOf(results);
     drawDay();
   }
 

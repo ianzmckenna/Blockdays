@@ -296,10 +296,12 @@ function createProfileMotion() {
     const wasKeyHidden = keyButton.hidden;
     const keyLeft = keyButton.getBoundingClientRect().left;
     showOther(change);
+    // Measured before anything else is added, so that the browser only has to lay the page out once for it.
+    const shift = keyLeft - keyButton.getBoundingClientRect().left; // The name has another width now.
+    placeOver(oldGrid, grid);
 
     playMonth((move, after) => {
       if (wasKeyHidden) move(keyButton, { opacity: [0, 1] }, 240, { easing: 'linear' });
-      placeOver(oldGrid, grid);
       addOld(after, oldGrid, grid, 'old-month');
       if (isFollowing) {
         // The names would pile up, so there's only the newest.
@@ -309,8 +311,6 @@ function createProfileMotion() {
         move(keyButton, { transform }, 160, { easing: EASE_OUT });
       } else {
         slideText(move, after, oldName, name, 'old-name', by);
-        // The name has another width now.
-        const shift = keyLeft - keyButton.getBoundingClientRect().left;
         if (!wasKeyHidden) move(keyButton, { transform: [`translateX(${shift}px)`, 'none'] }, 340);
       }
 
@@ -320,6 +320,12 @@ function createProfileMotion() {
   }
 
   // --- Between a day's solutions --------------------------------------------------------------
+  // The keyframes of something that only changes for `duration` of the `total` milliseconds it takes. Browsers go over
+  // the page again whenever an animation starts or ends. When they all do that together, that's only twice.
+  const inTurn = (first, last, { delay, duration, total, easing }) => [
+    first, { ...first, offset: delay / total, easing }, { ...last, offset: (delay + duration) / total }, last,
+  ];
+
   // The pieces shrink away, and pop in where they are in the other solution, which `change` shows, one by one from the
   // top left. Those with the same place in both stay there. `from` and `to` are the places, as Puzzle.locate gives
   // them, and `by` is 1 for the next solution, or -1 for the previous one.
@@ -351,10 +357,12 @@ function createProfileMotion() {
       }
       after(() => oldPieces.forEach((piece) => piece.remove()));
       const fromCorner = ({ at }) => at.x - at.y;
+      const total = 110 + (moving.length - 1) * 38 + 260;
       moving.sort((a, b) => fromCorner(to[a]) - fromCorner(to[b])).forEach((i, turn) => {
-        const delay = 110 + turn * 38;
-        move(board.children[i], { scale: [0.55, 1] }, 260, { delay, easing: 'cubic-bezier(.3, 1.45, .5, 1)' });
-        move(board.children[i], { opacity: [0, 1] }, 90, { delay, easing: 'linear' });
+        const pop = { delay: 110 + turn * 38, duration: 260, total, easing: 'cubic-bezier(.3, 1.45, .5, 1)' };
+        move(board.children[i], inTurn({ scale: 0.55 }, { scale: 1 }, pop), total, { easing: 'linear' });
+        const fade = { ...pop, duration: 90, easing: 'linear' };
+        move(board.children[i], inTurn({ opacity: 0 }, { opacity: 1 }, fade), total, { easing: 'linear' });
       });
 
       texts.forEach((text, i) => slideText(move, after, oldTexts[i], text, 'old-text', by));
