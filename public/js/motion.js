@@ -18,9 +18,7 @@ function moveSpring(spring, stiffness, damping, dt) {
 
 function createMotion(layout, rendering, view, wake) {
   const { PIECES, squares } = Puzzle;
-  const { COLORS } = Shapes;
   const { PIECE_HALF, TABLE, Y_AXIS, introHeight, rotationFor, placesFor } = layout;
-  const { scene, LABEL_SIZE, addMesh, painted, themed, makeLabel, drawText } = rendering;
 
   // Feel.
   const SPRING = 260;
@@ -36,58 +34,34 @@ function createMotion(layout, rendering, view, wake) {
   const ALL_MOVE = { row: 0.14, stage: 0.24 };
 
   // --- Pieces and date tiles --------------------------------------------------------
-  function makeActor() {
-    const group = new THREE.Group(); // position and scale
-    const lean = new THREE.Group(); // tips while being dragged, and shakes when in the way
-    const body = new THREE.Group(); // turned and flipped
-    scene.add(group);
-    group.add(lean);
-    lean.add(body);
+  function makeActor(shape, cells = null) {
     return {
-      group, lean, body,
+      part: rendering.addPart(shape, { boxes: cells?.map(([x, y]) => ({ x, y, wide: 1, tall: 1 })) }),
+      position: new THREE.Vector3(),
       velocity: new THREE.Vector3(),
       target: new THREE.Vector3(),
+      quaternion: new THREE.Quaternion(), // turned and flipped
+      lean: new THREE.Euler(), // tips while being dragged, and shakes when in the way
+      lift: 0, // clear of the board, while turning
       shake: { value: 0, velocity: 0, target: 0 },
       scale: 1, targetScale: 1, wait: 0, turning: [], held: false, spot: null, joining: false,
+      isStill: false, // where it belongs, with nothing left to do until something here changes
     };
   }
 
-  const shapes = PIECES.map((piece) => {
-    const colors = (dark) => {
-      const { color, edge } = Settings.colorsOf(piece, dark);
-      return { fill: color, outline: edge };
-    };
-    return {
-      body: themed((dark) => Shapes.buildPieceGeometry(piece.rows, colors(dark))),
-      footprint: themed((dark) => Shapes.buildFootprintGeometry(piece.rows, colors(dark))),
-    };
-  });
-
-  const pieces = PIECES.map((_, i) => {
-    const actor = makeActor();
-    actor.mesh = addMesh(actor.body, shapes[i].body, painted(), { cast: true });
-    actor.mesh.userData.piece = i;
-    actor.orientation = { turns: 0, flipped: false };
-    return actor;
-  });
-
-  const tileShape = Shapes.buildBlockedGeometry().translate(0, 0, -PIECE_HALF);
+  const paintsOf = ({ name }) => ({ color: name, edge: `${name}Edge` });
+  const pieces = PIECES.map((piece) => ({
+    ...makeActor(Shapes.buildPiece(piece.rows, paintsOf(piece)), piece.cells),
+    orientation: { turns: 0, flipped: false },
+    cells: piece.cells,
+  }));
+  const blocked = Shapes.buildBlocked();
   const tiles = [0, 1].map(() => {
-    const actor = makeActor();
-    actor.text = '';
-    addMesh(actor.body, tileShape, painted(), { cast: true });
-    actor.label = makeLabel(actor.body, 1, 1, PIECE_HALF + 0.002, (g, unit) => {
-      drawText(g, actor.text, unit / 2, unit / 2, LABEL_SIZE * unit, COLORS.blockedLabel);
-    });
+    const actor = makeActor(blocked);
+    actor.write = rendering.addLabel(actor.part, 'JAN', { z: PIECE_HALF + 0.002, paint: 'blockedLabel' });
     return actor;
   });
-
-  const ghost = addMesh(scene, shapes[0].footprint, new THREE.MeshLambertMaterial({
-    vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide,
-  }), { receive: false });
-  ghost.visible = false;
-  ghost.renderOrder = 1;
-  ghost.position.z = 0.006;
+  const drawGhost = rendering.addGhosts(PIECES.map((piece) => Shapes.buildFootprint(piece.rows, paintsOf(piece))), 0.6);
 
   // --- Sending pieces to their places ---------------------------------------------------
   // Each turn plays out in full on top of the ones before it, so quick presses all go the right way.
@@ -100,7 +74,7 @@ function createMotion(layout, rendering, view, wake) {
     const to = rotationFor(o);
     actor.orientation = { ...o };
     if (Settings.calm) {
-      actor.body.quaternion.copy(to);
+      actor.quaternion.copy(to);
       actor.turning = [];
     } else {
       if (!actor.turning.length) actor.turnedFrom = from;
@@ -135,8 +109,9 @@ function createMotion(layout, rendering, view, wake) {
       actor.spot = spot;
       actor.target.set(x, y, z);
       actor.targetScale = scale;
+      actor.isStill = false;
       if (Settings.calm) {
-        actor.group.position.copy(actor.target);
+        actor.position.copy(actor.target);
         actor.scale = actor.targetScale;
       }
     });
@@ -187,7 +162,7 @@ function createMotion(layout, rendering, view, wake) {
   function staggerAll(places, joins, stagger) {
     const wasSelected = (i) => pieces[i].spot === 'stage';
     const turns = pieces.map((_, i) => i).filter(joins)
-      .sort((a, b) => wasSelected(b) - wasSelected(a) || pieces[a].group.position.y - pieces[b].group.position.y);
+      .sort((a, b) => wasSelected(b) - wasSelected(a) || pieces[a].position.y - pieces[b].position.y);
     pieces.forEach((actor, i) => {
       if (joins(i)) actor.wait = turns.indexOf(i) * stagger;
       else if (places[i].spot === 'row') actor.wait += ALL_MOVE.row;
@@ -198,46 +173,56 @@ function createMotion(layout, rendering, view, wake) {
   // Puts every piece straight where it belongs, without the trip there.
   function settle() {
     for (const actor of pieces) {
-      actor.group.position.copy(actor.target);
+      actor.position.copy(actor.target);
       actor.velocity.set(0, 0, 0);
       actor.scale = actor.targetScale;
+      actor.wait = 0; // It's only drawn there once it isn't waiting.
+      actor.isStill = false;
     }
     wake();
   }
 
   function setDate({ month, day }) {
     Puzzle.dateSquares(month, day).forEach((index, i) => {
-      const s = squares[index];
-      tiles[i].target.set(s.x, s.y, PIECE_HALF);
-      tiles[i].group.position.copy(tiles[i].target);
-      tiles[i].text = s.label.toUpperCase();
-      tiles[i].label.redraw();
+      const { x, y, label } = squares[index];
+      tiles[i].target.set(x, y, PIECE_HALF);
+      tiles[i].position.copy(tiles[i].target);
+      tiles[i].write(label.toUpperCase());
+      tiles[i].isStill = false;
     });
     wake();
   }
 
   // Shows where a piece would land. Hides that if `at` is null.
+  let ghost = null; // what it shows now, in words
+  const ghostMatrix = new THREE.Matrix4();
+  const mirrored = new THREE.Matrix4().makeScale(-1, 1, 1); // the same as flipped over, for something flat
   function showGhost(i, o, at) {
-    ghost.visible = Boolean(at);
+    const next = at && [i, o.turns, o.flipped, at.x, at.y].join();
+    if (next === ghost) return;
+    ghost = next;
     if (at) {
-      ghost.geometry = shapes[i].footprint;
-      ghost.quaternion.copy(rotationFor(o));
-      ghost.position.x = at.x;
-      ghost.position.y = at.y;
+      ghostMatrix.makeRotationZ((-Math.PI / 2) * o.turns);
+      if (o.flipped) ghostMatrix.multiply(mirrored);
+      ghostMatrix.setPosition(at.x, at.y, 0.006);
     }
+    drawGhost(i, at && ghostMatrix);
     wake();
   }
 
   function nudge(i) {
     if (!Settings.calm) pieces[i].velocity.set(9, 0, 2);
+    pieces[i].isStill = false;
     wake();
   }
 
   // Shakes pieces and date tiles, such as the ones in the way of another piece.
   function shake({ pieces: pieceIndexes, tiles: tileIndexes }) {
     if (Settings.calm) return;
-    for (const i of pieceIndexes) pieces[i].shake.velocity = 3.5;
-    for (const i of tileIndexes) tiles[i].shake.velocity = 3.5;
+    for (const actor of [...pieceIndexes.map((i) => pieces[i]), ...tileIndexes.map((i) => tiles[i])]) {
+      actor.shake.velocity = 3.5;
+      actor.isStill = false;
+    }
     wake();
   }
 
@@ -248,8 +233,12 @@ function createMotion(layout, rendering, view, wake) {
     for (const actor of pieces) {
       const d = Math.min(actor.target.distanceTo(a), actor.target.distanceTo(b));
       actor.kick = 0.25 + d * 0.11;
+      actor.isStill = false;
     }
-    tiles.forEach((tile, i) => { tile.spin = { time: -0.1 - i * 0.18 }; });
+    tiles.forEach((tile, i) => {
+      tile.spin = { time: -0.1 - i * 0.18 };
+      tile.isStill = false;
+    });
     wake();
     return 1700;
   }
@@ -265,9 +254,27 @@ function createMotion(layout, rendering, view, wake) {
       if (actor.wait >= 0) return true;
       time = -actor.wait; // The wait ended partway through this frame, so move for the rest of it.
     }
-    // Every part has to move, so this doesn't stop at the first one that says it did.
-    const parts = [moveKick, movePosition, moveScale, moveLean, moveShake, moveBody].map((part) => part(actor, time));
-    return parts.includes(true);
+    // All of it has to move, so this doesn't stop at the first one that says it did.
+    const isKicking = moveKick(actor, time);
+    const isTravelling = movePosition(actor, time);
+    const isScaling = moveScale(actor, time);
+    const isLeaning = moveLean(actor, time);
+    const isShaking = moveShake(actor, time);
+    const isTurning = moveBody(actor, time);
+    draw(actor);
+    return isKicking || isTravelling || isScaling || isLeaning || isShaking || isTurning;
+  }
+
+  // Has it drawn where it is now.
+  const raised = new THREE.Vector3();
+  const turn = new THREE.Quaternion();
+  const size = new THREE.Vector3();
+  function draw({ part, position, quaternion, lean, lift, scale }) {
+    raised.copy(position);
+    raised.z += lift * scale;
+    turn.setFromEuler(lean).multiply(quaternion);
+    part.matrix.compose(raised, turn, size.setScalar(scale));
+    rendering.place(part);
   }
 
   // The parts of that. Each one returns whether it's still moving too.
@@ -281,27 +288,26 @@ function createMotion(layout, rendering, view, wake) {
   }
 
   function movePosition(actor, dt) {
-    const { position } = actor.group;
+    const { position, velocity, target } = actor;
     const pull = actor.joining ? STEP_IN.pull : 1;
     const stiffness = actor.held ? 700 : SPRING * pull;
     const damping = actor.held ? 50 : DAMPING * Math.sqrt(pull);
     const steps = Math.ceil(dt / SPRING_STEP);
     const step = dt / steps;
     for (let i = 0; i < steps; i++) {
-      for (const axis of ['x', 'y', 'z']) {
-        const force = (actor.target[axis] - position[axis]) * stiffness - actor.velocity[axis] * damping;
-        actor.velocity[axis] += force * step;
-        position[axis] += actor.velocity[axis] * step;
-      }
+      velocity.x += ((target.x - position.x) * stiffness - velocity.x * damping) * step;
+      velocity.y += ((target.y - position.y) * stiffness - velocity.y * damping) * step;
+      velocity.z += ((target.z - position.z) * stiffness - velocity.z * damping) * step;
+      position.addScaledVector(velocity, step);
       // Land with a small knock rather than sinking into the board.
-      if (position.z < actor.target.z && actor.velocity.z < 0) {
-        position.z = actor.target.z;
-        actor.velocity.z *= -0.25;
+      if (position.z < target.z && velocity.z < 0) {
+        position.z = target.z;
+        velocity.z *= -0.25;
       }
     }
-    if (position.distanceTo(actor.target) >= 0.002 || actor.velocity.length() >= 0.03) return true;
-    position.copy(actor.target);
-    actor.velocity.set(0, 0, 0);
+    if (position.distanceTo(target) >= 0.002 || velocity.length() >= 0.03) return true;
+    position.copy(target);
+    velocity.set(0, 0, 0);
     actor.joining = false;
     return false;
   }
@@ -313,40 +319,42 @@ function createMotion(layout, rendering, view, wake) {
     actor.scale += (actor.targetScale - actor.scale) * blendFor(dt);
     const isMoving = Math.abs(actor.targetScale - actor.scale) >= 0.001;
     if (!isMoving) actor.scale = actor.targetScale;
-    actor.group.scale.setScalar(actor.scale);
     return isMoving;
   }
 
   // A held piece leans the way it's going.
   function moveLean(actor, dt) {
-    const { rotation } = actor.lean;
+    const { lean, velocity } = actor;
+    if (!actor.held && lean.x === 0 && lean.y === 0) return false;
     const leanFor = (speed) => (actor.held && !Settings.calm ? THREE.MathUtils.clamp(speed * 0.016, -0.28, 0.28) : 0);
-    rotation.x += (leanFor(-actor.velocity.y) - rotation.x) * blendFor(dt);
-    rotation.y += (leanFor(actor.velocity.x) - rotation.y) * blendFor(dt);
-    if (Math.abs(rotation.x) + Math.abs(rotation.y) > 0.001) return true;
-    rotation.set(0, 0, 0);
+    const blend = blendFor(dt);
+    lean.x += (leanFor(-velocity.y) - lean.x) * blend;
+    lean.y += (leanFor(velocity.x) - lean.y) * blend;
+    if (Math.abs(lean.x) + Math.abs(lean.y) > 0.001) return true;
+    lean.x = 0;
+    lean.y = 0;
     return false;
   }
 
   function moveShake(actor, dt) {
     const isMoving = moveSpring(actor.shake, 1900, 17.5, dt);
-    actor.lean.rotation.z = actor.shake.value;
+    actor.lean.z = actor.shake.value;
     return isMoving;
   }
 
   // Turning, flipping, and a tile's spin as the board shows off. They all lift it clear of the board on the way.
   function moveBody(actor, dt) {
-    const { quaternion } = actor.body;
+    const { quaternion } = actor;
     const isMoving = Boolean(actor.turning.length || actor.spin);
-    let lift = 0;
+    actor.lift = 0;
     if (actor.turning.length) {
       quaternion.copy(actor.turnedFrom);
       for (const turning of actor.turning) {
         const { axis, angle, flipping, hop } = turning;
         turning.time = Math.min(turning.time + dt / (flipping ? TURN_SECONDS * 1.4 : TURN_SECONDS), 1);
         const t = turning.time;
-        quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angle * ease(t)));
-        lift = Math.max(lift, Math.sin(Math.PI * (flipping ? ease(t) : t)) * hop);
+        quaternion.premultiply(turn.setFromAxisAngle(axis, angle * ease(t)));
+        actor.lift = Math.max(actor.lift, Math.sin(Math.PI * (flipping ? ease(t) : t)) * hop);
       }
       if (actor.turning.every((turning) => turning.time === 1)) {
         actor.turning = [];
@@ -357,10 +365,9 @@ function createMotion(layout, rendering, view, wake) {
       actor.spin.time += dt / 0.9;
       const t = THREE.MathUtils.clamp(actor.spin.time, 0, 1);
       quaternion.setFromAxisAngle(Y_AXIS, ease(t) * Math.PI * 4);
-      lift = Math.sin(Math.PI * t) * 2.6;
+      actor.lift = Math.sin(Math.PI * t) * 2.6;
       if (t === 1) actor.spin = null;
     }
-    actor.lean.position.z = lift;
     return isMoving;
   }
 
@@ -375,17 +382,44 @@ function createMotion(layout, rendering, view, wake) {
     pieces.forEach((actor, i) => {
       if (isBobbing) {
         actor.target.z = introHeight(i) + Math.sin(bobbed + BOB_ORDER[i] * (Math.PI / 4)) * bobHeight;
+        actor.isStill = false;
       }
-      if (moveActor(actor, dt)) moving = true;
+      if (moveOn(actor, dt)) moving = true;
     });
-    for (const tile of tiles) if (moveActor(tile, dt)) moving = true;
+    for (const tile of tiles) if (moveOn(tile, dt)) moving = true;
     return moving;
+  }
+  // The same as moveActor, unless there's nothing to do.
+  function moveOn(actor, dt) {
+    if (actor.isStill) return false;
+    actor.isStill = !moveActor(actor, dt);
+    return !actor.isStill;
+  }
+
+  // How far along a ray it meets a piece, or Infinity. It goes by the squares that the piece is made of, as boxes.
+  const inverse = new THREE.Matrix4();
+  const straight = new THREE.Ray();
+  const box = new THREE.Box3();
+  const hit = new THREE.Vector3();
+  function distanceTo({ part, cells }, ray) {
+    inverse.copy(part.matrix).invert();
+    straight.copy(ray).applyMatrix4(inverse); // the ray as the piece sees it, before it's turned
+    let closest = Infinity;
+    for (const [x, y] of cells) {
+      box.min.set(x - 0.5, y - 0.5, -PIECE_HALF);
+      box.max.set(x + 0.5, y + 0.5, PIECE_HALF);
+      if (!straight.intersectBox(box, hit)) continue;
+      closest = Math.min(closest, hit.applyMatrix4(part.matrix).distanceTo(ray.origin));
+    }
+    return closest;
   }
 
   // The piece at a point on the page, or -1.
   function pieceAt(clientX, clientY, pieceStates) {
-    const [hit] = view.castFrom(clientX, clientY).intersectObjects(pieces.map((p) => p.mesh), false);
-    if (hit) return hit.object.userData.piece;
+    const { ray } = view.castFrom(clientX, clientY);
+    const hits = pieces.map((actor) => distanceTo(actor, ray));
+    const closest = Math.min(...hits);
+    if (closest < Infinity) return hits.indexOf(closest);
     // Waiting pieces are small, and the selected one may have a hole in the middle, so a near miss counts.
     const p = view.pointAt(clientX, clientY, TABLE);
     if (!p) return -1;
@@ -402,7 +436,7 @@ function createMotion(layout, rendering, view, wake) {
 
   return {
     pieces, sync, settle, setDate, showGhost, nudge, shake, celebrate, move, pieceAt,
-    // Whether the pieces are only bobbing on the opening screen.
+    // Whether the pieces go slower than this, in squares a second. On the opening screen, one of them is always faster.
     get slow() { return pieces.every((actor) => actor.velocity.length() < 0.5 && !actor.turning.length); },
   };
 }

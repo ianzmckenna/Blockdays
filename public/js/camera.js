@@ -15,12 +15,19 @@ function createCamera(canvas, layout, rendering, wake) {
   const CENTER_MS = 850; // how long the camera takes to visibly come to rest on a solved board
   const PLAY = { tilt: 0.3, fov: 24 };
   const TURN = 2 * Math.PI;
+  const CLOSE_ENOUGH = 1e-9; // in squares; the camera has nothing left to gain from getting closer to its best place
 
   const camera = new THREE.PerspectiveCamera(PLAY.fov, 1, 1, 1000);
   // `shift` slides the finished picture sideways, in halves of the screen, so the board looks the same beside the title
   // as over it. `rise` slides it up.
   const view = { tilt: 0.95, yaw: 0, distance: 40, x: 0, y: 0, shift: 0, rise: 0, fov: PLAY.fov };
   const goal = { ...view };
+  const PARTS = Object.keys(view);
+  const shown = { ...view }; // what the camera was last aimed at for a frame
+  let isAimed = false; // whether it still is
+  let moves = 0; // goes up whenever the picture moves on the page
+  let trips = 0; // goes up whenever it may have somewhere else to go
+  let page = { width: 1, height: 1 }; // how big the canvas is
   let mode = 'intro'; // or 'play', or 'solved'
   let swayed = 0; // how far through its swaying the opening screen is, in radians
   let overview = null; // a camera that replaces the usual one while adjusting the light, its yaw being from playerYaw
@@ -47,9 +54,9 @@ function createCamera(canvas, layout, rendering, wake) {
   }
 
   // The box around some points on the screen, whose edges are at -1 and 1. `near` is how far the closest point is.
+  const p = new THREE.Vector3();
   function boxAround(points) {
     const box = { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity, near: Infinity };
-    const p = new THREE.Vector3();
     for (const point of points) {
       box.near = Math.min(box.near, -p.copy(point).applyMatrix4(camera.matrixWorldInverse).z);
       p.copy(point).project(camera);
@@ -63,12 +70,12 @@ function createCamera(canvas, layout, rendering, wake) {
 
   // The part of the screen to stay in, measured the same way.
   function freeArea() {
-    const { clientWidth, clientHeight } = canvas;
+    const { width, height } = page;
     return {
-      left: -1 + (2 * insets.left) / clientWidth,
-      right: 1 - (2 * insets.right) / clientWidth,
-      bottom: -1 + (2 * insets.bottom) / clientHeight,
-      top: 1 - (2 * insets.top) / clientHeight,
+      left: -1 + (2 * insets.left) / width,
+      right: 1 - (2 * insets.right) / width,
+      bottom: -1 + (2 * insets.bottom) / height,
+      top: 1 - (2 * insets.top) / height,
     };
   }
 
@@ -85,6 +92,7 @@ function createCamera(canvas, layout, rendering, wake) {
       rise: 2 * moveUp,
       ...from,
     };
+    isAimed = false;
     for (let i = 0; i < 60; i++) {
       aim(v);
       const { left, right, bottom, top, near } = boxAround(corners);
@@ -92,13 +100,19 @@ function createCamera(canvas, layout, rendering, wake) {
       const unit = Math.tan(degToRad(fov) / 2) * near;
       const up = ((bottom + top) / 2 - v.rise - (free.bottom + free.top) / 2) * unit;
       v.y += up / Math.cos(tilt);
-      if (from) continue;
-      v.x += ((left + right) / 2 - v.shift) * unit * camera.aspect;
+      if (from) {
+        if (Math.abs(up) < CLOSE_ENOUGH) break;
+        continue;
+      }
+      const aside = ((left + right) / 2 - v.shift) * unit * camera.aspect;
+      v.x += aside;
       const wide = (right - left) / (0.98 * (free.right - free.left));
       const tall = (top - bottom) / (free.top - free.bottom);
       const scale = Math.max(wide, tall) / size;
       // The distance is measured along the view to the table, which `up` moves.
-      v.distance += up * Math.tan(tilt) + near * (scale - 1);
+      const back = up * Math.tan(tilt) + near * (scale - 1);
+      v.distance += back;
+      if (Math.max(Math.abs(up), Math.abs(aside), Math.abs(back)) < CLOSE_ENOUGH) break;
     }
     return v;
   }
@@ -121,9 +135,9 @@ function createCamera(canvas, layout, rendering, wake) {
   }
 
   function relayout() {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+    const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
+    page = { width, height };
     layout.arrange();
     rendering.resize(width, height);
     camera.aspect = width / height;
@@ -131,7 +145,8 @@ function createCamera(canvas, layout, rendering, wake) {
     Object.assign(goal, { shift: 0, rise: 0, fov: PLAY.fov }, overview ?? frameMode());
     if (overview) goal.yaw += playerYaw;
     else if (spun) goal.yaw = view.yaw - astray;
-    aim(view);
+    isAimed = false; // The canvas may have another shape now.
+    trips++;
     wake();
   }
 
@@ -162,7 +177,7 @@ function createCamera(canvas, layout, rendering, wake) {
   }
   // How far to turn for the near edge of the board to move this many pixels to the right.
   function spinAngle(pixels) {
-    const unitsPerPixel = (2 * Math.tan(degToRad(view.fov) / 2) * view.distance) / canvas.clientHeight;
+    const unitsPerPixel = (2 * Math.tan(degToRad(view.fov) / 2) * view.distance) / page.height;
     return (-pixels * unitsPerPixel) / SPIN.radius;
   }
   function spinBy(pixels) {
@@ -215,15 +230,16 @@ function createCamera(canvas, layout, rendering, wake) {
   // --- Moving -----------------------------------------------------------------------
   // Moves the camera forward in time. Returns whether it's still moving. The swaying of the opening screen
   // goes by `lively`, its own seconds, and doesn't count, since it never ends by itself.
+  const before = { ...view };
   function move(dt, lively) {
-    const from = { ...view };
+    Object.assign(before, view);
     let moving = !overview && moveSpin(dt);
     const blend = 1 - Math.exp(-CAMERA_SPEED * dt);
     const sway = mode === 'intro' && !spun && !Settings.calm && !overview;
     const { cameraTurn, swayAngle, swaySeconds } = layout.intro;
     swayed += (lively * TURN) / swaySeconds;
     if (sway) goal.yaw = degToRad(cameraTurn + Math.sin(swayed) * swayAngle);
-    for (const key of Object.keys(view)) {
+    for (const key of PARTS) {
       if (key === 'yaw' && homing && !overview) continue;
       const gap = goal[key] - view[key];
       if (Math.abs(gap) < 0.0005) view[key] = goal[key];
@@ -232,24 +248,31 @@ function createCamera(canvas, layout, rendering, wake) {
         moving = true;
       }
     }
-    aim(view);
+    if (followPlayer(blend)) moving = true;
+    show();
+    // Swaying is slower than this, in squares and radians a second. Everything else is quicker.
+    slow = PARTS.every((key) => Math.abs(view[key] - before[key]) < 0.3 * dt);
+    return moving;
+  }
+  // Works out which way the player looks from. Returns whether that's still moving.
+  function followPlayer(blend) {
     if (overview) astray = view.yaw - playerYaw;
     else {
       // Coming back from the overview, the sun eases into place along with the camera.
       astray = Math.abs(astray) < 0.0005 ? 0 : astray * (1 - blend);
       playerYaw = view.yaw - astray;
-      if (astray) moving = true;
+    }
+    return !overview && astray !== 0;
+  }
+  // Points the camera and the sun, unless they already are.
+  function show() {
+    if (!isAimed || PARTS.some((key) => view[key] !== shown[key])) {
+      isAimed = true;
+      Object.assign(shown, view);
+      moves++;
+      aim(view);
     }
     rendering.placeSun(playerYaw);
-    // Swaying is slower than this, in squares and radians a second. Everything else is quicker.
-    slow = Object.keys(view).every((key) => Math.abs(view[key] - from[key]) < 0.3 * dt);
-    return moving;
-  }
-
-  // Fits the view to the page's new size, without the trip there.
-  function refit() {
-    relayout();
-    Object.assign(view, goal);
   }
 
   // For admin/lights.js. Returns which way the player looks from, for drawing the sun where it is for them.
@@ -267,6 +290,7 @@ function createCamera(canvas, layout, rendering, wake) {
   // The line from the player's eye through a point on the page.
   function castFrom(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
+    if (!isAimed) aim(view);
     const x = ((clientX - r.left) / r.width) * 2 - 1;
     const y = 1 - ((clientY - r.top) / r.height) * 2;
     ray.setFromCamera(new THREE.Vector2(x, y), camera);
@@ -292,17 +316,26 @@ function createCamera(canvas, layout, rendering, wake) {
   // where the canvas is: Safari counts it as shifted while zoomed in, but the buttons already shift along with it.
   function areaOf(points) {
     const { left, right, bottom, top } = boxAround(points);
-    const { clientWidth, clientHeight } = canvas;
-    const toX = (x) => ((x + 1) / 2) * clientWidth;
-    const toY = (y) => ((1 - y) / 2) * clientHeight;
+    const toX = (x) => ((x + 1) / 2) * page.width;
+    const toY = (y) => ((1 - y) / 2) * page.height;
     return { left: toX(left), top: toY(top), width: toX(right) - toX(left), height: toY(bottom) - toY(top) };
   }
 
+  // What `measure` returns for once the camera gets to where it's going.
+  function onArrival(measure) {
+    aim(goal);
+    const result = measure();
+    aim(view);
+    return result;
+  }
+
   return {
-    camera, setView, refit, move, setOverview,
+    camera, setView, move, setOverview,
     grabSpin, spinBy, flickSpin, endSpin,
-    castFrom, pointAt, dropPoint, areaOf, spotOf,
+    castFrom, pointAt, dropPoint, areaOf, spotOf, onArrival,
     get mode() { return mode; },
     get slow() { return slow; },
+    get moves() { return moves; },
+    get trips() { return trips; },
   };
 }
