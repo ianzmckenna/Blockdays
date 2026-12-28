@@ -21,10 +21,7 @@ const Account = (() => {
     apiKey: 'AIzaSyD8vf03TFtULQHlWaFl_r8GiRGM0BF4q-s', // Identifies the project. It isn't a secret.
     authDomain: 'www.blockdays.net', // The site's own domain, which Google's sign-in screen shows.
     projectId: 'blockdays-iwnl',
-    storageBucket: 'blockdays-iwnl.firebasestorage.app',
-    messagingSenderId: '820219952354',
     appId: '1:820219952354:web:4e745073c8a0157ae232bb',
-    measurementId: 'G-D8Z2TWSNTC',
   };
 
   // Google sign-in doesn't work on a page opened straight from a file.

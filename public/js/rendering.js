@@ -246,7 +246,7 @@ function createRendering(canvas, layout, wake) {
     isShadowOld = true;
   }
 
-  const attribute = (List, values, size, normalized) => new THREE.BufferAttribute(new List(values), size, normalized);
+  const attribute = (List, values, size) => new THREE.BufferAttribute(new List(values), size);
   // The corners of the triangles of this many rectangles, which have four corners each.
   const twoTriangles = (count) => Array.from({ length: count }, (_, i) => (
     [0, 1, 2, 0, 2, 3].map((corner) => i * 4 + corner))).flat();
