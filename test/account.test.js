@@ -346,6 +346,18 @@ test('an old result without a solution still has its time', async () => {
   await openDay(page, '08-20');
   assert.equal(page.$('day-best').textContent, '1:30');
   assert.match(page.$('day-empty').textContent, /solution wasn’t saved/);
+  assert.equal(page.$('day-outline').hidden, false);
+});
+
+test('a day without solutions says so, until there is one', async () => {
+  const page = await openSignedIn();
+  await openDay(page);
+  assert.match(page.$('day-news').textContent, /^No solutions yet\. Solve this day/);
+  assert.deepEqual(['day-outline', 'day-solution'].map((id) => page.$(id).hidden), [false, true]);
+  await page.play(0);
+  await openDay(page);
+  assert.equal(page.$('day-empty').textContent, '');
+  assert.deepEqual(['day-outline', 'day-solution'].map((id) => page.$(id).hidden), [true, false]);
 });
 
 test('a result without a time doesn’t stop the day from loading', async () => {
@@ -392,6 +404,8 @@ test('without a connection, the profile keeps its history and says so', async ()
   assert.match(page.$('player-status').textContent, /couldn’t be loaded/);
   assert.match(page.$('day-empty').textContent, /couldn’t be loaded/);
   assert.equal(page.$('day-empty').hidden, false);
+  assert.equal(page.$('day-best').textContent, '—');
+  assert.match(page.$('day-found').textContent, /^0 of /);
 });
 
 test('signing in from the profile shows the solve that was just sent', async () => {

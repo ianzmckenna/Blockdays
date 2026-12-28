@@ -275,21 +275,21 @@ function createProfile(state, dialogs, calendar, motion) {
     $('day-name-text').textContent = `${MONTHS[month]} ${day}`;
     $('day-name-text').dataset.short = `${MONTHS[month].slice(0, 3)} ${day}`; // for when that doesn't fit: see style.css
     $('day-best').textContent = bestText(results);
-    $('day-found').textContent = `${solutionsProblem ? '?' : solutions?.length ?? '…'} of ${total}`;
+    $('day-found').textContent = `${solutions?.length ?? 0} of ${total}`;
     $('day-bar').style.setProperty('--found', (solutions?.length ?? 0) / total);
 
     const solution = solutions?.[shown];
     const news = solutionNews(results);
     $('day-solution').hidden = !solution;
+    $('day-outline').hidden = Boolean(solution);
     $('day-empty').hidden = !news;
     $('day-empty').textContent = news;
     if (solution) drawSolution(solution, news);
-    else tell(news);
+    else tell(`No solutions yet. ${news}`); // as it says above the outline
   }
 
   function bestText(results) {
-    if (solutionsProblem) return '?';
-    if (!solutions) return '…';
+    if (!solutions) return '—';
     // Some old results don't say which solution they were, but they still have a time.
     const best = Records.bestTime([...results, ...withoutHints(SavedHistory.solutionsFor(historyDay) ?? [])]);
     return best === null ? '—' : clockText(best);
@@ -300,7 +300,8 @@ function createProfile(state, dialogs, calendar, motion) {
     if (!solutions) return 'Loading your solutions…';
     if (solutionsProblem) return 'Your solutions couldn’t be loaded.';
     if (solutions.length) return '';
-    return results.length ? 'You solved this, but the solution wasn’t saved.' : 'No solutions yet.';
+    if (results.length) return 'You solved this, but the solution wasn’t saved.';
+    return 'Solve this day’s puzzle, and your solution will show up here.';
   }
 
   function drawSolution({ number, owners, time, hints, when, look }, news) {
