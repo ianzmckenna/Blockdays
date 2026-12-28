@@ -1,12 +1,9 @@
 // Flat pictures of a solved board, made of the board and piece images from the original Blockdays.
 //
 // The images are in pieces/, one for each theme. They're turned the way each piece is in Puzzle.PIECES.
+// style.css says which one goes where, by these classes. The board itself is behind the pieces.
 const Board = (() => {
-  // The board is behind the pieces: see style.css.
-  function imagesOf(piece) {
-    const name = piece.name.toLowerCase();
-    return { light: `pieces/${name}.png`, dark: `pieces/${name}-dark.png` };
-  }
+  const classOf = (piece) => `piece ${piece.name.toLowerCase()}`;
 
   // Fills in an element that has the class "board". `placements` has each piece's { o, at }, as in a saved game.
   // `labels` writes the date on its two tiles.
@@ -22,10 +19,7 @@ const Board = (() => {
     };
     placements.forEach(({ o, at }, i) => {
       const piece = Puzzle.PIECES[i];
-      const tile = addTile('piece', at, piece.rows[0].length, piece.rows.length);
-      const { light, dark } = imagesOf(piece);
-      tile.style.setProperty('--light-image', `url("${light}")`);
-      tile.style.setProperty('--dark-image', `url("${dark}")`);
+      const tile = addTile(classOf(piece), at, piece.rows[0].length, piece.rows.length);
       tile.style.transform = `rotate(${o.turns * 90}deg)${o.flipped ? ' scaleX(-1)' : ''}`;
     });
     for (const index of Puzzle.dateSquares(month, day)) {
@@ -34,11 +28,11 @@ const Board = (() => {
     }
   }
 
-  // Loads the images ahead of time, so they don't pop in as a dialog opens.
+  // Loads the images ahead of time, so they don't pop in as a dialog opens. A board that can't be seen has them all in
+  // use from then on, in the theme's colors, so the browser never has to load them again.
   function preload() {
-    for (const piece of Puzzle.PIECES) new Image().src = imagesOf(piece)[Settings.dark ? 'dark' : 'light'];
-    new Image().src = `pieces/board${Settings.dark ? '-dark' : ''}.png`;
-    new Image().src = 'pieces/date.png';
+    const board = Page.add(document.body, 'div', 'board preload');
+    for (const className of [...Puzzle.PIECES.map(classOf), 'date-tile']) Page.add(board, 'span', className);
   }
   addEventListener('load', preload);
 

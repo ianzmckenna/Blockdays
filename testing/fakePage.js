@@ -169,7 +169,7 @@ async function openPage({ date, before }) {
     document, firebase: server.firebase, location: { protocol: 'https:', hostname: 'test' }, navigator: {},
     ...storages, matchMedia: () => ({ matches: false }),
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
-    Settings: { dark: false, calm: true, colorsOf: () => ({}) }, Image: class {}, console: { warn() {} },
+    Settings: { dark: false, calm: true, colorsOf: () => ({}) }, console: { warn() {} },
     Date, structuredClone,
     setTimeout: (run, delay) => timers.push({ run, delay }),
     clearTimeout: (id) => { if (id) timers[id - 1].isCleared = true; },
@@ -225,7 +225,7 @@ function openGame({ clock, localStorage = createStorage(), server }) {
   const context = vm.createContext({
     document, localStorage, sessionStorage: createStorage(), location: { protocol: server ? 'https:' : 'file:', hostname: '', search: '' }, navigator: {},
     firebase: server?.firebase,
-    matchMedia: () => ({ matches: false, addEventListener() {} }), Image: class {}, console, structuredClone, URLSearchParams,
+    matchMedia: () => ({ matches: false, addEventListener() {} }), console, structuredClone, URLSearchParams,
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
     Date: class extends Date { constructor(...parts) { super(...(parts.length ? parts : [clock.now])); } },
     performance: { now: () => clock.now },
