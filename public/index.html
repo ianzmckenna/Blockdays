@@ -36,7 +36,7 @@
     <p class="tagline">Block out everything but today.</p>
     <div class="splash-buttons">
       <button id="play" class="pill solid">Play</button>
-      <button id="splash-library" class="pill">Library</button>
+      <button id="splash-archive" class="pill">Archive</button>
     </div>
     <p class="splash-date"><strong id="splash-date"></strong><span id="splash-number"></span></p>
   </section>
@@ -201,7 +201,7 @@
     </div>
     <div class="dialog-buttons">
       <button id="share" class="pill solid">Share</button>
-      <button id="results-library" class="pill">Library</button>
+      <button id="results-archive" class="pill">Archive</button>
     </div>
     <p id="results-countdown" class="caption"></p>
   </dialog>
@@ -247,7 +247,7 @@
       </div>
       <div id="history">
         <dl id="history-stats" class="stat-cards"></dl>
-        <!-- Also goes into the library, when that opens: see calendars.js. -->
+        <!-- Also goes into the archive, when that opens: see calendars.js. -->
         <div id="calendar">
           <div class="pager">
             <button class="icon" id="history-back" aria-label="Previous month"><svg viewBox="0 0 24 24"><path id="back-icon" d="M15 5l-7 7 7 7"/></svg></button>
@@ -336,9 +336,9 @@
     </label>
   </dialog>
 
-  <dialog id="library" aria-labelledby="library-title">
+  <dialog id="archive" aria-labelledby="archive-title">
     <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#close-icon"/></svg></button></form>
-    <h2 id="library-title" tabindex="-1" autofocus>Library</h2>
+    <h2 id="archive-title" tabindex="-1" autofocus>Archive</h2>
   </dialog>
 
   <script src="vendor/three.min.js"></script>
