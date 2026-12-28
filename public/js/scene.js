@@ -89,7 +89,7 @@ function createScene(canvas) {
   const api = {
     setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival,
     setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt,
-    piecePosition: (i) => motion.pieces[i].position,
+    piecePosition: motion.positionOf,
     pieceScale: (i) => motion.pieces[i].scale,
     touchReset: resetKey.touch,
     tapReset: resetKey.tap,
