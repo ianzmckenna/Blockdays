@@ -92,10 +92,14 @@ function createCalendar(state, motion) {
     || (Boolean(Account.user) && SavedHistory.hasFailed(month));
 
   // --- Drawing ------------------------------------------------------------------------
-  function lookOf(dayKey) {
-    if (!arrived) return Records.lookOfDay(Records.onDay(Store.solves, dayKey), false);
-    const hasResult = Records.onDay(SavedHistory.results, dayKey).length > 0;
-    return Records.lookOfDay(SavedHistory.solutionsSoFar(dayKey), hasResult);
+  // Returns what gives each day's look. It goes through the results once, instead of for every day.
+  function looksNow() {
+    if (!arrived) {
+      const { solves } = Store;
+      return (dayKey) => Records.lookOfDay(Records.onDay(solves, dayKey), false);
+    }
+    const daysWithResult = new Set(SavedHistory.results.map(({ dateKey }) => Dates.dayOf(dateKey)));
+    return (dayKey) => Records.lookOfDay(SavedHistory.solutionsSoFar(dayKey), daysWithResult.has(dayKey));
   }
   function noteNow() {
     if (isWaiting()) return 'Loading your history…';
@@ -129,7 +133,7 @@ function createCalendar(state, motion) {
     $('history-name').textContent = MONTHS[month];
     $('history-note').textContent = noteNow();
     drawMonth(grid, month, {
-      lookOf: hasLooks ? lookOf : () => '',
+      lookOf: hasLooks ? looksNow() : () => '',
       onPick: (dayKey) => host.onPick(dayKey),
       textOf: (look) => Records.LOOK_TEXTS[look],
       today: hasLooks && Dates.dayOf(Dates.today()),

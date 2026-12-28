@@ -9,7 +9,7 @@
 function createScene(canvas) {
   const { clamp } = THREE.MathUtils;
   const SMOOTH = 1 / 60; // seconds between frames when the device keeps up
-  const RESTFUL = 1 / 30; // the same for the opening screen while it's only swaying, to save the battery
+  const RESTFUL = 1 / 30; // the same for the opening screen while everything on it is slow, to save the battery
   const REST_AFTER = 60; // seconds without a touch until the opening screen stops swaying, to save the battery
   const EASE_SECONDS = 1; // how long the swaying takes to stop or start again
   const LONGEST_FRAME = 0.25; // seconds; a longer gap is most likely a pause, such as a switch to another tab
@@ -19,11 +19,12 @@ function createScene(canvas) {
   const view = createCamera(canvas, layout, rendering, wake);
   const resetKey = createResetKey(layout, rendering, view, wake);
   const motion = createMotion(layout, rendering, view, wake);
+  rendering.build();
 
   // --- Animation ----------------------------------------------------------------------
   let running = false;
   let starting = false; // no time between frames to go by yet
-  let resting = false; // on the opening screen, with nothing but its slow swaying
+  let resting = false; // on the opening screen, with everything on it slow
   let last = 0;
   let liveliness = 1; // how fast time goes by for the opening screen's swaying, from 0 to 1, so it can slow to a stop
   let touched = performance.now(); // when the player last did something
@@ -62,7 +63,7 @@ function createScene(canvas) {
     // A pause only counts as one long frame, so they pick up about where they were.
     const moving = moveAll(now, clamp(gap, 0.001, LONGEST_FRAME));
     api.onFrame?.();
-    rendering.draw(view.camera, motion.pieces, !moving);
+    rendering.draw(view.camera, !moving);
     if (moving) requestAnimationFrame(frame);
     else running = false;
   }
@@ -80,23 +81,23 @@ function createScene(canvas) {
     return swaying || cameraMoving || piecesMoving || fading || keyMoving;
   }
 
-  new ResizeObserver(() => {
-    view.refit();
-    api.onLayout?.();
-  }).observe(canvas);
+  // Whatever this does has to call setView, which fits everything to the page's new size.
+  new ResizeObserver(() => api.onLayout?.()).observe(canvas);
 
-  const { setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint } = view;
+  const { setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival } = view;
   const { setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt } = motion;
   const api = {
-    setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint,
+    setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival,
     setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt,
-    piecePosition: (i) => motion.pieces[i].group.position,
+    piecePosition: (i) => motion.pieces[i].position,
     pieceScale: (i) => motion.pieces[i].scale,
     touchReset: resetKey.touch,
     tapReset: resetKey.tap,
-    resetArea: resetKey.area,
+    resetArea: () => view.areaOf(resetKey.corners),
     toolsSpot: () => view.spotOf(layout.toolsAt()),
     resultsSpot: () => view.spotOf(layout.resultsAt()),
+    get moves() { return view.moves; },
+    get trips() { return view.trips; },
     restyle: wake,
     // For the controls in admin.
     studio: {

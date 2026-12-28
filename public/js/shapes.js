@@ -1,7 +1,7 @@
 // The 3D models from the original Blockdays (js/scene/outline.js, models.js, and theme.js),
 // as one plain script so the game still opens without a server.
 const Shapes = (() => {
-  const { BufferAttribute, BufferGeometry, Color, ShapeUtils, Vector2 } = THREE;
+  const { ShapeUtils, Vector2 } = THREE;
 
   // Colors and proportions, in board squares.
   const COLORS = {
@@ -235,25 +235,78 @@ const Shapes = (() => {
   const BEVEL_STEPS = 3;
   const FACING_UP = Math.PI / 2;
 
-  // Collects colored surfaces into a single geometry
+  // Cuts up a flat face into triangles, given as the numbers of their corners. three.js leaves long slivers that cross
+  // all of it, and the graphics card works out the pixels along an edge twice, once for each side. So wherever two
+  // triangles would share a shorter edge if they were split the other way, this does that.
+  function cutUp(contour, holes) {
+    const triangles = ShapeUtils.triangulateShape(contour, holes); // This can leave out the last point.
+    const points = [contour, ...holes].flat();
+    const sides = new Map(); // which triangle has the side from one point to another
+    const sideOf = (a, b) => a * points.length + b;
+    function addSides(i) {
+      const [a, b, c] = triangles[i];
+      sides.set(sideOf(a, b), i);
+      sides.set(sideOf(b, c), i);
+      sides.set(sideOf(c, a), i);
+    }
+    triangles.forEach((_, i) => addSides(i));
+    const length = (a, b) => points[a].distanceToSquared(points[b]);
+    // Whether they go around counterclockwise, as every triangle does.
+    const isTriangle = (a, b, c) => {
+      const { x, y } = points[a];
+      return (points[b].x - x) * (points[c].y - y) - (points[b].y - y) * (points[c].x - x) > 1e-9;
+    };
+
+    // Splits a triangle and the one on a side of it the other way, if that's any better. Returns that one, or else -1.
+    function turnAround(i, side) {
+      const triangle = triangles[i];
+      const a = triangle[side];
+      const b = triangle[(side + 1) % 3];
+      const c = triangle[(side + 2) % 3];
+      const other = sides.get(sideOf(b, a)) ?? -1;
+      if (other < 0) return -1;
+      const d = triangles[other].find((point) => point !== a && point !== b);
+      if (length(c, d) > length(a, b) - 1e-9 || !isTriangle(c, a, d) || !isTriangle(d, b, c)) return -1;
+      sides.delete(sideOf(a, b));
+      sides.delete(sideOf(b, a));
+      triangles[i] = [c, a, d];
+      triangles[other] = [d, b, c];
+      addSides(i);
+      addSides(other);
+      return other;
+    }
+    const waiting = triangles.map((_, i) => i);
+    while (waiting.length) {
+      const i = waiting.pop();
+      for (let side = 0; side < 3; side++) {
+        const other = turnAround(i, side);
+        if (other < 0) continue;
+        waiting.push(i, other); // Their other sides may be able to now.
+        break;
+      }
+    }
+    return triangles;
+  }
+
+  // Collects painted surfaces into a single shape: { positions, normals, paints, indices }. A paint is the name of a
+  // color, one for each vertex. rendering.js knows what color that is in either theme.
   class MeshBuilder {
     constructor() {
       this.positions = [];
       this.normals = [];
-      this.colors = [];
+      this.paints = [];
       this.indices = [];
     }
 
-    addVertex(x, y, z, normalX, normalY, normalZ, color) {
+    addVertex(x, y, z, normalX, normalY, normalZ, paint) {
       this.positions.push(x, y, z);
       this.normals.push(normalX, normalY, normalZ);
-      this.colors.push(color.r, color.g, color.b);
+      this.paints.push(paint);
     }
 
     // Sweep a cross-section around an outline. Each step of the profile has an inset, a height (z), and
     // a tilt: 0 faces away from the shape, PI / 2 faces up, PI faces into the shape, -PI / 2 faces down.
-    addProfile(arcs, profile, colorName) {
-      const color = new Color(colorName);
+    addProfile(arcs, profile, paint) {
       const firstVertex = this.positions.length / 3;
       let count = 0;
 
@@ -263,12 +316,14 @@ const Shapes = (() => {
         points.forEach((point, index) => this.addVertex(
           point.x, point.y, z,
           normals[index].x * Math.cos(tilt), normals[index].y * Math.cos(tilt), Math.sin(tilt),
-          color,
+          paint,
         ));
       });
 
-      for (let ring = 0; ring < profile.length - 1; ring++) {
-        for (let index = 0; index < count; index++) {
+      // Across the profile first, and then along the outline. The graphics card remembers the last few vertices, and
+      // this way they're the ones that come up again, so it hardly works out any of them twice.
+      for (let index = 0; index < count; index++) {
+        for (let ring = 0; ring < profile.length - 1; ring++) {
           const next = (index + 1) % count;
           const lower = firstVertex + ring * count;
           const upper = lower + count;
@@ -278,24 +333,24 @@ const Shapes = (() => {
       }
     }
 
-    // Fill in an outline with a flat face
-    addFace(arcs, { inset = 0, z, hole = null, facesDown = false }, colorName) {
-      const color = new Color(colorName);
+    // Fill in an outline with a flat face. Returns its triangles, which another face with the same outline can use.
+    addFace(arcs, { inset = 0, z, hole = null, facesDown = false, triangles = null }, paint) {
       const toVectors = ({ points }) => points.map(({ x, y }) => new Vector2(x, y));
       const contour = toVectors(getRing(arcs, inset));
       const holes = hole ? [toVectors(getRing(hole.arcs, hole.inset)).reverse()] : [];
+      const cut = triangles ?? cutUp(contour, holes);
       const firstVertex = this.positions.length / 3;
-      const triangles = ShapeUtils.triangulateShape(contour, holes);
 
-      [contour, ...holes].flat().forEach(({ x, y }) => this.addVertex(x, y, z, 0, 0, facesDown ? -1 : 1, color));
-      triangles.forEach(([a, b, c]) => {
+      [contour, ...holes].flat().forEach(({ x, y }) => this.addVertex(x, y, z, 0, 0, facesDown ? -1 : 1, paint));
+      cut.forEach(([a, b, c]) => {
         this.indices.push(firstVertex + a, firstVertex + (facesDown ? c : b), firstVertex + (facesDown ? b : c));
       });
+      return cut;
     }
 
-    // Add a solid with rounded edges. The rounded edge and sides share the edge color, so from
+    // Add a solid with rounded edges. The rounded edge and sides share the edge paint, so from
     // above it looks like a sprite: a flat fill with a darker outline.
-    addSlab(arcs, { bottom, top, gap = 0, bevel, rim = 0 }, faceColor, edgeColor) {
+    addSlab(arcs, { bottom, top, gap = 0, bevel, rim = 0 }, facePaint, edgePaint) {
       const faceInset = gap + bevel + rim;
       const profile = [];
       if (rim) profile.push({ inset: faceInset, z: bottom, tilt: -FACING_UP });
@@ -306,13 +361,13 @@ const Shapes = (() => {
       profile.push(...getBevelProfile(gap, top, bevel));
       if (rim) profile.push({ inset: faceInset, z: top, tilt: FACING_UP });
 
-      this.addProfile(arcs, profile, edgeColor);
-      this.addFace(arcs, { inset: faceInset, z: top }, faceColor);
-      this.addFace(arcs, { inset: faceInset, z: bottom, facesDown: true }, faceColor);
+      this.addProfile(arcs, profile, edgePaint);
+      const triangles = this.addFace(arcs, { inset: faceInset, z: top }, facePaint);
+      this.addFace(arcs, { inset: faceInset, z: bottom, facesDown: true, triangles }, facePaint);
     }
 
     // Add a tray: a rounded frame around a sunken well
-    addTray(outerArcs, wellArcs, { bottom, top, floor, bevel, stroke }, colors) {
+    addTray(outerArcs, wellArcs, { bottom, top, floor, bevel, stroke }) {
       const outerProfile = [
         { inset: 0, z: bottom, tilt: 0 },
         ...getBevelProfile(0, top, bevel),
@@ -326,21 +381,16 @@ const Shapes = (() => {
       }
       wellProfile.push({ inset: 0, z: floor, tilt: Math.PI });
 
-      this.addProfile(outerArcs, outerProfile, colors.edge);
-      this.addFace(outerArcs, { inset: stroke, z: top, hole: { arcs: wellArcs, inset: -stroke } }, colors.frame);
-      this.addProfile(wellArcs, wellProfile, colors.groove);
-      this.addFace(wellArcs, { inset: -0.01, z: floor }, colors.floor);
-      this.addFace(outerArcs, { inset: 0, z: bottom, facesDown: true }, colors.edge);
+      this.addProfile(outerArcs, outerProfile, 'frameEdge');
+      this.addFace(outerArcs, { inset: stroke, z: top, hole: { arcs: wellArcs, inset: -stroke } }, 'frame');
+      this.addProfile(wellArcs, wellProfile, 'groove');
+      this.addFace(wellArcs, { inset: -0.01, z: floor }, 'cell');
+      this.addFace(outerArcs, { inset: 0, z: bottom, facesDown: true }, 'frameEdge');
     }
 
     build() {
-      const geometry = new BufferGeometry();
-      geometry.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3));
-      geometry.setAttribute('normal', new BufferAttribute(new Float32Array(this.normals), 3));
-      geometry.setAttribute('color', new BufferAttribute(new Float32Array(this.colors), 3));
-      geometry.setIndex(this.indices);
-      geometry.computeBoundingSphere();
-      return geometry;
+      const { positions, normals, paints, indices } = this;
+      return { positions, normals, paints, indices };
     }
   }
 
@@ -357,53 +407,53 @@ const Shapes = (() => {
   }
 
   // Pieces are centered on all three axes, and look the same from both sides, so they can be flipped over
-  function buildPieceGeometry(shape, colors) {
+  function buildPiece(rows, paints) {
     const builder = new MeshBuilder();
-    builder.addSlab(traceCells(shape), {
+    builder.addSlab(traceCells(rows), {
       bottom: -SIZES.pieceHeight / 2,
       top: SIZES.pieceHeight / 2,
       gap: SIZES.pieceGap,
       bevel: SIZES.pieceBevel,
-    }, colors.fill, colors.outline);
+    }, paints.color, paints.edge);
     return builder.build();
   }
 
   // The footprint shown on the board where a held piece will land, with the same outline as the piece itself
-  function buildFootprintGeometry(shape, colors) {
+  function buildFootprint(rows, paints) {
     const builder = new MeshBuilder();
-    const arcs = traceCells(shape);
+    const arcs = traceCells(rows);
     const outerInset = SIZES.pieceGap;
     const innerInset = SIZES.pieceGap + SIZES.pieceBevel;
-    builder.addFace(arcs, { inset: innerInset, z: 0 }, colors.fill);
+    builder.addFace(arcs, { inset: innerInset, z: 0 }, paints.color);
     builder.addProfile(arcs, [
       { inset: outerInset, z: 0, tilt: FACING_UP },
       { inset: innerInset, z: 0, tilt: FACING_UP },
-    ], colors.outline);
+    ], paints.edge);
     return builder.build();
   }
 
-  // The dark tile that covers a blocked date
-  function buildBlockedGeometry() {
+  // The dark tile that covers a blocked date, centered like a piece
+  function buildBlocked() {
     const builder = new MeshBuilder();
     builder.addSlab(traceCells([[1]]), {
-      bottom: 0,
-      top: SIZES.pieceHeight,
+      bottom: -SIZES.pieceHeight / 2,
+      top: SIZES.pieceHeight / 2,
       gap: SIZES.pieceGap,
       bevel: SIZES.pieceBevel,
       rim: SIZES.blockedRim - SIZES.pieceBevel - SIZES.pieceGap,
-    }, COLORS.blocked, COLORS.blockedEdge);
+    }, 'blocked', 'blockedEdge');
     return builder.build();
   }
 
+  // The corners of the board. Its frame is half a cell wide and steps in wherever the rows get shorter.
+  const outline = [[-4, -4], [0, -4], [0, -3], [4, -3], [4, 2], [3, 2], [3, 4], [-4, 4]];
+
   // The calendar board. The origin is at the center of the calendar, level with the cells.
-  function buildBoardGeometry(rowLengths, colors) {
+  function buildBoard(rowLengths) {
     const builder = new MeshBuilder();
     const cells = rowLengths.map((length) => Array(length).fill(1));
 
-    // The frame is half a cell wide and steps in wherever the rows get shorter
-    const frame = roundPolygon([
-      [-4, -4], [0, -4], [0, -3], [4, -3], [4, 2], [3, 2], [3, 4], [-4, 4],
-    ], SIZES.frameRadius);
+    const frame = roundPolygon(outline, SIZES.frameRadius);
 
     builder.addTray(frame, traceCells(cells), {
       bottom: -SIZES.frameBase,
@@ -411,7 +461,7 @@ const Shapes = (() => {
       floor: 0,
       bevel: 0.06,
       stroke: SIZES.frameStroke,
-    }, { edge: colors.frameEdge, frame: colors.frame, groove: colors.groove, floor: colors.cell });
+    });
 
     // Add a sparkle wherever four cells meet
     for (let row = 1; row < rowLengths.length; row++) {
@@ -421,8 +471,8 @@ const Shapes = (() => {
           { inset: 0, z: 0, tilt: 0 },
           { inset: 0, z: SIZES.sparkleHeight - 0.02, tilt: 0 },
           { inset: 0.008, z: SIZES.sparkleHeight, tilt: FACING_UP },
-        ], colors.groove);
-        builder.addFace(sparkle, { inset: 0.008, z: SIZES.sparkleHeight }, colors.groove);
+        ], 'groove');
+        builder.addFace(sparkle, { inset: 0.008, z: SIZES.sparkleHeight }, 'groove');
       }
     }
 
@@ -430,18 +480,17 @@ const Shapes = (() => {
   }
 
   // A key that can be pressed. The origin is at the center, level with the table.
-  function buildKeyGeometry(width, height, thickness, { face, edge }) {
+  function buildKey(width, height, thickness) {
     const builder = new MeshBuilder();
     builder.addSlab(roundRectangle(width, height, Math.min(0.2, height / 3)), {
       bottom: 0,
       top: thickness,
       bevel: 0.06,
-    }, face, edge);
+    }, 'reset', 'resetEdge');
     return builder.build();
   }
 
   return {
-    COLORS, DARK_COLORS, SIZES, buildPieceGeometry, buildFootprintGeometry, buildBlockedGeometry,
-    buildBoardGeometry, buildKeyGeometry,
+    COLORS, DARK_COLORS, SIZES, outline, buildPiece, buildFootprint, buildBlocked, buildBoard, buildKey,
   };
 })();

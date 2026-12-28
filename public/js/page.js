@@ -2,7 +2,11 @@
 const Page = (() => {
   const $ = (id) => document.getElementById(id);
 
-  const isDialogOpen = () => Boolean(document.querySelector('dialog[open]'));
+  let dialogs; // Searching the page for an open one would take longer, and this is asked for every frame.
+  function isDialogOpen() {
+    dialogs ??= [...document.querySelectorAll('dialog')];
+    return dialogs.some((dialog) => dialog.open);
+  }
 
   const add = (parent, tag, className, text) => {
     const element = document.createElement(tag);
