@@ -11,7 +11,7 @@ const SCRIPTS = [...fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').mat
   .map(([, name]) => name).filter((name) => !IN_3D.includes(name));
 const scriptsWithout = (...names) => SCRIPTS.filter((name) => !names.includes(name));
 
-const DIALOGS = ['help', 'results', 'stats', 'login', 'profile', 'settings', 'library'];
+const DIALOGS = ['help', 'results', 'stats', 'login', 'profile', 'settings', 'archive'];
 
 // Lets everything that's waiting for an answer go on.
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
@@ -176,7 +176,7 @@ async function openPage({ date, before }) {
   });
   runScripts(context, scriptsWithout('settings', 'dialogs', 'input', 'game'));
   const page = vm.runInContext(`({
-    Puzzle, Store, Account, SavedHistory, Rules, createProfileMotion, createCalendar, createProfile, createLibrary, createResults,
+    Puzzle, Store, Account, SavedHistory, Rules, createProfileMotion, createCalendar, createProfile, createArchive, createResults,
     createMoves,
   })`, context);
   await fire('load');
@@ -191,8 +191,8 @@ async function openPage({ date, before }) {
   const motion = page.createProfileMotion();
   const calendar = page.createCalendar(state, motion);
   const profile = page.createProfile(state, dialogs, calendar, motion);
-  const played = []; // the dates picked in the library
-  const library = page.createLibrary(state, dialogs, calendar, (key) => played.push(key));
+  const played = []; // the dates picked in the archive
+  const archive = page.createArchive(state, dialogs, calendar, (key) => played.push(key));
   const results = page.createResults(state, dialogs, profile);
   const view = { sync() {}, showGhost() {}, setView: () => 0 };
   const moves = page.createMoves(state, view, { tick() {}, restart() {} }, () => {});
@@ -209,7 +209,7 @@ async function openPage({ date, before }) {
     });
     await settle();
   }
-  return { ...page, $, document, server, storages, timers, fire, state, moves, profile, library, played, results, play };
+  return { ...page, $, document, server, storages, timers, fire, state, moves, profile, archive, played, results, play };
 }
 
 // Opens the whole game, with game.js, but without the 3D scene or accounts, in a tab of its own.
