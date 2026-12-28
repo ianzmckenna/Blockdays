@@ -336,9 +336,7 @@ body.intro #reset { visibility: hidden; }
   padding: 0 min(22px, 0.5 * var(--square));
   font-size: min(16px, 0.37 * var(--square));
   pointer-events: auto;
-  background: var(--card);
 }
-.tools .pill.solid { background: var(--ink); }
 body.done .tools.playing, body:not(.done) .tools.solved { display: none; }
 
 @media (max-width: 700px) {

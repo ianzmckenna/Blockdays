@@ -55,8 +55,8 @@ function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
     return mesh;
   };
   const UP = new THREE.Vector3(0, 1, 0);
-  const rod = (color, thickness, opacity) => {
-    const mesh = shape(new THREE.CylinderGeometry(thickness, thickness, 1, 12), color, opacity);
+  const rod = (color, thickness) => {
+    const mesh = shape(new THREE.CylinderGeometry(thickness, thickness, 1, 12), color);
     mesh.between = (a, b) => {
       mesh.position.addVectors(a, b).multiplyScalar(0.5);
       mesh.scale.y = Math.max(a.distanceTo(b), 0.001);
