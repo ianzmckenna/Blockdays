@@ -440,8 +440,8 @@ dialog h2 {
   height: calc(var(--height) * var(--cell));
   background-size: 100% 100%;
 }
-/* Safari asks the server about an image again for every element that gets it from a variable, and leaves it out until
-   there's an answer. It keeps the ones that are written out here. */
+/* These are written out, since on iPhones the pieces blinked out for a moment when they got their images from variables.
+   Safari most likely loaded them again each time. */
 .board .red { background-image: url('pieces/red.png'); }
 .board .blue { background-image: url('pieces/blue.png'); }
 .board .yellow { background-image: url('pieces/yellow.png'); }
