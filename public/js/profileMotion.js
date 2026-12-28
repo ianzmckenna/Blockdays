@@ -229,27 +229,29 @@ function createProfileMotion() {
     }
     const grid = $('history-month');
     const statsNow = () => [...dialog.querySelectorAll('#history-stats > div')];
-    const colorsOf = (elements) => elements.map((element) => getComputedStyle(element).backgroundColor);
     const wasBlank = grid.classList.contains('loading');
     const oldGrid = grid.cloneNode(true);
-    const dayColors = colorsOf([...grid.children]);
-    const statColors = colorsOf(statsNow());
+    // How they look with the wave where it is now.
+    const colorsOf = (elements) => elements.map((element) => {
+      const share = getComputedStyle(element, '::after').opacity * 100;
+      return `color-mix(in srgb, var(--line) ${share}%, var(--soft))`;
+    });
+    const dayColors = wasBlank ? colorsOf([...grid.children]) : [];
+    const statColors = wasBlank ? colorsOf(statsNow()) : [];
     change();
     placeOver(oldGrid, grid);
 
     playMonth((move, after) => {
       // The wave stops where it is.
       if (wasBlank) {
-        [...oldGrid.children].forEach((day, i) => {
-          Object.assign(day.style, { animation: 'none', background: dayColors[i] });
-        });
+        oldGrid.classList.add('still');
+        [...oldGrid.children].forEach((day, i) => { day.style.background = dayColors[i]; });
       }
       addOld(after, oldGrid, grid, 'old-month');
       turnDays(move, oldGrid, grid, 1, (i) => ((i % 7) + Math.floor(i / 7)) * WAVE_STEP);
       const stats = statsNow();
-      const newColors = colorsOf(stats);
       stats.forEach((stat, i) => {
-        move(stat, { backgroundColor: [statColors[i], newColors[i]] }, 200, { easing: 'linear' });
+        if (wasBlank) move(stat, { backgroundColor: [statColors[i], 'var(--soft)'] }, 200, { easing: 'linear' });
         for (const part of stat.children) {
           move(part, { opacity: [0, 1], transform: ['translateY(9px)', 'none'] }, 260, { delay: i * 45, easing: EASE_OUT });
         }
