@@ -70,11 +70,11 @@ function createMotion(layout, rendering, view, wake) {
 
   // --- Sending pieces to their places ---------------------------------------------------
   // Each turn plays out in full on top of the ones before it, so quick presses all go the right way.
-  // A flip says which way to roll: { axis, angle }. Anything else goes the shortest way.
-  function setOrientation(i, o, flip = null) {
+  // A player's turn says which way it goes: { axis, angle }. It can end up looking the same as before, and so in the
+  // same orientation (see Puzzle.firstLike), but it still plays out. Anything else goes the shortest way.
+  function setOrientation(i, o, turn = null) {
     const actor = pieces[i];
-    if (o.turns === actor.orientation.turns && o.flipped === actor.orientation.flipped) return;
-    const flipping = o.flipped !== actor.orientation.flipped;
+    if (!turn && o.turns === actor.orientation.turns && o.flipped === actor.orientation.flipped) return;
     const from = rotationFor(actor.orientation);
     const to = rotationFor(o);
     actor.orientation = { ...o };
@@ -85,15 +85,16 @@ function createMotion(layout, rendering, view, wake) {
       if (!actor.turning.length) actor.turnedFrom = from;
       const axis = new THREE.Vector3();
       let angle;
-      if (flip) {
-        axis.fromArray(flip.axis);
-        angle = flip.angle;
+      if (turn) {
+        axis.fromArray(turn.axis);
+        angle = turn.angle;
       } else {
         const change = to.clone().multiply(from.clone().invert());
         if (change.w < 0) change.set(-change.x, -change.y, -change.z, -change.w);
         axis.set(change.x, change.y, change.z).normalize();
         angle = 2 * Math.acos(Math.min(change.w, 1));
       }
+      const flipping = Math.abs(axis.z) < 0.5; // rather than staying flat
       // Flipping needs room for the longest side to swing through.
       const { rows } = PIECES[i];
       const hop = flipping ? Math.max(rows.length, rows[0].length) / 2 : 0.25;
@@ -102,10 +103,11 @@ function createMotion(layout, rendering, view, wake) {
     wake();
   }
 
-  // Sends every piece to where it belongs now. pieceStates: [{ o, at }]; heldAt is where the held piece hovers.
-  function sync(pieceStates, { held = -1, heldAt = null, selected = -1, stagger = 0, flip = null } = {}) {
+  // Sends every piece to where it belongs now. pieceStates: [{ o, at }]; heldAt is where the held piece hovers;
+  // turned is the turn that the player just gave a piece, if any: { piece, axis, angle }.
+  function sync(pieceStates, { held = -1, heldAt = null, selected = -1, stagger = 0, turned = null } = {}) {
     const places = placesFor(pieceStates, { mode: view.mode, held, heldAt, selected });
-    pieceStates.forEach(({ o }, i) => setOrientation(i, o, flip?.piece === i ? flip : null));
+    pieceStates.forEach(({ o }, i) => setOrientation(i, o, turned?.piece === i ? turned : null));
     pieces.forEach((actor, i) => setApart(actor, places[i].spot === 'row' || places[i].spot === 'stage'));
     if (!Settings.calm) setOff(places, held, stagger);
     pieces.forEach((actor, i) => {
@@ -395,7 +397,7 @@ function createMotion(layout, rendering, view, wake) {
       }
       if (actor.turning.every((turning) => turning.time === 1)) {
         actor.turning = [];
-        quaternion.copy(rotationFor(actor.orientation));
+        quaternion.copy(rotationFor(actor.orientation)); // which looks the same as where the turns ended
       }
     }
     if (actor.spin) {

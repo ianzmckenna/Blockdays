@@ -65,6 +65,14 @@ const Puzzle = (() => {
     });
   }
 
+  // Some pieces look the same in more than one orientation. The game only ever has them in the first of those, so that
+  // two orientations are the same whenever they look it. This gives that one.
+  const lookOf = (pieceIndex, o) => orientedCells(pieceIndex, o).map(String).sort().join(' ');
+  function firstLike(pieceIndex, o) {
+    const look = lookOf(pieceIndex, o);
+    return { ...ORIENTATIONS.find((other) => lookOf(pieceIndex, other) === look) };
+  }
+
   // Squares covered by a piece, or null if any part is off the calendar.
   function covered(pieceIndex, o, at) {
     const result = [];
@@ -198,8 +206,8 @@ const Puzzle = (() => {
   const JUNE_31 = '00066.000667333367735222745521274511144451.';
 
   return {
-    MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, covered,
-    dateSquares, solve, countSolutions, listSolutions, locate, JANUARY_1, JUNE_31,
+    MONTHS, ROW_LENGTHS, squares, PIECES, turnRight, turnLeft, flipSideways, flipOver, orientedCells, firstLike,
+    covered, dateSquares, solve, countSolutions, listSolutions, locate, JANUARY_1, JUNE_31,
   };
 })();
 
