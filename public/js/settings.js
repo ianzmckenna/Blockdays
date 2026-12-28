@@ -22,6 +22,14 @@ const Settings = (() => {
   const isDark = () => (values.theme === 'system' ? darkDevice.matches : values.theme === 'dark');
   const isCalm = () => values.calm ?? calmDevice.matches;
 
+  // Has Safari on iPhones color its bars again, every frame until the theme or a dialog has faded: see style.css.
+  let recolorFrame = 0;
+  function recolorBars(until = performance.now() + 500) {
+    cancelAnimationFrame(recolorFrame); // Switching twice in a frame would undo itself.
+    root.classList.toggle('recolor-bars');
+    if (performance.now() < until) recolorFrame = requestAnimationFrame(() => recolorBars(until));
+  }
+
   const listeners = [];
   function apply() {
     const { classList } = root;
@@ -30,6 +38,7 @@ const Settings = (() => {
     classList.toggle('no-timer', !values.timer);
     classList.toggle('no-hints', !values.hints);
     document.querySelector('meta[name="theme-color"]').content = isDark() ? '#1f2023' : '#fcfcfc'; // --page in style.css
+    recolorBars();
     listeners.forEach((listener) => listener());
   }
 
@@ -52,6 +61,7 @@ const Settings = (() => {
 
   return {
     set,
+    recolorBars,
     // The colors to draw a piece in: { color, edge }.
     colorsOf: (piece, dark) => (dark ? piece.dark : piece),
     onChange: (listener) => listeners.push(listener),
