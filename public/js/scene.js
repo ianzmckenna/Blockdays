@@ -9,7 +9,7 @@
 function createScene(canvas) {
   const { clamp } = THREE.MathUtils;
   const SMOOTH = 1 / 60; // seconds between frames when the device keeps up
-  const RESTFUL = 1 / 30; // the same for the opening screen while it's only swaying, to save the battery
+  const RESTFUL = 1 / 30; // the same for the opening screen while everything on it is slow, to save the battery
   const REST_AFTER = 60; // seconds without a touch until the opening screen stops swaying, to save the battery
   const EASE_SECONDS = 1; // how long the swaying takes to stop or start again
   const LONGEST_FRAME = 0.25; // seconds; a longer gap is most likely a pause, such as a switch to another tab
@@ -24,7 +24,7 @@ function createScene(canvas) {
   // --- Animation ----------------------------------------------------------------------
   let running = false;
   let starting = false; // no time between frames to go by yet
-  let resting = false; // on the opening screen, with nothing but its slow swaying
+  let resting = false; // on the opening screen, with everything on it slow
   let last = 0;
   let liveliness = 1; // how fast time goes by for the opening screen's swaying, from 0 to 1, so it can slow to a stop
   let touched = performance.now(); // when the player last did something
