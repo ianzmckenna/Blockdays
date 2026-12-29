@@ -83,6 +83,7 @@ function createProfile(state, dialogs, calendar, motion) {
   let solutions = null; // what the account has for that day, once loaded: { number, owners, time, hints, when, look }
   let solutionsProblem = false;
   let shown = 0; // which of them is on show
+  let refresh = 0; // the timer to ask the account for that day again
   let opened = ''; // the day that was picked in the calendar, before going on to others from its page
   let scrolled = 0; // how far down the profile was then
   let counted = null; // the results that the stats on show are from, and the date they were on: { results, today }
@@ -155,7 +156,9 @@ function createProfile(state, dialogs, calendar, motion) {
     motion.turnDay(by, () => {
       pickDay(Dates.near(historyDay, by));
       calendar.follow(historyDay);
-      loadDay();
+      // Everything that's read counts, so a day is only asked for once the player stays on it. One that isn't here yet
+      // may still come in with its month before that.
+      refresh = setTimeout(() => { if (isOnDay()) loadDay(); }, 500);
       $('day-turned').textContent = $('day-name-text').textContent; // for screen readers
     });
   }
@@ -218,6 +221,7 @@ function createProfile(state, dialogs, calendar, motion) {
 
   // --- A day in the profile -----------------------------------------------------------
   function pickDay(dayKey) {
+    clearTimeout(refresh);
     for (const id of ['day-turned', 'day-news']) $(id).textContent = ''; // so that the same text is said again
     historyDay = dayKey;
     solutions = null;

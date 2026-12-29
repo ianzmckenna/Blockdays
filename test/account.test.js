@@ -300,6 +300,34 @@ test('the days in the strip look like in the calendar, and mark today and the on
   assert.equal(strip.filter((button) => button.classList.contains('playing')).length, 1);
 });
 
+test('going past days that are here already doesn’t ask the account for each of them', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  await openDay(page, '12-10');
+  const { reads } = page.server;
+  for (let i = 0; i < 5; i++) page.$('day-next').click();
+  await settle();
+  assert.equal(page.server.reads, reads);
+  const waiting = page.timers.filter(({ delay, isCleared }) => delay === 500 && !isCleared);
+  assert.equal(waiting.length, 1);
+  waiting[0].run();
+  await settle();
+  assert.equal(page.server.reads, reads + 1);
+});
+
+test('a day isn’t asked for once the player has left it', async () => {
+  for (const leave of [({ $ }) => $('day-back').click(), ({ $ }) => $('profile').close()]) {
+    const page = await openSignedIn();
+    await openDay(page, '12-10');
+    page.$('day-next').click();
+    const { reads } = page.server;
+    leave(page);
+    page.timers.filter(({ delay, isCleared }) => delay === 500 && !isCleared).forEach(({ run }) => run());
+    await settle();
+    assert.equal(page.server.reads, reads);
+  }
+});
+
 test('a hint waits until a dragged piece is let go of, so pieces never overlap', async () => {
   const page = await openSignedIn();
   const { state, moves, Puzzle, Rules } = page;
