@@ -823,7 +823,11 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 #day-strip .starred { padding: 0 0 6px; background-position: 0 1px; }
 #day-strip .today span { width: calc(var(--day) * 0.54); } /* bigger than the calendar's, like these numbers */
 #day-strip .today.starred { padding: 0 0 calc(0.3 * var(--day)); } /* keeps the circle above the star */
-#profile.on-day { overflow-x: hidden; } /* for the days that slide in and out */
+#day-about { display: flow-root; } /* A copy of it, which is out of the layout, has its margins inside too. */
+/* The cards stay where they are, and cut off what slides past their edges. */
+#day-cards > div { position: relative; overflow: clip; }
+#day-cards .old-text { inset: 0; background: none; }
+#profile.on-day { overflow-x: hidden; } /* for what slides in from the side */
 /* While one turns into the other, profileMotion.js puts copies of them over the dialog. */
 #profile.moving { overflow: hidden; }
 #profile.moving .close { z-index: 2; }
