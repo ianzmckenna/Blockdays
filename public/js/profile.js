@@ -159,7 +159,7 @@ function createProfile(state, dialogs, calendar, motion) {
       // Everything that's read counts, so a day is only asked for once the player stays on it. One that isn't here yet
       // may still come in with its month before that.
       refresh = setTimeout(() => { if (isOnDay()) loadDay(); }, 500);
-      $('day-turned').textContent = $('day-name-text').textContent; // for screen readers
+      $('day-turned').textContent = $('day-name').ariaLabel; // for screen readers
     });
   }
   function closeDay() {
@@ -299,8 +299,8 @@ function createProfile(state, dialogs, calendar, motion) {
     const { month, day } = Dates.monthAndDay(historyDay);
     const total = countSolutions(month, day);
     const results = Records.onDay(SavedHistory.results, historyDay);
-    $('day-name-text').textContent = `${MONTHS[month]} ${day}`;
-    $('day-name-text').dataset.short = `${MONTHS[month].slice(0, 3)} ${day}`; // for when that doesn't fit: see style.css
+    $('day-name').textContent = MONTHS[month];
+    $('day-name').ariaLabel = `${MONTHS[month]} ${day}`; // The strip shows which day it is, but only to those who see it.
     $('day-best').textContent = bestText(results);
     $('day-found').textContent = `${solutions?.length ?? 0} of ${total}`;
     $('day-bar').style.setProperty('--found', (solutions?.length ?? 0) / total);

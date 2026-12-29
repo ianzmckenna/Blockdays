@@ -216,6 +216,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Day page** | Everything about the picked day. | `#history-day`, `.on-day`, `openDay` | "the day's page", "A day in the profile", `turnPage` |
 | **Picked day** | The day it's about. In the calendar, it looks like the others. | `historyDay` | `.current`, "the day that was open" |
 | **Back button** | Goes back to profile main. | `#day-back` | — |
+| **Day title** | The picked day's month. Screen readers get the day too. | `#day-name` | — |
 | **Day strip** | The picked day, a bit bigger, with the days around it on either side. The outermost ones fade out. As in the calendar, the day being played has a border, and today's number is in a circle. | `#day-strip`, `createDayStrip` | "strip of days" |
 | **Day arrows** | Go to the day before or after, from right above the solution's arrows. | `#day-previous`, `#day-next`, `turnDay` | — |
 | **Pull** | Dragging the strip along, to the day that ends up in the middle. | `pullStrip`, `--pulled` | "swipe" |
