@@ -216,6 +216,9 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Day page** | Everything about the picked day. | `#history-day`, `.on-day`, `openDay` | "the day's page", "A day in the profile", `turnPage` |
 | **Picked day** | The day it's about. In the calendar, it looks like the others. | `historyDay` | `.current`, "the day that was open" |
 | **Back button** | Goes back to profile main. | `#day-back` | — |
+| **Day strip** | The picked day, a bit bigger, with the days around it on either side. The outermost ones fade out. As in the calendar, the day being played has a border, and today's number is in a circle. | `#day-strip`, `createDayStrip` | "strip of days" |
+| **Day arrows** | Go to the day before or after, from right above the solution's arrows. | `#day-previous`, `#day-next`, `turnDay` | — |
+| **Pull** | Dragging the strip along, to the day that ends up in the middle. | `pullStrip`, `--pulled` | "swipe" |
 | **Day cards** | Best time, which leaves out solves with hints, and how many of the day's solutions were found, with the found bar. They're the results' found cards. | `.found-cards`, `#day-best`, `#day-found` | `.stat-cards` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
@@ -291,6 +294,6 @@ Say which one you mean.
 | **Stage** | Where the selected piece lies; a set of animations (`createStage` in profileMotion.js) |
 | **Stats** | The profile's cards (`#history-stats`); the statistics dialog (`#stats`) |
 | **Title** | "Blockdays" on the splash; the whole splash, in comments; the heading of a dialog; the calendar's month (`.month-title`) |
-| **Turn** | Rotating a piece; rotating or flipping one (`TURNS`, `.turns`); going to another month, day page or solution (`turnMonth`, `turnPage`, `turnSolution`) |
+| **Turn** | Rotating a piece; rotating or flipping one (`TURNS`, `.turns`); going to another month, day page, day or solution (`turnMonth`, `turnPage`, `turnDay`, `turnSolution`) |
 | **View** | The whole scene (`view` in game.js, moves.js and input.js); only the camera (`view` in scene.js, motion.js and resetKey.js) |
 | **Wave** | The shimmer while the days load; the days turning to another month, one after another (`wave` in profileMotion.js) |
