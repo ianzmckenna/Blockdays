@@ -785,7 +785,8 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 .profile-face button { transform-origin: 0 0; transition: none; will-change: transform, opacity; }
 .day-solution { margin-top: 24px; }
 .day-solution p { margin: 0; }
-.day-picture { display: flex; align-items: center; justify-content: space-between; margin: 14px -14px 24px; }
+/* Its arrows stick out: on the smallest phones, as much as they and the board need, which is 272px. */
+.day-picture { display: flex; align-items: center; justify-content: space-between; margin: 14px min(-14px, 50vw - 177px) 24px; }
 .day-picture .board, .day-outline { --cell: clamp(24px, (100vw - 154px) / 8, 34px); }
 #day-label { display: flex; align-items: center; gap: 10px; width: max-content; margin: 0 auto; }
 #day-label .badge-box { --size: 36px; }
