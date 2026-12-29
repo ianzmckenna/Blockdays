@@ -216,12 +216,19 @@ function createProfileMotion() {
   }
   const placeOver = (old, current) => Object.assign(old.style,
     { top: `${current.offsetTop}px`, left: `${current.offsetLeft}px`, width: `${current.offsetWidth}px` });
-  // One text slides away, and the next comes in from the side that `by` says.
+  // One text, or more than that, slides a bit and fades away, and the next comes in from the side that `by` says.
+  // `current` is an element, or a list of those that `old` has a copy of.
+  // The fades go by how far it has slid, not by time. Most of the slide is over so soon that fades of their own would
+  // leave nothing there for a moment, and then have the next text show up all at once.
+  const SLIDE = 320;
   function slideText(move, after, old, current, className, by) {
-    addOld(after, old, current, className);
-    move(old, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
-    const transform = [`translateX(${16 * by}px)`, 'none'];
-    move(current, { opacity: [0, 1], transform }, 240, { delay: 100, easing: EASE_OUT });
+    const parts = [current].flat();
+    const slide = (element, frames) => move(element, frames, SLIDE, { easing: EASE_OUT });
+    const aside = (x) => ({ transform: `translateX(${x}px)`, opacity: 0 });
+    const here = { transform: 'none', opacity: 1 };
+    addOld(after, old, parts.at(-1), className);
+    slide(old, [here, { opacity: 0, offset: 0.6 }, aside(-16 * by)]);
+    for (const part of parts) slide(part, [aside(16 * by), { opacity: 0, offset: 0.3 }, here]);
   }
 
   // --- Once the history has loaded ------------------------------------------------------------
@@ -333,9 +340,9 @@ function createProfileMotion() {
   }
 
   // --- Between days ---------------------------------------------------------------------------
-  // The strip of days slides along until the new day is in the middle, and the rest of the page along with it.
+  // The strip of days slides along until the new day is in the middle. The cards stay in place, and what they say makes
+  // way for the next day's, like the name and everything below them.
   // --pulled is how many days it is to the right of where it belongs.
-  const SLIDE = 320;
   const pullStrip = (days) => $('day-strip').style.setProperty('--pulled', days);
   // Has it stay where it is right now, and returns where that is.
   function holdStrip() {
@@ -366,7 +373,9 @@ function createProfileMotion() {
     solution.stop();
     const name = $('day-name');
     const about = $('day-about');
-    const [nameBefore, aboutBefore] = [name, about].map((element) => element.cloneNode(true));
+    const cards = [...$('day-cards').children].map((card) => [...card.children]);
+    const [nameBefore, aboutBefore, ...cardsBefore] = [name, about, ...$('day-cards').children]
+      .map((element) => element.cloneNode(true));
     placeOver(nameBefore, name);
     placeOver(aboutBefore, about);
     change();
@@ -374,12 +383,8 @@ function createProfileMotion() {
       const way = Math.sign(by);
       slideStrip(move, pulled);
       slideText(move, after, nameBefore, name, 'old-text', way);
-      addOld(after, aboutBefore, about, 'old-text');
-      const width = $('profile').clientWidth;
-      const slide = (element, from, to) => move(element,
-        { transform: [from, to].map((x) => `translateX(${x * way}px)`) }, SLIDE, { easing: EASE_OUT });
-      slide(aboutBefore, 0, -width);
-      slide(about, width, 0);
+      slideText(move, after, aboutBefore, about, 'old-text', way);
+      cards.forEach((parts, i) => slideText(move, after, cardsBefore[i], parts, 'old-text', way));
     });
   }
 
