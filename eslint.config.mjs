@@ -11,7 +11,8 @@ import path from 'node:path';
 const PAGE_GLOBALS = [
   'THREE', 'Settings', 'Dates', 'Puzzle', 'Shapes', 'createLayout', 'createRendering', 'createCamera', 'createResetKey',
   'moveSpring', 'createMotion', 'createScene', 'Store', 'Account', 'SavedHistory', 'Rules', 'Page', 'Board',
-  'createDialogs', 'createResults', 'Records', 'createBubble', 'createBadge', 'createCalendar', 'createArchive', 'createProfileMotion', 'createProfile',
+  'createDialogs', 'createResults', 'Records', 'createBubble', 'createBadge', 'createCalendar', 'createArchive', 'createProfileMotion', 'createDayStrip',
+  'createProfile',
   'createMoves', 'createHintPrompt', 'createInput',
 ];
 const ADMIN_GLOBALS = ['createAdminPanel', 'takeOverScene', 'LightingAdmin', 'IntroAdmin'];

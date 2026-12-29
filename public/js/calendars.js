@@ -105,6 +105,7 @@ function createCalendar(state, motion) {
     const daysWithResult = new Set(SavedHistory.results.map(({ dateKey }) => Dates.dayOf(dateKey)));
     return (dayKey) => Records.lookOfDay(SavedHistory.solutionsSoFar(dayKey), daysWithResult.has(dayKey));
   }
+  const textOfLook = (look) => Records.LOOK_TEXTS[look];
   function noteNow() {
     if (isWaiting()) return 'Loading your history…';
     return (hasProblem() && host.problemNote) || host.note;
@@ -139,7 +140,7 @@ function createCalendar(state, motion) {
     drawMonth(grid, month, {
       lookOf: hasLooks ? looksNow() : () => '',
       onPick: (dayKey) => host.onPick(dayKey),
-      textOf: (look) => Records.LOOK_TEXTS[look],
+      textOf: textOfLook,
       today: hasLooks && Dates.dayOf(Dates.today()),
       playing: hasLooks && Dates.dayOf(state.key),
     });
@@ -152,6 +153,13 @@ function createCalendar(state, motion) {
     host.draw?.();
   }
 
+  // Gives days that are elsewhere the same looks. Each button has its `data-day`.
+  function drawDays(buttons) {
+    const lookOf = looksNow();
+    const marks = { today: Dates.dayOf(Dates.today()), playing: Dates.dayOf(state.key) };
+    for (const button of buttons) drawDayButton(button, lookOf(button.dataset.day), textOfLook, marks);
+  }
+
   // `by` is 1 if it's a later month, or -1 if it's an earlier one.
   function turnTo(nextMonth, by) {
     motion.turnMonth(by, () => {
@@ -159,6 +167,14 @@ function createCalendar(state, motion) {
       loadMonths(); // before it's drawn, so that it doesn't show a problem from the last time
       draw();
     });
+  }
+  // Has a day's month there for when the calendar is back on show.
+  function follow(dayKey) {
+    const next = Dates.monthAndDay(dayKey).month;
+    if (next === month) return;
+    month = next;
+    loadMonths();
+    draw();
   }
   const monthOfToday = () => Dates.monthAndDay(Dates.dayOf(Dates.today())).month;
   // Goes the shorter way around the year.
@@ -181,7 +197,7 @@ function createCalendar(state, motion) {
   $('go-today').addEventListener('click', goToToday);
 
   return {
-    open, draw,
+    open, draw, drawDays, follow,
     closeKey: key.close,
     get hasArrived() { return arrived; },
     get isWaiting() { return isWaiting(); },

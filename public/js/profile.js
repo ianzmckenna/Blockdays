@@ -6,6 +6,7 @@ function createProfile(state, dialogs, calendar, motion) {
   const { MONTHS, countSolutions, listSolutions, locate } = Puzzle;
   const { $, add, clockText, solutionLabel, hintText, drawFigures } = Page;
   const badge = createBadge('day', 'profile', motion);
+  const strip = createDayStrip(calendar, motion, turnDay);
   const NBSP = '\u00a0'; // keeps words on the same line
   const MOST_DOTS = 8; // With more solutions than this, they're counted in words instead.
 
@@ -82,7 +83,8 @@ function createProfile(state, dialogs, calendar, motion) {
   let solutions = null; // what the account has for that day, once loaded: { number, owners, time, hints, when, look }
   let solutionsProblem = false;
   let shown = 0; // which of them is on show
-  let scrolled = 0; // how far down the profile was when a day was picked
+  let opened = ''; // the day that was picked in the calendar, before going on to others from its page
+  let scrolled = 0; // how far down the profile was then
   let counted = null; // the results that the stats on show are from, and the date they were on: { results, today }
 
   const host = {
@@ -136,11 +138,25 @@ function createProfile(state, dialogs, calendar, motion) {
     badge.close();
     motion.stop();
     motion.turnPage(dayKey, true, () => {
+      opened = dayKey;
       scrolled = $('profile').scrollTop;
       pickDay(dayKey);
+      loadDay();
       showDay(true);
       $('profile').scrollTop = 0;
       $('day-name').focus({ preventScroll: true });
+    });
+  }
+  const isOnDay = () => Boolean(historyDay) && $('profile').open && $('profile').classList.contains('on-day');
+  // To the day that's this many days later, or earlier if it's negative.
+  function turnDay(by) {
+    if (!isOnDay()) return; // The strip can be let go of after the profile closed, or the player signed out.
+    badge.close();
+    motion.turnDay(by, () => {
+      pickDay(Dates.near(historyDay, by));
+      calendar.follow(historyDay);
+      loadDay();
+      $('day-turned').textContent = $('day-name-text').textContent; // for screen readers
     });
   }
   function closeDay() {
@@ -149,7 +165,9 @@ function createProfile(state, dialogs, calendar, motion) {
     motion.turnPage(historyDay, false, () => {
       showDay(false);
       $('profile').scrollTop = scrolled;
-      $('history-month').querySelector('.current')?.focus({ preventScroll: true });
+      const button = $('history-month').querySelector('.current');
+      if (historyDay !== opened) button?.scrollIntoView({ block: 'nearest' }); // It may be further up or down.
+      button?.focus({ preventScroll: true });
     });
   }
 
@@ -200,13 +218,13 @@ function createProfile(state, dialogs, calendar, motion) {
 
   // --- A day in the profile -----------------------------------------------------------
   function pickDay(dayKey) {
+    for (const id of ['day-turned', 'day-news']) $(id).textContent = ''; // so that the same text is said again
     historyDay = dayKey;
     solutions = null;
     solutionsProblem = false;
     shown = 0;
     if (SavedHistory.solutionsFor(dayKey)) describeDay(); // Then its page doesn't start out empty.
     drawDay();
-    loadDay();
   }
 
   // Whatever is on show stays there until this is done, and if it doesn't work.
@@ -273,6 +291,7 @@ function createProfile(state, dialogs, calendar, motion) {
       button.ariaPressed = picked;
     }
     if (!historyDay) return;
+    strip.draw(historyDay);
     const { month, day } = Dates.monthAndDay(historyDay);
     const total = countSolutions(month, day);
     const results = Records.onDay(SavedHistory.results, historyDay);
@@ -368,6 +387,8 @@ function createProfile(state, dialogs, calendar, motion) {
   $('sign-out').addEventListener('click', () => Account.signOut());
   $('solution-back').addEventListener('click', () => turnSolution(-1));
   $('solution-next').addEventListener('click', () => turnSolution(1));
+  $('day-previous').addEventListener('click', () => turnDay(-1));
+  $('day-next').addEventListener('click', () => turnDay(1));
   $('day-back').addEventListener('click', closeDay);
 
   return {

@@ -210,6 +210,96 @@ test('the arrows beside a solution only work when the day has others', async () 
   assert.ok(!page.$('solution-back').disabled && !page.$('solution-next').disabled);
 });
 
+test('the arrows beside the strip go from day to day, and the calendar follows', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  await openDay(page, '12-31');
+  const strip = page.$('day-strip').children;
+  const name = () => page.$('day-name-text').textContent;
+  const middle = () => strip.find((button) => button.ariaCurrent === 'date').dataset.day;
+  page.$('day-next').click();
+  await settle();
+  assert.equal(name(), 'January 1');
+  assert.equal(page.$('day-turned').textContent, 'January 1');
+  assert.equal(middle(), '01-01');
+  assert.equal(page.$('history-name').textContent, 'January');
+  assert.equal(page.$('history-month').querySelector('.current').dataset.day, '01-01');
+  page.$('day-previous').click();
+  page.$('day-previous').click();
+  await settle();
+  assert.equal(name(), 'December 30');
+  assert.equal(page.$('history-name').textContent, 'December');
+  // Pressing a day goes right to it, and the one in the middle stays.
+  strip.find((button) => button.dataset.day === '12-28').click();
+  assert.equal(name(), 'December 28');
+  strip.find((button) => button.dataset.day === '12-28').click();
+  assert.equal(name(), 'December 28');
+});
+
+test('going back only scrolls to the day if it’s another than the one that was opened', async () => {
+  for (const [turns, scrolls] of [[0, 0], [3, 1]]) {
+    const page = await openSignedIn();
+    await openDay(page, '12-01');
+    for (let i = 0; i < turns; i++) page.$('day-next').click();
+    let count = 0;
+    const button = page.$('history-month').querySelector('.current');
+    button.scrollIntoView = () => { count++; };
+    page.$('day-back').click();
+    assert.equal(count, scrolls);
+    assert.equal(page.document.activeElement, button);
+  }
+});
+
+test('letting go of the strip does nothing once the day isn’t on show anymore', async () => {
+  const pull = (page, target, type, clientX) => target.listeners[type]?.forEach((listener) => listener(
+    { type, pointerId: 1, isPrimary: true, button: 0, clientX, timeStamp: clientX }));
+  for (const leave of [({ server }) => server.signIn(null), ({ server }) => server.signIn('bob'), ({ $ }) => $('profile').close()]) {
+    const page = await openSignedIn();
+    await openDay(page, '12-10');
+    const { $, document } = page;
+    const strip = $('day-strip');
+    strip.setPointerCapture = () => {};
+    strip.children.forEach((button, i) => { button.getBoundingClientRect = () => ({ left: 50 * i }); });
+    pull(page, strip, 'pointerdown', 0);
+    pull(page, strip, 'pointermove', 100);
+    assert.equal(strip.style['--pulled'], 2);
+    await leave(page);
+    const name = $('day-name-text').textContent;
+    pull(page, document, 'pointerup', 100);
+    await settle();
+    assert.equal($('day-name-text').textContent, name);
+    await page.server.signIn('ann');
+    await openDay(page, '12-10');
+    assert.equal(strip.style['--pulled'], 0);
+  }
+});
+
+test('screen readers hear that a day is empty, even if the one before it was too', async () => {
+  const page = await openSignedIn();
+  await openDay(page, '12-10');
+  const news = page.$('day-news');
+  const texts = [];
+  Object.defineProperty(news, 'textContent', { get: () => texts.at(-1) ?? '', set(text) { texts.push(text); } });
+  page.$('day-next').click();
+  assert.equal(texts.length, 2);
+  assert.equal(texts[0], '');
+  assert.match(texts[1], /No solutions yet/);
+});
+
+test('the days in the strip look like in the calendar, and mark today and the one being played', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  await openDay(page, '12-21');
+  const strip = page.$('day-strip').children;
+  const looksOf = (dayKey) => strip.find((button) => button.dataset.day === dayKey).className;
+  assert.equal(looksOf('12-21'), '');
+  assert.equal(looksOf('12-22'), 'beaten hintless on-time starred today playing');
+  page.$('day-next').click();
+  assert.equal(looksOf('12-22'), 'beaten hintless on-time starred today playing');
+  assert.equal(strip.filter((button) => button.classList.contains('today')).length, 1);
+  assert.equal(strip.filter((button) => button.classList.contains('playing')).length, 1);
+});
+
 test('a hint waits until a dragged piece is let go of, so pieces never overlap', async () => {
   const page = await openSignedIn();
   const { state, moves, Puzzle, Rules } = page;

@@ -11,7 +11,7 @@
     () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Dates, () => Store,
     () => Account, () => SavedHistory, () => Rules, () => Page, () => Board, () => Records, () => createDialogs,
     () => createBubble, () => createResults, () => createCalendar, () => createArchive, () => createProfileMotion,
-    () => createProfile, () => createMoves, () => createHintPrompt, () => createInput,
+    () => createDayStrip, () => createProfile, () => createMoves, () => createHintPrompt, () => createInput,
   ];
   try {
     parts.forEach((part) => part());

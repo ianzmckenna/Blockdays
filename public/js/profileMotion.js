@@ -1,6 +1,6 @@
 // How the profile and the calendar move: a day of the calendar grows into its page in the profile and back, the days
-// turn around once they've loaded and into those of another month, the pieces of a day's solution make way for the next
-// one's, and bubbles pop out of their arrows.
+// turn around once they've loaded and into those of another month, the day page slides on to another day, the pieces of
+// a day's solution make way for the next one's, and bubbles pop out of their arrows.
 // With reduced motion, everything changes at once instead.
 function createProfileMotion() {
   const { $, add } = Page;
@@ -34,6 +34,7 @@ function createProfileMotion() {
   const month = createStage();
   const bubbles = createStage();
   const solution = createStage();
+  const strip = createStage();
 
   // --- Between the profile and a day ------------------------------------------------------
   // Where a day is in the calendar, from the corner of the dialog, and a copy of it.
@@ -81,6 +82,8 @@ function createProfileMotion() {
     page.stop();
     month.stop(); // The copies can't have these halfway.
     solution.stop();
+    strip.stop();
+    pullStrip(0); // The profile can close in the middle of a pull.
     if (Settings.calm) {
       change();
       return;
@@ -329,6 +332,57 @@ function createProfileMotion() {
     });
   }
 
+  // --- Between days ---------------------------------------------------------------------------
+  // The strip of days slides along until the new day is in the middle, and the rest of the page along with it.
+  // --pulled is how many days it is to the right of where it belongs.
+  const SLIDE = 320;
+  const pullStrip = (days) => $('day-strip').style.setProperty('--pulled', days);
+  // Has it stay where it is right now, and returns where that is.
+  function holdStrip() {
+    const pulled = Number(getComputedStyle($('day-strip')).getPropertyValue('--pulled'));
+    strip.stop();
+    pullStrip(pulled);
+    return pulled;
+  }
+  function slideStrip(move, pulled) {
+    pullStrip(0);
+    move($('day-strip'), { '--pulled': [pulled, 0] }, SLIDE, { easing: EASE_OUT });
+  }
+  // It wasn't pulled far enough for another day.
+  function settleStrip() {
+    const pulled = holdStrip();
+    if (Settings.calm) pullStrip(0);
+    else strip.play((move) => slideStrip(move, pulled));
+  }
+  // `by` is how many days to go, and `change` shows the new one.
+  function turnDay(by, change) {
+    if (Settings.calm) {
+      pullStrip(0);
+      change();
+      return;
+    }
+    const pulled = holdStrip() + by;
+    page.stop();
+    solution.stop();
+    const name = $('day-name');
+    const about = $('day-about');
+    const [nameBefore, aboutBefore] = [name, about].map((element) => element.cloneNode(true));
+    placeOver(nameBefore, name);
+    placeOver(aboutBefore, about);
+    change();
+    strip.play((move, after) => {
+      const way = Math.sign(by);
+      slideStrip(move, pulled);
+      slideText(move, after, nameBefore, name, 'old-text', way);
+      addOld(after, aboutBefore, about, 'old-text');
+      const width = $('profile').clientWidth;
+      const slide = (element, from, to) => move(element,
+        { transform: [from, to].map((x) => `translateX(${x * way}px)`) }, SLIDE, { easing: EASE_OUT });
+      slide(aboutBefore, 0, -width);
+      slide(about, width, 0);
+    });
+  }
+
   // --- Between a day's solutions --------------------------------------------------------------
   // The keyframes of something that only changes for `duration` of the `total` milliseconds it takes. Browsers go over
   // the page again whenever an animation starts or ends. When they all do that together, that's only twice.
@@ -341,6 +395,7 @@ function createProfileMotion() {
   // them, and `by` is 1 for the next solution, or -1 for the previous one.
   function turnSolution(by, from, to, change) {
     page.stop();
+    strip.stop();
     solution.stop();
     if (Settings.calm) {
       change();
@@ -403,8 +458,11 @@ function createProfileMotion() {
   }
 
   function stop() {
-    for (const stage of [page, month, bubbles, solution]) stage.stop();
+    for (const stage of [page, month, bubbles, solution, strip]) stage.stop();
   }
 
-  return { turnPage, turnMonth, turnSolution, reveal, showBubble, stop };
+  return {
+    turnPage, turnMonth, turnDay, turnSolution, reveal, showBubble, stop,
+    holdStrip, pullStrip, settleStrip,
+  };
 }

@@ -51,3 +51,11 @@ test('puzzles are numbered the same in any year, with February 29 last', () => {
 test('dates are written out in full', () => {
   assert.equal(Dates.textOf('2026-07-04'), 'July 4, 2026');
 });
+
+test('the days around a day go on over the new year, and include February 29', () => {
+  assert.equal(Dates.near('12-31', 1), '01-01');
+  assert.equal(Dates.near('01-03', -5), '12-29');
+  assert.equal(Dates.near('02-28', 1), '02-29');
+  assert.equal(Dates.near('03-01', -1), '02-29');
+  assert.equal(Dates.near('12-22', 0), '12-22');
+});

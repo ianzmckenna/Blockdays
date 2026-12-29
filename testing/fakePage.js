@@ -169,6 +169,7 @@ async function openPage({ date, before }) {
   const context = vm.createContext({
     document, firebase: server.firebase, location: { protocol: 'https:', hostname: 'test' }, navigator: {},
     ...storages, matchMedia: () => ({ matches: false }),
+    getComputedStyle: ({ style }) => ({ getPropertyValue: (name) => style[name] ?? '' }),
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
     Settings: { dark: false, calm: true, colorsOf: () => ({}) }, console: { warn() {} },
     Date, structuredClone,
