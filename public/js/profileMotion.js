@@ -55,7 +55,6 @@ function createProfileMotion() {
     inside.style.width = `${width}px`;
     inside.style.padding = getComputedStyle($('profile')).padding;
     inside.style.marginTop = `${-scrolled}px`;
-    pane.style.display = 'block';
     inside.append(pane);
     return copy;
   }
@@ -92,18 +91,21 @@ function createProfileMotion() {
     }
     const dialog = $('profile');
     const pane = () => dialog.querySelector(dialog.classList.contains('on-day') ? '.history-day' : '.profile-main');
+    // As tall as it is now, since the space in a day's page depends on that.
+    const copyPane = () => {
+      const copy = pane().cloneNode(true);
+      copy.style.height = getComputedStyle(pane()).height;
+      return copy;
+    };
     let day = opening && placeOf(dayKey);
-    const old = pane().cloneNode(true);
-    // Only one of the two may have a scroll bar, which leaves it less width.
+    const old = copyPane();
+    // If there's a scroll bar, it leaves them less width.
     const view = () => ({ width: dialog.clientWidth, scrolled: dialog.scrollTop });
-    // To the fraction of a pixel, so that nothing jumps at the end.
-    const heightNow = () => parseFloat(getComputedStyle(dialog).height);
-    const oldHeight = heightNow();
     const oldView = view();
     change();
     day ||= placeOf(dayKey);
-    const newHeight = heightNow();
-    const height = Math.max(oldHeight, newHeight);
+    // Both are as tall. It's to the fraction of a pixel, so that nothing jumps at the end.
+    const height = parseFloat(getComputedStyle(dialog).height);
     const newView = view();
 
     page.play((move, after) => {
@@ -118,21 +120,19 @@ function createProfileMotion() {
         Object.assign(element.style, styles);
         move(element, { '--grown': way(0, 1) }, duration);
       };
-      if (oldHeight !== newHeight) move(dialog, { height: [`${oldHeight}px`, `${newHeight}px`] }, duration);
-      const now = pane().cloneNode(true);
+      const now = copyPane();
       move(pane(), { opacity: [0, 0] }, duration); // The copies stand in for it.
       const [profile, dayPage] = opening ? [[old, oldView], [now, newView]] : [[now, newView], [old, oldView]];
       grow(addCopy(layer, ...profile, height), { opacity: mix(1, 0.35, '') });
 
-      // A window opens from the day's square to the whole page, which may be shorter than the profile.
+      // A window opens from the day's square to the whole page.
       const lifted = add(layer, 'div', 'profile-lifted');
       const right = layer.offsetWidth - day.left - day.width;
       const bottom = height - day.top - day.height;
-      const below = height - (opening ? newHeight : oldHeight);
       const addWindow = (className, above, smallRound, largeRound) => {
         const element = add(lifted, 'div', className);
         element.style.height = `${height}px`;
-        const sides = [mix(day.top - above, 0), mix(right, 0), mix(bottom, below), mix(day.left, 0)];
+        const sides = [mix(day.top - above, 0), mix(right, 0), mix(bottom, 0), mix(day.left, 0)];
         grow(element, { clipPath: `inset(${sides.join(' ')} round ${mix(smallRound, largeRound)})` });
         return element;
       };
@@ -380,6 +380,7 @@ function createProfileMotion() {
       .map((element) => element.cloneNode(true));
     placeOver(nameBefore, name);
     placeOver(aboutBefore, about);
+    aboutBefore.style.height = getComputedStyle(about).height; // It has space above and below what's in it.
     change();
     const way = Math.sign(by);
     // It's apart from the rest, so that going on to another day of the new month doesn't cut it short.
