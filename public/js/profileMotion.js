@@ -35,6 +35,7 @@ function createProfileMotion() {
   const bubbles = createStage();
   const solution = createStage();
   const strip = createStage();
+  const title = createStage(); // the month over the strip
 
   // --- Between the profile and a day ------------------------------------------------------
   // Where a day is in the calendar, from the corner of the dialog, and a copy of it.
@@ -84,6 +85,7 @@ function createProfileMotion() {
     solution.stop();
     strip.stop();
     pullStrip(0); // The profile can close in the middle of a pull.
+    title.stop();
     if (Settings.calm) {
       change();
       return;
@@ -341,7 +343,7 @@ function createProfileMotion() {
 
   // --- Between days ---------------------------------------------------------------------------
   // The strip of days slides along until the new day is in the middle. The cards stay in place, and what they say makes
-  // way for the next day's, like the name and everything below them.
+  // way for the next day's, like everything below them. So does the title, but only for another month.
   // --pulled is how many days it is to the right of where it belongs.
   const pullStrip = (days) => $('day-strip').style.setProperty('--pulled', days);
   // Has it stay where it is right now, and returns where that is.
@@ -379,10 +381,14 @@ function createProfileMotion() {
     placeOver(nameBefore, name);
     placeOver(aboutBefore, about);
     change();
+    const way = Math.sign(by);
+    // It's apart from the rest, so that going on to another day of the new month doesn't cut it short.
+    if (name.textContent !== nameBefore.textContent) {
+      title.stop();
+      title.play((move, after) => slideText(move, after, nameBefore, name, 'old-text', way));
+    }
     strip.play((move, after) => {
-      const way = Math.sign(by);
       slideStrip(move, pulled);
-      slideText(move, after, nameBefore, name, 'old-text', way);
       slideText(move, after, aboutBefore, about, 'old-text', way);
       cards.forEach((parts, i) => slideText(move, after, cardsBefore[i], parts, 'old-text', way));
     });
@@ -463,7 +469,7 @@ function createProfileMotion() {
   }
 
   function stop() {
-    for (const stage of [page, month, bubbles, solution, strip]) stage.stop();
+    for (const stage of [page, month, bubbles, solution, strip, title]) stage.stop();
   }
 
   return {

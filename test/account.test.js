@@ -215,11 +215,12 @@ test('the arrows beside the strip go from day to day, and the calendar follows',
   await page.play(0);
   await openDay(page, '12-31');
   const strip = page.$('day-strip').children;
-  const name = () => page.$('day-name-text').textContent;
+  const name = () => page.$('day-name').ariaLabel;
   const middle = () => strip.find((button) => button.ariaCurrent === 'date').dataset.day;
   page.$('day-next').click();
   await settle();
   assert.equal(name(), 'January 1');
+  assert.equal(page.$('day-name').textContent, 'January');
   assert.equal(page.$('day-turned').textContent, 'January 1');
   assert.equal(middle(), '01-01');
   assert.equal(page.$('history-name').textContent, 'January');
@@ -264,10 +265,10 @@ test('letting go of the strip does nothing once the day isn’t on show anymore'
     pull(page, strip, 'pointermove', 100);
     assert.equal(strip.style['--pulled'], 2);
     await leave(page);
-    const name = $('day-name-text').textContent;
+    const name = $('day-name').ariaLabel;
     pull(page, document, 'pointerup', 100);
     await settle();
-    assert.equal($('day-name-text').textContent, name);
+    assert.equal($('day-name').ariaLabel, name);
     await page.server.signIn('ann');
     await openDay(page, '12-10');
     assert.equal(strip.style['--pulled'], 0);
@@ -1024,8 +1025,8 @@ test('the archive has the same days as the profile, but picking one plays it', a
 
   // The same day in the profile opens its page, and doesn't look picked in the archive afterwards.
   await openDay(page, ARCHIVE_DAY.slice(5));
-  assert.equal(page.$('day-name-text').textContent, 'December 20');
-  assert.equal(page.$('day-name-text').dataset.short, 'Dec 20');
+  assert.equal(page.$('day-name').textContent, 'December');
+  assert.equal(page.$('day-name').ariaLabel, 'December 20');
   assert.equal(page.$('profile').open, true);
   assert.equal(page.played.length, 1);
   await openArchive(page);
