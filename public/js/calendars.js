@@ -1,10 +1,23 @@
 // The calendar of solved days, which the profile and the archive share, and the archive of every puzzle.
 
+// Gives a day's button its look, and says in words what it shows. `marks` are `today` and `playing`, as for a month.
+function drawDayButton(button, look, textOf, marks) {
+  const dayKey = button.dataset.day;
+  const { month, day } = Dates.monthAndDay(dayKey);
+  const isToday = dayKey === marks.today;
+  const isPlaying = dayKey === marks.playing;
+  button.className = look;
+  button.classList.toggle('today', isToday);
+  button.classList.toggle('playing', isPlaying);
+  button.ariaLabel = [
+    `${Puzzle.MONTHS[month]} ${day}`, isToday && 'today', isPlaying && 'playing', look && textOf(look),
+  ].filter(Boolean).join(', ');
+}
+
 // Fills in a month of day buttons, the same in any year. `lookOf` and `onPick` are given days
 // such as '12-22'. The look is the button's classes, and `textOf` puts it in words.
 // `today` and `playing` are the days to mark as those, if any.
 function drawMonth(grid, month, { lookOf, onPick, textOf, today, playing }) {
-  const { MONTHS } = Puzzle;
   const dayKeys = Dates.daysOf(month);
   // The same month keeps its buttons, and so the player's place, and any animation they're in. Days that are still
   // turning up keep them for another month too, since that's quicker: see turnMonth in profileMotion.js.
@@ -21,18 +34,7 @@ function drawMonth(grid, month, { lookOf, onPick, textOf, today, playing }) {
       button.dataset.day = dayKey;
     }
   }
-  for (const [i, dayKey] of dayKeys.entries()) {
-    const button = grid.children[i];
-    const look = lookOf(dayKey);
-    const isToday = dayKey === today;
-    const isPlaying = dayKey === playing;
-    button.className = look;
-    button.classList.toggle('today', isToday);
-    button.classList.toggle('playing', isPlaying);
-    button.ariaLabel = [
-      `${MONTHS[month]} ${i + 1}`, isToday && 'today', isPlaying && 'playing', look && textOf(look),
-    ].filter(Boolean).join(', ');
-  }
+  dayKeys.forEach((dayKey, i) => drawDayButton(grid.children[i], lookOf(dayKey), textOf, { today, playing }));
 }
 
 // --- The calendar -----------------------------------------------------------------------
