@@ -783,7 +783,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 .profile-front { position: absolute; inset: 0; will-change: opacity; }
 .profile-face { position: absolute; top: 0; width: 100%; }
 .profile-face button { transform-origin: 0 0; transition: none; will-change: transform, opacity; }
-.day-solution { margin-top: 24px; }
+.day-solution { margin-top: 14px; }
 .day-solution p { margin: 0; }
 /* Its arrows stick out: on the smallest phones, as much as they and the board need, which is 272px. */
 .day-picture { display: flex; align-items: center; justify-content: space-between; margin: 14px min(-14px, 50vw - 177px) 24px; }
@@ -798,7 +798,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 #day-date, #day-solved { text-align: right; }
 /* In place of a solution, there's a dotted outline of the board. Every part is as tall as the solution's, so that the
    page is too. */
-.day-outline { margin-top: 24px; text-align: center; }
+.day-outline { margin-top: 14px; text-align: center; }
 .day-outline strong { display: block; height: 36px; font: 20px/36px var(--label); }
 .day-outline svg {
   display: block;
