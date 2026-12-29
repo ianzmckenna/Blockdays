@@ -746,9 +746,14 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 #sign-out { flex-shrink: 0; }
 .player strong { font-family: var(--label); font-size: 18px; }
 .player p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
-/* The day picked in the profile, which takes the profile's place. */
+/* The day picked in the profile, which takes the profile's place. The profile is still there, out of sight, so that the
+   dialog stays as tall. */
+#profile[open] { display: grid; grid-template-columns: minmax(0, 1fr); }
+#profile > :is(form, .profile-main, .history-day) { grid-area: 1 / 1; }
+#profile:not(.on-day) > .history-day { display: none; }
+#profile.on-day > .profile-main { visibility: hidden; }
+.history-day { display: flex; flex-direction: column; }
 #day-back { position: absolute; top: 12px; left: 12px; } /* mirrors the close button */
-#profile:not(.on-day) .history-day, #profile.on-day .profile-main { display: none; }
 /* The strip of days. Its arrows are right above the solution's, so both rows stick out as far: on the smallest phones,
    as much as the solution needs, with its board and arrows of 272px. */
 .day-strip, .day-picture {
@@ -798,7 +803,8 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 #day-strip .starred { padding: 0 0 6px; background-position: 0 1px; }
 #day-strip .today span { width: calc(var(--day) * 0.54); } /* bigger than the calendar's, like these numbers */
 #day-strip .today.starred { padding: 0 0 calc(0.3 * var(--day)); } /* keeps the circle above the star */
-#day-about { display: flow-root; } /* A copy of it, which is out of the layout, has its margins inside too. */
+/* The space that's left goes above and below the solution, or what's in its place. */
+#day-about { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; }
 /* The cards stay where they are, and cut off what slides past their edges. */
 #day-cards > div { position: relative; overflow: clip; }
 #day-cards .old-text { inset: 0; background: none; }
@@ -826,8 +832,8 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 #day-time, #day-date { font-family: var(--label); font-size: 17px; }
 #day-hints, #day-solved { color: var(--muted); font-size: 15px; }
 #day-date, #day-solved { text-align: right; }
-/* In place of a solution, there's a dotted outline of the board. Every part is as tall as the solution's, so that the
-   page is too. */
+/* In place of a solution, there's a dotted outline of the board. Every part is as tall as the solution's, so that both
+   have the same space around them, and the board is in the same place. */
 .day-outline { margin-top: 14px; text-align: center; }
 .day-outline strong { display: block; height: 36px; font: 20px/36px var(--label); }
 .day-outline svg {
@@ -851,6 +857,9 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
   text-align: center;
   text-wrap: balance;
 }
+/* Under a solution, it goes in the room for the dots, which make way for it. */
+.day-solution:not([hidden]) ~ #day-empty { margin: -14px 0 0; line-height: 14px; text-align: center; }
+.day-solution:has(~ #day-empty:not([hidden])) .dots { visibility: hidden; }
 .solve-text .badge-box, #day-label:not(.old-text) { position: relative; } /* what the bubble is under */
 .badge { display: block; width: var(--size); height: var(--size); padding: 0; border: 0; border-radius: 22%; background: none; }
 .badge:disabled { pointer-events: none; } /* an empty one */
@@ -1181,7 +1190,9 @@ label.setting { cursor: pointer; }
   .found-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } /* room for the bar */
   .found-cards div { align-items: stretch; padding-inline: 12px; }
 }
-@media (max-width: 420px) { .day-picture, .day-outline svg { margin-bottom: 14px; } }
+/* The day's page can't need more space than the profile, which is shortest for its width right above 480px. */
+@media (max-width: 500px) { .day-picture, .day-outline svg { margin-bottom: 14px; } }
+@media (min-width: 480.02px) and (max-width: 500px) { .day-picture, .day-outline svg { margin-block: 11px; } }
 @media (max-width: 359.98px) {
   .found-cards dd { font-size: 22px; } /* so that a day with hundreds of solutions fits */
 }
