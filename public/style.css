@@ -815,7 +815,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 .day-outline:not([hidden]) + #day-empty {
   max-width: 270px;
   min-height: calc(1.3 * 17px + 2px + 1.3 * 15px); /* the solution's two lines of text */
-  margin: 0 auto;
+  margin: 0 auto 22px; /* and its dots */
   font-size: 15px;
   line-height: 1.4;
   text-align: center;
@@ -864,8 +864,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 }
 /* In the results, the badge is at the edge, so the bubble goes to the left. */
 .solve-text .badge-bubble p { right: -10px; left: auto; translate: none; }
-.dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px; color: var(--muted); font-size: 14px; }
-.dots:empty { display: none; }
+.dots { display: flex; justify-content: center; gap: 6px; height: 8px; margin-top: 14px; color: var(--muted); font-size: 14px; line-height: 8px; }
 .dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .dots .current { background: var(--ink); }
 
