@@ -55,7 +55,7 @@ function createInput(state, view, moves, canvas, hintPrompt) {
       piece, id: e.pointerId,
       startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY,
       grip: { x: (center.x - p.x) / scale, y: (center.y - p.y) / scale },
-      lifted: false, spot: null,
+      lifted: false, spot: null, over: -1, // the free spot on the board or the piece in the row that it's over
     };
     canvas.setPointerCapture(e.pointerId);
   });
@@ -84,7 +84,7 @@ function createInput(state, view, moves, canvas, hintPrompt) {
   function endDrag(e, cancelled) {
     if (state.spin) endSpin(e, cancelled);
     if (!state.drag || e.pointerId !== state.drag.id) return;
-    const { piece, lifted, spot, at, before } = state.drag;
+    const { piece, lifted, spot, over, at, before } = state.drag;
     state.drag = null;
     document.body.classList.remove('dragging');
     canvas.style.cursor = '';
@@ -101,6 +101,10 @@ function createInput(state, view, moves, canvas, hintPrompt) {
     }
     if (spot && !cancelled) {
       moves.put(piece, spot);
+      return;
+    }
+    if (over >= 0 && !cancelled) {
+      moves.putInRow(piece, over, before);
       return;
     }
     view.showGhost(piece, null, null);

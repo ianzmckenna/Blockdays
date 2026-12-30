@@ -85,10 +85,10 @@ function createScene(canvas) {
   new ResizeObserver(() => api.onLayout?.()).observe(canvas);
 
   const { setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival } = view;
-  const { setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt } = motion;
+  const { setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt, rowPieceAt } = motion;
   const api = {
     setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival,
-    setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt,
+    setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt, rowPieceAt,
     piecePosition: motion.positionOf,
     pieceScale: (i) => motion.pieces[i].scale,
     touchReset: resetKey.touch,

@@ -1,6 +1,7 @@
 // Solved puzzles, results, and streaks, kept in this browser. Unfinished puzzles aren't.
 //
-// days['2026-12-22'] = { pieces, order, elapsed, hints, done, on, first }, as last solved
+// days['2026-12-22'] = { pieces, row, order, elapsed, hints, done, on, first }, as last solved
+//   row = the order the pieces waited in. Older ones don't have it.
 //   done = true. Unfinished puzzles used to be saved too, and may still be there, but only their `first` counts.
 //   on = the date it was solved. Older ones don't have it.
 //   first = { time, hints, on, uid } for the first solve of that date, or the first without hints once there's one

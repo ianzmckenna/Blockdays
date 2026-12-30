@@ -1,7 +1,7 @@
 // The rules: where pieces can go, and how to finish from any position.
 // Nothing in here knows about the screen, or changes what it's given.
 //
-// `state` is the game being played, with at least these: { month, day, game: { pieces, order } }.
+// `state` is the game being played, with at least these: { month, day, game: { pieces, row, order } }.
 // See game.js for what they mean. A piece's `at` is null while it's off the board. A hint also looks at `selected`.
 const Rules = (() => {
   // Puzzle is only read inside functions, so that game.js can still say so if puzzle.js didn't load.
@@ -9,7 +9,7 @@ const Rules = (() => {
   // A new game. The pieces start turned the way they are on the opening screen.
   const blank = () => ({
     pieces: Puzzle.locate(Puzzle.JUNE_31).map(({ o }) => ({ o, at: null })),
-    order: [], elapsed: 0, hints: 0, done: false,
+    row: Puzzle.PIECES.map((_, i) => i), order: [], elapsed: 0, hints: 0, done: false,
   });
 
   const placedPieces = ({ game }) => game.pieces.flatMap((p, piece) => (p.at ? [{ piece, ...p }] : []));
@@ -67,8 +67,8 @@ const Rules = (() => {
     };
   }
 
-  // Where to place the selected piece, as { place: { piece, o, at } }, or the first one that's off the board if
-  // the selected one is on it. If there's no way to finish from here, it's one piece that's to blame instead,
+  // Where to place the selected piece, as { place: { piece, o, at } }, or the first one in the row if the
+  // selected one is on the board. If there's no way to finish from here, it's one piece that's to blame instead,
   // as { blame: piece }.
   function hint(state) {
     const { month, day, game, selected } = state;
@@ -80,7 +80,7 @@ const Rules = (() => {
         .find((i) => Puzzle.solve(month, day, placed.filter((p) => p.piece !== i))) ?? game.order.at(-1);
       return { blame };
     }
-    const piece = game.pieces[selected]?.at === null ? selected : game.pieces.findIndex((p) => !p.at);
+    const piece = game.pieces[selected]?.at === null ? selected : game.row.find((i) => !game.pieces[i].at);
     // Lead to solution #001 for as long as the board agrees with it, and otherwise to any.
     const [first] = Puzzle.listSolutions(month, day);
     const followsFirst = placed.every((p) => (

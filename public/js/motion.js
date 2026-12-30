@@ -29,8 +29,11 @@ function createMotion(layout, rendering, view, wake) {
   const BOB_ORDER = [0, 1, 4, 5, 6, 2, 3, 7];
   const SHUFFLE_STEP = 0.03; // seconds between one piece in the row moving along and the next
   const HOP = 24; // how fast a piece jumps when it has others to cross
+  const HOP_STEP = 16; // how much faster each one does when several cross in the row, so that they clear each other too
   const STEP_OUT = { hop: 44, wait: 0.08 }; // a piece leaving the row clears the one it trades places with
   const STEP_IN = { hop: 10, pull: 0.4 }; // a piece joining the row comes down gently, so the others make room first
+  // One let go of over the row waits up there while the one under it slips out, low enough to stay clear of it.
+  const SWAP = { wait: 0.09, hop: 14 };
   // A trip to the opening screen counts as at least this long. Right after Play, a piece has hardly left when it goes
   // back. If what's left counted as a whole trip, just lagging behind the board would keep it from turning along.
   const SHORTEST_TRIP = 5;
@@ -38,6 +41,7 @@ function createMotion(layout, rendering, view, wake) {
   const ALL_MOVE = { row: 0.14, stage: 0.24 };
 
   const GHOST_OPACITY = 0.35;
+  const ROW_REACH = 0.85; // how far from the middle of a piece in the row still counts as on it
 
   // --- Pieces and date tiles --------------------------------------------------------
   function makeActor(shape, cells = null) {
@@ -56,6 +60,7 @@ function createMotion(layout, rendering, view, wake) {
       lift: 0, // clear of the board, while turning
       shake: { value: 0, velocity: 0, target: 0 },
       scale: 1, targetScale: 1, wait: 0, turning: [], held: false, spot: null, joining: false,
+      home: null, // where a held piece was in the row, if it came from there
       isStill: false, // where it belongs, with nothing left to do until something here changes
     };
   }
@@ -110,16 +115,20 @@ function createMotion(layout, rendering, view, wake) {
     wake();
   }
 
-  // Sends every piece to where it belongs now. pieceStates: [{ o, at }]; heldAt is where the held piece hovers;
-  // turned is the turn that the player just gave a piece, if any: { piece, axis, angle }.
-  function sync(pieceStates, { held = -1, heldAt = null, selected = -1, stagger = 0, turned = null } = {}) {
-    const places = placesFor(pieceStates, { mode: view.mode, held, heldAt, selected });
+  // Sends every piece to where it belongs now. pieceStates: [{ o, at }]; row is the order they wait in;
+  // heldAt is where the held piece hovers; turned is the turn that the player just gave a piece, if any:
+  // { piece, axis, angle }.
+  function sync(pieceStates, options = {}) {
+    const { row = [], held = -1, heldAt = null, selected = -1, stagger = 0, turned = null } = options;
+    const places = placesFor(pieceStates, { mode: view.mode, row, held, heldAt, selected });
     pieceStates.forEach(({ o }, i) => setOrientation(i, o, turned?.piece === i ? turned : null));
     const isOff = (spot) => spot === 'row' || spot === 'stage';
     pieces.forEach((actor, i) => setApart(actor, isOff(places[i].spot)));
     if (!Settings.calm) setOff(places, held, stagger);
     pieces.forEach((actor, i) => {
       const { spot, x, y, z, scale } = places[i];
+      if (spot !== 'held') actor.home = null;
+      else if (actor.spot === 'row') actor.home = actor.target.clone();
       actor.joining = spot === 'row' && (actor.spot !== 'row' || actor.joining);
       actor.held = i === held;
       actor.target.set(x, y, spot === 'intro' ? bobbedHeight(i) : z);
@@ -164,21 +173,49 @@ function createMotion(layout, rendering, view, wake) {
   function setOff(places, held, stagger) {
     const joins = (i) => places[i].spot === 'row' && pieces[i].spot !== 'row';
     const leaves = (i) => places[i].spot !== 'row' && pieces[i].spot === 'row';
+    const drops = (i) => joins(i) && pieces[i].spot === 'held';
+    const isSwap = pieces.some((_, i) => drops(i));
     shuffleRow(places);
     if (stagger) staggerAll(places, joins, stagger);
-    else pieces.forEach((actor, i) => { if (leaves(i)) actor.wait = i === held ? 0 : STEP_OUT.wait; });
+    else {
+      pieces.forEach((actor, i) => {
+        if (leaves(i)) actor.wait = i === held || isSwap ? 0 : STEP_OUT.wait;
+        else if (drops(i)) actor.wait = SWAP.wait;
+      });
+    }
 
-    // Hop over the other pieces on the way. In the row, they slide.
+    // Hop over the other pieces on the way. In the row, they slide, except for the ones that change its order.
+    const crossing = findCrossing(places);
     pieces.forEach((actor, i) => {
+      if (crossing.includes(i)) {
+        actor.velocity.z = Math.max(actor.velocity.z, HOP + crossing.indexOf(i) * HOP_STEP);
+        return;
+      }
       const slides = places[i].spot === 'row' && !joins(i);
       const distance = Math.hypot(actor.target.x - places[i].x, actor.target.y - places[i].y);
       if (i === held || slides || distance <= 1.5) return;
       const isGentle = joins(i) && (!stagger || actor.spot === 'stage');
       let hop = HOP;
-      if (leaves(i)) hop = STEP_OUT.hop;
+      if (leaves(i)) hop = isSwap ? SWAP.hop : STEP_OUT.hop;
       else if (isGentle) hop = STEP_IN.hop;
       actor.velocity.z = Math.max(actor.velocity.z, hop);
     });
+  }
+
+  // The pieces that have to cross others to get to their new places in the row. Without them, the rest are already in
+  // order.
+  function findCrossing(places) {
+    let line = pieces.map((_, i) => i).filter((i) => pieces[i].spot === 'row' && places[i].spot === 'row');
+    const isCrossed = (a, b) => (pieces[a].target.x - pieces[b].target.x) * (places[a].x - places[b].x) < 0;
+    const crossing = [];
+    for (;;) {
+      const counts = line.map((i) => line.filter((other) => isCrossed(i, other)).length);
+      const most = Math.max(0, ...counts);
+      if (!most) return crossing;
+      const next = line[counts.indexOf(most)];
+      crossing.push(next);
+      line = line.filter((i) => i !== next);
+    }
   }
 
   // When pieces move along the row, each one sets off after the one ahead of it, so they file along
@@ -502,7 +539,7 @@ function createMotion(layout, rendering, view, wake) {
     let nearest = 1; // in parts of how far off still counts
     pieces.forEach((actor, i) => {
       const { x, y } = inScene(actor, goingTo.copy(actor.target));
-      const distance = Math.hypot(p.x - x, p.y - y) / (actor.spot === 'row' ? 0.85 : 1.9);
+      const distance = Math.hypot(p.x - x, p.y - y) / (actor.spot === 'row' ? ROW_REACH : 1.9);
       if (pieceStates[i].at || distance >= nearest) return;
       nearest = distance;
       best = i;
@@ -510,8 +547,21 @@ function createMotion(layout, rendering, view, wake) {
     return best;
   }
 
+  // The piece in the row that something let go of at a point on the page would land on, or -1. A held piece still
+  // counts where it was in the row.
+  function rowPieceAt(clientX, clientY) {
+    const p = view.pointAt(clientX, clientY, TABLE);
+    if (!p) return -1;
+    const distances = pieces.map((actor) => {
+      const place = actor.spot === 'row' ? actor.target : actor.home;
+      return place ? Math.hypot(p.x - place.x, p.y - place.y) : Infinity;
+    });
+    const nearest = Math.min(...distances);
+    return nearest < ROW_REACH ? distances.indexOf(nearest) : -1;
+  }
+
   return {
-    pieces, sync, settle, setDate, showGhost, nudge, shake, celebrate, move, pieceAt,
+    pieces, sync, settle, setDate, showGhost, nudge, shake, celebrate, move, pieceAt, rowPieceAt,
     positionOf: (i) => inScene(pieces[i], pieces[i].position.clone()),
     // Whether the pieces go slower than this, in squares a second. On the opening screen, one of them is always faster.
     get slow() { return pieces.every((actor) => actor.velocity.length() < 0.5 && !actor.turning.length); },
