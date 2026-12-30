@@ -168,6 +168,7 @@ function createCalendar(state, motion) {
       draw();
     });
   }
+  const turnBy = (by) => turnTo((month + by + 12) % 12, by);
   // Has a day's month there for when the calendar is back on show.
   function follow(dayKey) {
     const next = Dates.monthAndDay(dayKey).month;
@@ -192,8 +193,12 @@ function createCalendar(state, motion) {
     draw();
   });
 
-  $('history-back').addEventListener('click', () => turnTo((month + 11) % 12, -1));
-  $('history-next').addEventListener('click', () => turnTo((month + 1) % 12, 1));
+  $('history-back').addEventListener('click', () => turnBy(-1));
+  $('history-next').addEventListener('click', () => turnBy(1));
+  listenForSwipes($('calendar'), (by) => {
+    key.close(); // A click on an arrow does this too.
+    turnBy(by);
+  });
   $('go-today').addEventListener('click', goToToday);
 
   return {
