@@ -10,7 +10,7 @@ function createResetKey(layout, rendering, view, wake) {
   const RED_AT = 0.5; // how far out it has all of its color
 
   const key = {
-    part: rendering.addPart(Shapes.buildKey(KEY.width, KEY.height, KEY.thickness)),
+    part: rendering.addPart(() => Shapes.buildKey(KEY.width, KEY.height, KEY.thickness), { is: 'key' }),
     rise: { value: 0, velocity: 0, target: 0 }, // 0 is level with the table, and 1 is all the way out
     press: { value: 0, velocity: 0, target: 0 },
     glow: { value: 0, velocity: 0, target: 0 },
@@ -57,6 +57,14 @@ function createResetKey(layout, rendering, view, wake) {
     return false;
   }
 
+  // Puts it straight where it belongs, in or out of the table.
+  function settle() {
+    const target = view.mode === 'intro' ? 0 : 1;
+    Object.assign(key.rise, { value: target, velocity: 0, target });
+    key.isStill = false;
+    wake();
+  }
+
   // Moves the key forward in time. Returns whether it's still moving.
   function move(dt) {
     const target = view.mode === 'intro' ? 0 : 1;
@@ -90,5 +98,5 @@ function createResetKey(layout, rendering, view, wake) {
   const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([right, up]) => new THREE.Vector3(
     KEY.x + (right * KEY.width) / 2, KEY.y + (up * KEY.height) / 2, TABLE + KEY.thickness));
 
-  return { touch, tap, move, corners };
+  return { touch, tap, settle, move, corners };
 }

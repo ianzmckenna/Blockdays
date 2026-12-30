@@ -304,3 +304,30 @@ test('the help has every month and day on its calendar, under the pieces', () =>
     Puzzle.squares.map(({ label, x }) => [label, x + 4]),
   );
 });
+
+// --- 2D and 3D ------------------------------------------------------------------------
+
+test('going between 2D and 3D fits the board to the page before drawing the pieces, even with one held', () => {
+  const { $, view, moves, state, Settings } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  moves.carry(0, 0);
+  assert.ok(state.carried);
+  const calls = [];
+  view.setFlat = () => true;
+  for (const name of ['setView', 'sync']) view[name] = () => calls.push(name);
+  Settings.set('view', '2d');
+  assert.equal(calls[0], 'setView');
+  assert.ok(calls.includes('sync'));
+  assert.equal(state.carried, null);
+});
+
+test('a browser that can’t draw in 3D gets 2D, without saving it as the player’s choice', () => {
+  const { Settings, localStorage } = openGame({ clock: { now: at(22, 8) } });
+  const saved = () => JSON.parse(localStorage.getItem('blockdays-settings'));
+  Settings.goFlat();
+  Settings.set('timer', false);
+  assert.equal(Settings.view, '2d');
+  assert.equal(saved().view, '3d');
+  Settings.set('view', '2d');
+  assert.equal(saved().view, '2d');
+});

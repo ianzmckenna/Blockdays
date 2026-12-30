@@ -34,7 +34,7 @@ function createInput(state, view, moves, canvas, hintPrompt) {
   // --- Pointer ------------------------------------------------------------------------------
   canvas.addEventListener('pointerdown', (e) => {
     if (!state.playing) {
-      if (state.spin || e.button !== 0) return;
+      if (state.spin || e.button !== 0 || Settings.flat) return;
       state.spin = { id: e.pointerId, x: e.clientX, lifted: false, trail: [] };
       view.grabSpin();
       canvas.setPointerCapture(e.pointerId);

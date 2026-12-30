@@ -5,10 +5,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const PUBLIC = path.join(__dirname, '../public');
-// The page's own scripts, in the order that it loads them, without what draws in 3D.
-const IN_3D = ['shapes', 'layout', 'rendering', 'camera', 'resetKey', 'motion', 'scene'];
+// The page's own scripts, in the order that it loads them, without what draws the scene.
+const IN_SCENE = ['shapes', 'layout', 'paints', 'rendering', 'camera', 'flatRendering', 'flatCamera', 'resetKey', 'motion', 'scene'];
 const SCRIPTS = [...fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').matchAll(/<script src="js\/(\w+)\.js"/g)]
-  .map(([, name]) => name).filter((name) => !IN_3D.includes(name));
+  .map(([, name]) => name).filter((name) => !IN_SCENE.includes(name));
 const scriptsWithout = (...names) => SCRIPTS.filter((name) => !names.includes(name));
 
 const DIALOGS = ['help', 'hint-prompt', 'results', 'stats', 'login', 'profile', 'settings', 'archive'];
@@ -234,16 +234,17 @@ function openGame({ clock, localStorage = createStorage(), server }) {
     performance: { now: () => clock.now },
     setInterval: (listener) => { tick = listener; }, setTimeout() {}, clearTimeout() {},
     THREE: {}, Shapes: {},
-    createLayout() {}, createRendering() {}, createCamera() {}, createResetKey() {}, createMotion() {},
+    createLayout() {}, createPaints() {}, createRendering() {}, createCamera() {},
+    createFlatRendering() {}, createFlatCamera() {}, createResetKey() {}, createMotion() {},
     createScene: () => new Proxy({}, { get: (its, name) => its[name] ?? (() => 0) }),
     // What game.js makes for itself.
     createInput: (...parts) => { [state, view, moves, , hintPrompt] = parts; },
   });
   runScripts(context, scriptsWithout('input'));
-  const Puzzle = vm.runInContext('Puzzle', context);
+  const { Puzzle, Settings } = vm.runInContext('({ Puzzle, Settings })', context);
   document.getElementById('help').open = false;
   return {
-    $: document.getElementById, state, view, moves, hintPrompt, localStorage, tick: () => tick(),
+    $: document.getElementById, state, view, moves, hintPrompt, Settings, localStorage, tick: () => tick(),
     // Passes some time with the page open.
     wait(seconds) {
       for (let i = 0; i < seconds * 4; i++) {

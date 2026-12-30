@@ -1,6 +1,6 @@
 # Blockdays
 
-A daily 3D block puzzle for the browser, inspired by the wooden perpetual calendar in [inspo.jpg](inspo.jpg). Fit all eight pieces on the calendar so that only today's month and day are left showing.
+A daily block puzzle for the browser, in 3D or 2D, inspired by the wooden perpetual calendar in [inspo.jpg](inspo.jpg). Fit all eight pieces on the calendar so that only today's month and day are left showing.
 
 Double-click [public/index.html](public/index.html) to play. There is nothing to install or build.
 
@@ -14,15 +14,17 @@ Add `?date=2026-07-04` to the address to open a past date. Solves are saved in t
 
 Every solution for a date has a number, such as #047, which the results and the shared text show. The numbers come from the order of `listSolutions` in [public/js/puzzle.js](public/js/puzzle.js), so changing that order, or the order of the pieces, would change numbers that players have already shared. A test checks for that.
 
-Drag or flick the opening screen to spin the board. `SPIN` in [public/js/camera.js](public/js/camera.js) sets how that feels.
+Drag or flick the opening screen to spin the board, in 3D. `SPIN` in [public/js/camera.js](public/js/camera.js) sets how that feels.
 
 ## Settings
 
-The gear icon opens the settings: theme, reduced motion, and whether to show the timer and the hint button. They're kept in the browser, separately from progress, and aren't part of an account. The theme and reduced motion follow the device until they're changed.
+The gear icon opens the settings: 3D or 2D, theme, reduced motion, and whether to show the timer and the hint button. They're kept in the browser, separately from progress, and aren't part of an account. The theme and reduced motion follow the device until they're changed.
+
+2D draws the same scene flat, with the images from the original. A browser that can't draw in 3D gets it too. That isn't saved, so the game is back in 3D once the browser can. `FLAT_INTRO` in [public/js/layout.js](public/js/layout.js) sets how its opening screen looks.
 
 Hints rule out the gold badge, so the first one in each game asks to be confirmed, on past dates too. It stops asking for a day that already has its star in the calendar.
 
-The dark theme's piece colors are the `dark` ones in [public/js/puzzle.js](public/js/puzzle.js), and its board colors are `DARK_COLORS` in [public/js/shapes.js](public/js/shapes.js).
+The dark theme's piece colors are the `dark` ones in [public/js/puzzle.js](public/js/puzzle.js), and its board colors are `DARK_COLORS` in [public/js/shapes.js](public/js/shapes.js). In 2D, the pieces are images with those colors already in them.
 
 Switching themes fades the colors, over the time set by `--fade` in [public/style.css](public/style.css). For a new color variable to fade too, give it an `@property` line and add it to the `transition-property` list there.
 
@@ -51,7 +53,7 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 
 ## Tests
 
-The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, and the shadows, which are the ones from three.js, only faster. They need [Node.js](https://nodejs.org) 24 or newer, and nothing else installed. GitHub runs them with the version in [.node-version](.node-version) before every deploy:
+The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, the 2D view, and the shadows, which are the ones from three.js, only faster. They need [Node.js](https://nodejs.org) 24 or newer, and nothing else installed. GitHub runs them with the version in [.node-version](.node-version) before every deploy:
 
 ```sh
 npm test
@@ -73,10 +75,13 @@ The scripts share names instead of importing them, so that the game opens from a
 
 - [public/js/puzzle.js](public/js/puzzle.js) - the calendar, the pieces, and the solver behind hints and solution counts.
 - [public/js/shapes.js](public/js/shapes.js) - the 3D models from the original Blockdays: board, pieces, date tiles, and Reset Game key. They are built in code, so there are no model files.
-- [public/js/scene.js](public/js/scene.js) - puts the 3D scene together from the five files below, and runs the animation.
+- [public/js/scene.js](public/js/scene.js) - puts the scene together from the files below, once for 3D and once for 2D, runs the animation, and goes between the two.
 - [public/js/layout.js](public/js/layout.js) - where everything belongs in the scene.
-- [public/js/rendering.js](public/js/rendering.js) - light, shadows, colors, and drawing. It has shaders of its own, which draw everything solid in one go.
-- [public/js/camera.js](public/js/camera.js) - the player's view, and spinning the opening screen.
+- [public/js/paints.js](public/js/paints.js) - the colors of everything in the scene, in both themes, and fading between them.
+- [public/js/rendering.js](public/js/rendering.js) - for 3D: light, shadows, and drawing. It has shaders of its own, which draw everything solid in one go.
+- [public/js/camera.js](public/js/camera.js) - for 3D: the player's view, and spinning the opening screen.
+- [public/js/flatRendering.js](public/js/flatRendering.js) - for 2D: drawing the images from the original, and their shadows.
+- [public/js/flatCamera.js](public/js/flatCamera.js) - for 2D: the player's view.
 - [public/js/motion.js](public/js/motion.js) - when and how the pieces move. The constants at the top change the feel.
 - [public/js/resetKey.js](public/js/resetKey.js) - the Reset Game key.
 - [public/js/settings.js](public/js/settings.js) - the player's settings. It loads first, so the page never appears in the wrong colors.
@@ -101,7 +106,7 @@ The scripts share names instead of importing them, so that the game opens from a
 - [test](test) - the automated tests.
 - [testing](testing) - the stand-ins for the page and the account that the tests use, so they never reach a real one.
 - [public/admin](public/admin) - the controls for the light and the opening screen. They aren't deployed.
-- [public/pieces](public/pieces) - the piece images from the original, turned to match `PIECES` in puzzle.js, with a copy in the dark theme's colors.
+- [public/pieces](public/pieces) - the piece images from the original, for 2D and for the pictures of boards, turned to match `PIECES` in puzzle.js, with a copy in the dark theme's colors.
 - [public/fonts](public/fonts) - the title and label fonts from the original.
 - [public/vendor/three.min.js](public/vendor/three.min.js) - three.js r187, wrapped as a plain script so that no server is needed.
 - [public/preview.png](public/preview.png) - the picture shown when the site is shared as a link.

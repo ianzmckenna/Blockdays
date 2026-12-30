@@ -20,7 +20,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Game** | One go at a puzzle: where the pieces are, the time and the hints. | `state.game`, `Rules.blank` | `Store.day`, `setDay`, "unfinished puzzle", "new attempt" |
 | **Date** | A day in one year, such as `2026-12-22`. | `state.key`, `dateKey` | `key`, "day" |
 | **Day** | A day in any year, such as `12-22`. | `dayKey` | `puzzleDayKey`, `historyDay`, `data-day`, "date" ("Found for this date") |
-| **Board** | The 3D calendar that the pieces go on. | `buildBoardGeometry` | "the calendar", "calendar board", "tray" |
+| **Board** | The calendar that the pieces go on. | `buildBoardGeometry` | "the calendar", "calendar board", "tray" |
 | **Square** | One of the board's 43 places: 12 months and 31 days. | `Puzzle.squares` | `cell`, `cells`, `cellLabel` |
 | **Piece** | One of the eight blocks. | `PIECES` | `actor` (a piece or a date tile that moves), `shapes` |
 | **Date tiles** | The two dark tiles that cover the date being played. | `tiles`, `.date-tile` | `dateSquares`, `buildBlockedGeometry`, "blocked date", "blocked squares" |
@@ -37,7 +37,9 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | --- | --- | --- | --- |
 | **Screen** | What fills the window: the intro, play or solved. | `view.mode` | "page" |
 | **Dialog** | A box that opens over a screen. | `dialog`, `createDialogs` | "page" ("a page to sign in"), "screens" ("the account screens") |
-| **Scene** | Everything in 3D. | `#scene`, `createScene` | `canvas`, `view`, "the picture", "Puzzle board" |
+| **Scene** | The board, the pieces and the table, in 3D or 2D. | `#scene`, `createScene` | `canvas`, `view`, "the picture", "Puzzle board" |
+| **2D** | The scene drawn flat, with the images from the original. | `Settings.flat`, `.flat`, `#flat-scene` | "flat", `view: '2d'` |
+| **Picture** | One way to draw the scene: 3D or 2D. Only one shows at a time. | `createPicture`, `pictureFor` | — |
 | **Table** | The surface under the board, which only shows shadows. | `TABLE`, `fitTable` | — |
 | **Wide screen** | A window at least 560px wide and at least 5:4. | `WIDE` | "on wide screens" |
 | **Beside** | The layout on a wide screen: the splash or the pieces are to the left of the board. | `BESIDE` | `isBeside`, "on its left" |
@@ -56,7 +58,7 @@ The first screen: the pieces hover over the board, and the splash is beside or b
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Intro** | The whole screen. | `body.intro`, `INTRO`, `showIntro`, mode `'intro'` | "opening screen" (most comments, the README and the name button) |
-| **Splash** | The text and buttons, without the 3D scene. | `#splash` | "the title", `--title` |
+| **Splash** | The text and buttons, without the scene. | `#splash` | "the title", `--title` |
 | **Title** | The big "Blockdays". | `#splash h1` | — |
 | **Tagline** | "Block out everything but today." | `.tagline` | — |
 | **Play button** | Says Play, Continue or Admire. | `#play` | — |
@@ -64,9 +66,9 @@ The first screen: the pieces hover over the board, and the splash is beside or b
 | **Splash date** | The date to play. | `#splash-date` | — |
 | **Puzzle number** | The day of the year, such as No. 356, not counting February 29, which is No. 366. | `#splash-number` | `Dates.numberFor` |
 | **June 31** | How the pieces over the board are arranged: for a date that doesn't exist, so they never give one away. A new game starts with them turned the same way. | `JUNE_31` | — |
-| **Sway** | The board slowly turning by itself. | `swayAngle`, `swayed` | `liveliness`, `lively` |
+| **Sway** | The board slowly turning by itself, in 3D. | `swayAngle`, `swayed` | `liveliness`, `lively` |
 | **Bob** | The pieces going up and down. | `bobHeight`, `bobbed` | "hovering" |
-| **Spin** | The player turning the board, by a drag or a flick. | `SPIN`, `spinBy` | `flickSpin`, `yaw`, "turned the opening screen" |
+| **Spin** | The player turning the board, by a drag or a flick, in 3D. | `SPIN`, `spinBy` | `flickSpin`, `yaw`, "turned the opening screen" |
 
 ### Play
 
@@ -247,7 +249,8 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
 | **Setting** | One row. | `.setting` | — |
-| **Choices** | The System, Light and Dark buttons. A highlight slides to the chosen one. | `.choices`, `theme` | — |
+| **View** | Whether the scene is in 3D or 2D. | `view` | — |
+| **Choices** | The 3D and 2D buttons, and the System, Light and Dark ones. A highlight slides to the chosen one. | `.choices`, `view`, `theme` | — |
 | **Switch** | A setting that's on or off. | `.switch` | — |
 | **Reduce motion** | Turns on calm. | `calm` | "reduced motion" |
 | **Show timer** | Hides or shows the timer. | `timer`, `.no-timer` | — |
@@ -269,7 +272,7 @@ Say which one you mean.
 
 | Word | Meanings |
 | --- | --- |
-| **Board** | The 3D board; a board picture (`.board`); a solution saved as text (`board` in account.js) |
+| **Board** | The board in the scene; a board picture (`.board`); a solution saved as text (`board` in account.js) |
 | **Calendar** | The month of days in the profile and archive (`#calendar`); the puzzle's board, in puzzle.js, shapes.js and the help (`#example-calendar`) |
 | **Cell** | A day in the calendar; a square of the board; one block of a piece |
 | **Current** | The picked day in the calendar, and the dot of the solution on show (both `.current`); the streak that's still going ("Current streak") |
@@ -283,6 +286,7 @@ Say which one you mean.
 | **Lift** | Starting to drag a piece (`lift`); holding a piece with the keyboard, in the help |
 | **Page** | The web page (`--page`); the day page; the look of a solved day (`--page-color`) |
 | **Place** | Putting a piece down (`place` in moves.js); where a piece belongs (`placesFor`); having a piece, or anything else solid, drawn where it is now (`place` in rendering.js) |
+| **Picture** | One way to draw the scene (`createPicture`); a board picture |
 | **Playing** | Being on the play screen (`state.playing`, `.tools.playing`); the calendar's day whose puzzle is open (`.playing`), even from the intro |
 | **Record** | What's saved about a solve (`Records`); saving one (`Account.record`); a best time or streak, in Settings and the README |
 | **Results** | The dialog; the account's records (`Account.results`) |
@@ -292,5 +296,5 @@ Say which one you mean.
 | **Stats** | The profile's cards (`#history-stats`); the statistics dialog (`#stats`) |
 | **Title** | "Blockdays" on the splash; the whole splash, in comments; the heading of a dialog; the calendar's month (`.month-title`) |
 | **Turn** | Rotating a piece; rotating or flipping one (`TURNS`, `.turns`); going to another month, day page or solution (`turnMonth`, `turnPage`, `turnSolution`) |
-| **View** | The whole scene (`view` in game.js, moves.js and input.js); only the camera (`view` in scene.js, motion.js and resetKey.js) |
+| **View** | The whole scene (`view` in game.js, moves.js and input.js); only the camera (`view` in scene.js, motion.js and resetKey.js); the 3D or 2D setting (`Settings.view`) |
 | **Wave** | The shimmer while the days load; the days turning to another month, one after another (`wave` in profileMotion.js) |

@@ -7,9 +7,10 @@
   };
   // Reading a part throws an error if its file is missing, or if the file stopped partway because it needs one that is.
   const parts = [
-    () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createRendering, () => createCamera,
-    () => createResetKey, () => createMotion, () => createScene, () => Settings, () => Dates, () => Store,
-    () => Account, () => SavedHistory, () => Rules, () => Page, () => Board, () => Records, () => createDialogs,
+    () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createPaints, () => createRendering,
+    () => createCamera, () => createFlatRendering, () => createFlatCamera, () => createResetKey,
+    () => createMotion, () => createScene, () => Settings, () => Dates, () => Store, () => Account,
+    () => SavedHistory, () => Rules, () => Page, () => Board, () => Records, () => createDialogs,
     () => createBubble, () => createResults, () => createCalendar, () => createArchive, () => createProfileMotion,
     () => createProfile, () => createMoves, () => createHintPrompt, () => createInput,
   ];
@@ -30,7 +31,7 @@
     view = createScene(canvas);
   } catch (error) {
     console.error(error);
-    giveUp('This game needs WebGL, which is turned off or missing in this browser.');
+    giveUp('The game can’t be drawn in this browser.');
     return;
   }
 
@@ -221,6 +222,18 @@
     view.settle();
   };
 
+  // Goes between 2D and 3D, with everything already where it belongs. A piece held with the keyboard goes back.
+  Settings.onChange(() => {
+    if (!view.setFlat(Settings.flat)) return;
+    view.setDate(state);
+    view.showGhost(0, null, null);
+    state.spin = null; // There's none in 2D.
+    canvas.style.cursor = '';
+    view.onLayout();
+    moves.dropCarried();
+    view.settle();
+  });
+
   // --- Starting up ----------------------------------------------------------------------------------
   $('play').addEventListener('click', start);
   $('go-back').addEventListener('click', goBack);
@@ -248,6 +261,7 @@
   const LOCAL = /^(|localhost|127\.0\.0\.1|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/;
   const admin = Object.keys(ADMIN).find((name) => query.has(name));
   if (admin && LOCAL.test(location.hostname)) {
+    if (Settings.flat) Settings.set('view', '3d'); // It's what they're for.
     for (const file of ['panel', admin]) {
       const script = document.createElement('script');
       script.src = `admin/${file}.js`;

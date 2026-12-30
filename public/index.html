@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="intro">
+  <canvas id="flat-scene" aria-hidden="true"></canvas>
   <canvas id="scene" tabindex="0" role="application" aria-label="Puzzle board" aria-describedby="keys"></canvas>
   <p id="keys" class="visually-hidden">Press 1 to 8, or the left and right arrow keys, to pick a piece. Press Q or E to rotate it, A or D to flip it left or right, and W or S to flip it forward or backward. Press Space to hold it over the board, the arrow keys to move it, and Enter to place it. Press Space again or Escape to put it back. Press H for a hint, and R to reset the game.</p>
 
@@ -350,6 +351,13 @@
   <dialog id="settings" aria-labelledby="settings-title">
     <form method="dialog"><button class="icon close" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#close-icon"/></svg></button></form>
     <h2 id="settings-title" tabindex="-1" autofocus>Settings</h2>
+    <div class="setting" role="radiogroup" aria-labelledby="view-name">
+      <strong id="view-name">View</strong>
+      <div class="choices two">
+        <label><input type="radio" name="view" value="3d"><span>3D</span></label>
+        <label><input type="radio" name="view" value="2d"><span>2D</span></label>
+      </div>
+    </div>
     <div class="setting" role="radiogroup" aria-labelledby="theme-name">
       <strong id="theme-name">Theme</strong>
       <div class="choices">
@@ -381,8 +389,11 @@
   <script src="js/puzzle.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/layout.js"></script>
+  <script src="js/paints.js"></script>
   <script src="js/rendering.js"></script>
   <script src="js/camera.js"></script>
+  <script src="js/flatRendering.js"></script>
+  <script src="js/flatCamera.js"></script>
   <script src="js/resetKey.js"></script>
   <script src="js/motion.js"></script>
   <script src="js/scene.js"></script>

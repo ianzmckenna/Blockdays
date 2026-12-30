@@ -9,8 +9,8 @@ import path from 'node:path';
 // The page's scripts aren't modules, so that the game opens without a server. They share these names instead: what each
 // file in public/js is there for. Anything else at the top of a file is only for that file.
 const PAGE_GLOBALS = [
-  'THREE', 'Settings', 'Dates', 'Puzzle', 'Shapes', 'createLayout', 'createRendering', 'createCamera', 'createResetKey',
-  'moveSpring', 'createMotion', 'createScene', 'Store', 'Account', 'SavedHistory', 'Rules', 'Page', 'Board',
+  'THREE', 'Settings', 'Dates', 'Puzzle', 'Shapes', 'createLayout', 'createPaints', 'createRendering', 'createCamera',
+  'createFlatRendering', 'createFlatCamera', 'createResetKey', 'moveSpring', 'createMotion', 'createScene', 'Store', 'Account', 'SavedHistory', 'Rules', 'Page', 'Board',
   'createDialogs', 'createResults', 'Records', 'createBubble', 'createBadge', 'createCalendar', 'createArchive', 'createProfileMotion', 'createProfile',
   'createMoves', 'createHintPrompt', 'createInput',
 ];

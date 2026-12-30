@@ -1,12 +1,14 @@
-// Everything you see in 3D. The game tells the scene where each piece should be; the scene works out
+// The board and the pieces, in 3D or 2D. The game tells the scene where each piece should be; the scene works out
 // how it gets there. This puts its parts together and runs the animation. Nothing is drawn while nothing moves.
 //
 // - layout.js: where everything belongs
-// - rendering.js: light, shadows, colors, and drawing
-// - camera.js: the player's view
+// - rendering.js: light, shadows, colors, and drawing, or flatRendering.js in 2D
+// - camera.js: the player's view, or flatCamera.js in 2D
 // - motion.js: when and how the pieces move
 // - resetKey.js: the Reset Game key
-function createScene(canvas) {
+
+// One of the two. Each has a canvas and an animation of its own, and only one is shown at a time.
+function createPicture(canvas, isFlat, onFrame) {
   const { clamp } = THREE.MathUtils;
   const SMOOTH = 1 / 60; // seconds between frames when the device keeps up
   const RESTFUL = 1 / 30; // the same for the opening screen while everything on it is slow, to save the battery
@@ -14,14 +16,15 @@ function createScene(canvas) {
   const EASE_SECONDS = 1; // how long the swaying takes to stop or start again
   const LONGEST_FRAME = 0.25; // seconds; a longer gap is most likely a pause, such as a switch to another tab
 
-  const layout = createLayout();
-  const rendering = createRendering(canvas, layout, wake);
-  const view = createCamera(canvas, layout, rendering, wake);
+  const layout = createLayout(isFlat);
+  const rendering = (isFlat ? createFlatRendering : createRendering)(canvas, layout, wake);
+  const view = (isFlat ? createFlatCamera : createCamera)(canvas, layout, rendering, wake);
   const resetKey = createResetKey(layout, rendering, view, wake);
   const motion = createMotion(layout, rendering, view, wake);
   rendering.build();
 
   // --- Animation ----------------------------------------------------------------------
+  let isShown = false;
   let running = false;
   let starting = false; // no time between frames to go by yet
   let resting = false; // on the opening screen, with everything on it slow
@@ -31,7 +34,7 @@ function createScene(canvas) {
   function wake() {
     if (resting) starting = true;
     resting = false;
-    if (running) return;
+    if (running || !isShown) return;
     running = true;
     starting = true;
     last = performance.now();
@@ -50,6 +53,10 @@ function createScene(canvas) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) stir(); });
 
   function frame(now) {
+    if (!isShown) {
+      running = false;
+      return;
+    }
     const gap = (now - last) / 1000;
     // Slightly early is close enough, since frames never come exactly on time.
     if (resting && gap < RESTFUL - SMOOTH / 4) {
@@ -62,7 +69,7 @@ function createScene(canvas) {
     // Things move by the real time since the last frame, so animations take as long on a slow phone as on a fast one.
     // A pause only counts as one long frame, so they pick up about where they were.
     const moving = moveAll(now, clamp(gap, 0.001, LONGEST_FRAME));
-    api.onFrame?.();
+    onFrame();
     rendering.draw(view.camera, !moving);
     if (moving) requestAnimationFrame(frame);
     else running = false;
@@ -81,14 +88,26 @@ function createScene(canvas) {
     return swaying || cameraMoving || piecesMoving || fading || keyMoving;
   }
 
-  // Whatever this does has to call setView, which fits everything to the page's new size.
-  new ResizeObserver(() => api.onLayout?.()).observe(canvas);
+  // Its canvas is empty while it isn't shown, so it doesn't cover the other one.
+  function show(value) {
+    isShown = value;
+    if (isShown) wake();
+    else {
+      motion.stopShow();
+      rendering.clear();
+    }
+  }
 
   const { setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival } = view;
-  const { setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt } = motion;
-  const api = {
-    setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival,
-    setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt,
+  const { setDate, sync, showGhost, nudge, shake, celebrate, pieceAt } = motion;
+  return {
+    isFlat, show, setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival,
+    setDate, sync, showGhost, nudge, shake, celebrate, pieceAt,
+    // Puts everything straight where it belongs.
+    settle() {
+      motion.settle();
+      resetKey.settle();
+    },
     piecePosition: motion.positionOf,
     pieceScale: (i) => motion.pieces[i].scale,
     touchReset: resetKey.touch,
@@ -115,8 +134,54 @@ function createScene(canvas) {
         view.endSpin();
       },
     },
-    onLayout: null,
-    onFrame: null,
   };
-  return api;
+}
+
+// What the game uses. It does everything with the picture that's shown.
+function createScene(canvas) {
+  const api = { onLayout: null, onFrame: null };
+  const pictures = new Map(); // each one is made once it's needed
+  let picture = null;
+
+  function pictureFor(isFlat) {
+    if (!pictures.has(isFlat)) {
+      const itsCanvas = isFlat ? document.getElementById('flat-scene') : canvas;
+      pictures.set(isFlat, createPicture(itsCanvas, isFlat, () => api.onFrame?.()));
+    }
+    return pictures.get(isFlat);
+  }
+  // Goes to 2D or 3D. Returns whether that's a change. The new picture doesn't know about the game yet.
+  function setFlat(isFlat) {
+    if (picture?.isFlat === isFlat) return false;
+    let next;
+    try {
+      next = pictureFor(isFlat);
+    } catch (error) {
+      if (isFlat) throw error;
+      console.error(error); // This browser has no WebGL, or it's turned off.
+      Settings.goFlat();
+      return setFlat(true);
+    }
+    picture?.show(false);
+    picture = next;
+    picture.show(true);
+    return true;
+  }
+  setFlat(Settings.flat);
+
+  // Whatever this does has to call setView, which fits everything to the page's new size.
+  new ResizeObserver(() => api.onLayout?.()).observe(canvas);
+
+  for (const name of [
+    'setView', 'grabSpin', 'spinBy', 'flickSpin', 'pointAt', 'dropPoint', 'onArrival', 'setDate', 'sync', 'settle',
+    'showGhost', 'nudge', 'shake', 'celebrate', 'pieceAt', 'piecePosition', 'pieceScale', 'touchReset', 'tapReset',
+    'resetArea', 'toolsSpot', 'resultsSpot', 'restyle',
+  ]) api[name] = (...values) => picture[name](...values);
+  // Both count from 0, so these say which one it is too.
+  const inPicture = (count) => `${picture.isFlat ? '2d' : '3d'} ${count}`;
+  return Object.defineProperties(Object.assign(api, { setFlat }), {
+    moves: { get: () => inPicture(picture.moves) },
+    trips: { get: () => inPicture(picture.trips) },
+    studio: { get: () => pictureFor(false).studio },
+  });
 }

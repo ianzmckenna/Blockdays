@@ -151,8 +151,7 @@ function createShaders(parts, paints) {
 
 // `wake` starts drawing again after everything was still.
 function createRendering(canvas, layout, wake) {
-  const { ROW_LENGTHS, PIECES, squares } = Puzzle;
-  const { COLORS, DARK_COLORS } = Shapes;
+  const { ROW_LENGTHS, squares } = Puzzle;
   const { TABLE } = layout;
   const { degToRad } = THREE.MathUtils;
 
@@ -188,34 +187,10 @@ function createRendering(canvas, layout, wake) {
   const scene = new THREE.Scene();
 
   // --- Theme --------------------------------------------------------------------
-  // Every paint that shapes.js has a name for, and two for each piece: its own name, and with "Edge" after it.
-  const paintsOf = (dark) => ({
-    ...(dark ? DARK_COLORS : COLORS),
-    ...Object.fromEntries(PIECES.flatMap((piece) => {
-      const { color, edge } = Settings.colorsOf(piece, dark);
-      return [[piece.name, color], [`${piece.name}Edge`, edge]];
-    })),
-  });
-  const colorsOf = (dark) => Object.values(paintsOf(dark)).map((color) => new THREE.Color(color));
-  const [lightColors, darkColors] = [colorsOf(false), colorsOf(true)];
-  const PAINTS = Object.keys(paintsOf(false));
-  const paintNumbers = new Map(PAINTS.map((name, i) => [name, i]));
+  const theme = createPaints();
+  const { names: PAINTS, numbers: paintNumbers, mixed, onFade, fade } = theme;
   const paints = new Float32Array(PAINTS.length * 3);
-
-  // The colors fade along with the page's: 0 is light, 1 is dark, and in between is a mix.
-  let darkness = Settings.dark ? 1 : 0;
-  function mixed(name) {
-    const i = paintNumbers.get(name);
-    return lightColors[i].clone().lerp(darkColors[i], darkness);
-  }
   const setPaint = (name, color) => color.toArray(paints, paintNumbers.get(name) * 3);
-
-  // Runs `paint` now, and again whenever the colors change.
-  const painters = [];
-  function onFade(paint) {
-    painters.push(paint);
-    paint();
-  }
   onFade(() => PAINTS.forEach((name) => setPaint(name, mixed(name))));
 
   // --- Parts --------------------------------------------------------------------
@@ -224,7 +199,9 @@ function createRendering(canvas, layout, wake) {
   const parts = [];
   // `boxes` are what it's made of, roughly, as { x, y, wide, tall } from above. Otherwise it's one box.
   // `isHollow` is for a part that has more to it below its top, which it can cast shadows on.
-  function addPart(shape, { boxes = null, isHollow = false } = {}) {
+  // `build3D` makes its shape. `is` in the options is for flatRendering.js, which has an image of it instead.
+  function addPart(build3D, { boxes = null, isHollow = false } = {}) {
+    const shape = build3D();
     const box = new THREE.Box3().setFromArray(shape.positions);
     const part = {
       index: parts.length, shape, boxes, isHollow,
@@ -399,7 +376,7 @@ function createRendering(canvas, layout, wake) {
     placeSun(sunYaw);
   }
   function darkenTable() {
-    tableShadow.value = Math.min(lighting.tableShadow * (1 + (DARK_SHADOWS - 1) * darkness), 1);
+    tableShadow.value = Math.min(lighting.tableShadow * (1 + (DARK_SHADOWS - 1) * theme.darkness), 1);
   }
 
   // The sun goes around with the player's view, so the light and shadows keep their direction on the screen
@@ -428,6 +405,7 @@ function createRendering(canvas, layout, wake) {
     isShadowOld = true;
   }
   setLighting(LIGHTING);
+  onFade(darkenTable);
 
   // A box around where a part's shadow falls at some height: its middle, and how far it reaches from there.
   const shade = new THREE.Vector4();
@@ -490,7 +468,7 @@ function createRendering(canvas, layout, wake) {
       wide: Math.abs(nextX - x) || thick, tall: Math.abs(nextY - y) || thick,
     };
   });
-  const board = addPart(Shapes.buildBoard(ROW_LENGTHS), { boxes: edges, isHollow: true });
+  const board = addPart(() => Shapes.buildBoard(ROW_LENGTHS), { boxes: edges, isHollow: true });
   for (const { label, x, y } of squares) addLabel(board, label.toUpperCase(), { x, y, z: 0.002, paint: 'cellLabel' });
 
   // --- Putting it together ----------------------------------------------------------
@@ -514,8 +492,8 @@ function createRendering(canvas, layout, wake) {
   // Flat shapes, see-through and never in a shadow, of which one can show at a time. Returns what shows one where a
   // matrix says, or hides it without one.
   let ghosts = null;
-  function addGhosts(shapes, opacity) {
-    ghosts = { shapes, opacity };
+  function addGhosts(builds, opacity) {
+    ghosts = { shapes: builds.map((build3D) => build3D()), opacity };
     return (i, matrix = null) => {
       ghosts.mesh.visible = Boolean(matrix);
       if (!matrix) return;
@@ -569,19 +547,6 @@ function createRendering(canvas, layout, wake) {
     for (const each of [sunScene, scene]) renderer.compile(each, sun);
   }
 
-  // Follows the page as it fades to the other theme. Returns whether it's still fading.
-  function fade() {
-    const end = Settings.dark ? 1 : 0;
-    if (darkness === end) return false;
-    const now = Settings.darkness;
-    if (now !== darkness) {
-      darkness = now;
-      darkenTable();
-      painters.forEach((paint) => paint());
-    }
-    return darkness !== end;
-  }
-
   // --- Sharpness ----------------------------------------------------------------
   // Draws less sharply for as long as the device can't keep up. Once everything is still, it's sharp again.
   const pace = {
@@ -632,9 +597,12 @@ function createRendering(canvas, layout, wake) {
     renderer.render(scene, camera);
   }
 
+  // Leaves nothing on the canvas, for when the game is in 2D.
+  const clear = () => renderer.clear();
+
   return {
     scene, LIGHTING, addPart, place, addLabel, addGhosts, build, mixed, setPaint, onFade,
-    setLighting, placeSun, fade, keepPace, resize, draw,
+    setLighting, placeSun, fade, keepPace, resize, draw, clear,
   };
 }
 
