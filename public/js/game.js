@@ -125,7 +125,9 @@
     moves.begin(game);
 
     view.setDate({ month, day });
-    for (const id of ['date', 'splash-date']) $(id).textContent = Dates.textOf(nextKey);
+    // Only today's puzzle has the year.
+    const dateText = isDaily ? Dates.textOf(nextKey) : Dates.dayTextOf(nextKey);
+    for (const id of ['date', 'splash-date']) $(id).textContent = dateText;
     $('splash-number').textContent = `No. ${Dates.numberFor(nextKey)}`;
     $('play').textContent = playText(state.game);
     timer.tick();

@@ -40,6 +40,8 @@ const Dates = (() => {
 
   // Such as December 22, 2026.
   const textOf = (key) => dateFor(key).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  // Such as December 22.
+  const dayTextOf = (key) => dateFor(key).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
   // Such as Dec 22, 2026.
   const shortTextOf = (key) => dateFor(key)
@@ -49,7 +51,8 @@ const Dates = (() => {
     .replace(/\s/, '\u00a0'); // Browsers have different spaces here.
 
   return {
-    keyFor, dateFor, today, shift, isReal, dayOf, monthAndDay, daysOf, near, numberFor, textOf, shortTextOf, clockOf,
+    keyFor, dateFor, today, shift, isReal, dayOf, monthAndDay, daysOf, near, numberFor,
+    textOf, dayTextOf, shortTextOf, clockOf,
   };
 })();
 

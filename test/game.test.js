@@ -42,6 +42,22 @@ test('no time is counted while away', () => {
   assert.equal(game.state.game.elapsed, 31);
 });
 
+// --- The date ---------------------------------------------------------------------------
+
+test('the opening screen and the header only have the year for today’s puzzle', () => {
+  const game = openGame({ clock: { now: at(22, 8) } });
+  const texts = () => ['splash-date', 'date'].map((id) => game.$(id).textContent);
+  const pick = (day) => {
+    game.$('splash-archive').click();
+    game.$('history-month').children[day - 1].click();
+  };
+  assert.deepEqual(texts(), ['December 22, 2026', 'December 22, 2026']);
+  pick(20);
+  assert.deepEqual(texts(), ['December 20', 'December 20']);
+  pick(22);
+  assert.deepEqual(texts(), ['December 22, 2026', 'December 22, 2026']);
+});
+
 // --- Unfinished puzzles -----------------------------------------------------------------
 
 test('an unfinished puzzle isn’t saved, and a solved one is', () => {
