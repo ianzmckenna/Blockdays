@@ -6,6 +6,7 @@ function createProfile(state, dialogs, calendar, motion) {
   const { MONTHS, countSolutions, listSolutions, locate } = Puzzle;
   const { $, add, clockText, solutionLabel, hintText, drawFigures } = Page;
   const badge = createBadge('day', 'profile', motion);
+  const strip = createDayStrip(calendar, motion, turnDay);
   const NBSP = '\u00a0'; // keeps words on the same line
   const MOST_DOTS = 8; // With more solutions than this, they're counted in words instead.
 
@@ -82,7 +83,9 @@ function createProfile(state, dialogs, calendar, motion) {
   let solutions = null; // what the account has for that day, once loaded: { number, owners, time, hints, when, look }
   let solutionsProblem = false;
   let shown = 0; // which of them is on show
-  let scrolled = 0; // how far down the profile was when a day was picked
+  let refresh = 0; // the timer to ask the account for that day again
+  let opened = ''; // the day that was picked in the calendar, before going on to others from its page
+  let scrolled = 0; // how far down the profile was then
   let counted = null; // the results that the stats on show are from, and the date they were on: { results, today }
 
   const host = {
@@ -111,6 +114,7 @@ function createProfile(state, dialogs, calendar, motion) {
     showDay(false);
     calendar.open(host, state.month);
     dialogs.open('profile');
+    placeLabels();
   }
 
   // What's here from another player goes away.
@@ -136,11 +140,27 @@ function createProfile(state, dialogs, calendar, motion) {
     badge.close();
     motion.stop();
     motion.turnPage(dayKey, true, () => {
+      opened = dayKey;
       scrolled = $('profile').scrollTop;
       pickDay(dayKey);
+      loadDay();
       showDay(true);
       $('profile').scrollTop = 0;
       $('day-name').focus({ preventScroll: true });
+    });
+  }
+  const isOnDay = () => Boolean(historyDay) && $('profile').open && $('profile').classList.contains('on-day');
+  // To the day that's this many days later, or earlier if it's negative.
+  function turnDay(by) {
+    if (!isOnDay()) return; // The strip can be let go of after the profile closed, or the player signed out.
+    badge.close();
+    motion.turnDay(by, () => {
+      pickDay(Dates.near(historyDay, by));
+      calendar.follow(historyDay);
+      // Everything that's read counts, so a day is only asked for once the player stays on it. One that isn't here yet
+      // may still come in with its month before that.
+      refresh = setTimeout(() => { if (isOnDay()) loadDay(); }, 500);
+      $('day-turned').textContent = $('day-name').ariaLabel; // for screen readers
     });
   }
   function closeDay() {
@@ -149,7 +169,9 @@ function createProfile(state, dialogs, calendar, motion) {
     motion.turnPage(historyDay, false, () => {
       showDay(false);
       $('profile').scrollTop = scrolled;
-      $('history-month').querySelector('.current')?.focus({ preventScroll: true });
+      const button = $('history-month').querySelector('.current');
+      if (historyDay !== opened) button?.scrollIntoView({ block: 'nearest' }); // It may be further up or down.
+      button?.focus({ preventScroll: true });
     });
   }
 
@@ -161,6 +183,7 @@ function createProfile(state, dialogs, calendar, motion) {
     drawFigures(stats, { solved: 0, streak: 0, longest: 0, best: null });
     [0, 3.5, 1, 4.5].forEach((steps, i) => stats.children[i].style.setProperty('--steps', steps));
     counted = null;
+    placeLabels();
   }
   // The calendar draws the profile for every month the player turns to, and these stay the same.
   function drawStatsOf(results) {
@@ -172,6 +195,19 @@ function createProfile(state, dialogs, calendar, motion) {
       ...Store.streaks(new Set(results.map((result) => result.dateKey))),
       best: Records.bestTime(results),
     });
+    placeLabels();
+  }
+  // The labels go beside their numbers, on two lines if they have to. If one still doesn't fit, they all go under them.
+  // That can only be measured while the profile is open.
+  function placeLabels() {
+    const stats = $('history-stats');
+    stats.classList.remove('stacked');
+    const isTooWide = (card) => {
+      const [box, label, number] = [card, ...card.children].map((element) => element.getBoundingClientRect());
+      // Then there's less space after the label than before the number. Half a pixel is only from rounding.
+      return box.right - label.right < number.left - box.left - 0.5;
+    };
+    stats.classList.toggle('stacked', [...stats.children].some(isTooWide));
   }
 
   function playerStatus() {
@@ -200,13 +236,14 @@ function createProfile(state, dialogs, calendar, motion) {
 
   // --- A day in the profile -----------------------------------------------------------
   function pickDay(dayKey) {
+    clearTimeout(refresh);
+    for (const id of ['day-turned', 'day-news']) $(id).textContent = ''; // so that the same text is said again
     historyDay = dayKey;
     solutions = null;
     solutionsProblem = false;
     shown = 0;
     if (SavedHistory.solutionsFor(dayKey)) describeDay(); // Then its page doesn't start out empty.
     drawDay();
-    loadDay();
   }
 
   // Whatever is on show stays there until this is done, and if it doesn't work.
@@ -266,6 +303,7 @@ function createProfile(state, dialogs, calendar, motion) {
     if ($('day-news').textContent !== text) $('day-news').textContent = text;
   }
 
+  let drawnDay = ''; // the day that its page has now
   function drawDay() {
     for (const button of $('history-month').children) {
       const picked = button.dataset.day === historyDay;
@@ -273,23 +311,41 @@ function createProfile(state, dialogs, calendar, motion) {
       button.ariaPressed = picked;
     }
     if (!historyDay) return;
+    const isOnShow = drawnDay === historyDay && $('profile').classList.contains('on-day');
+    if (isOnShow && motion.isPageMoving) {
+      motion.oncePageStops(drawDay); // What has loaded meanwhile comes in once the page has.
+      return;
+    }
+    const isArriving = isOnShow && solutions && $('day-about').classList.contains('loading');
+    drawnDay = historyDay;
+    if (isArriving) motion.revealDay(fillDay);
+    else fillDay();
+    motion.joinWave();
+  }
+
+  // Until the day's solutions have loaded, all of it is blank, with the same wave passing over it as in the profile.
+  function fillDay() {
+    const isLoading = !solutions;
+    strip.draw(historyDay);
     const { month, day } = Dates.monthAndDay(historyDay);
     const total = countSolutions(month, day);
     const results = Records.onDay(SavedHistory.results, historyDay);
-    $('day-name-text').textContent = `${MONTHS[month]} ${day}`;
-    $('day-name-text').dataset.short = `${MONTHS[month].slice(0, 3)} ${day}`; // for when that doesn't fit: see style.css
+    $('day-name').textContent = MONTHS[month];
+    $('day-name').ariaLabel = `${MONTHS[month]} ${day}`; // The strip shows which day it is, but only to those who see it.
     $('day-best').textContent = bestText(results);
     $('day-found').textContent = `${solutions?.length ?? 0} of ${total}`;
     $('day-bar').style.setProperty('--found', (solutions?.length ?? 0) / total);
 
     const solution = solutions?.[shown];
     const news = solutionNews(results);
+    for (const id of ['day-cards', 'day-about']) $(id).classList.toggle('loading', isLoading);
+    $('day-blank').hidden = !isLoading;
     $('day-solution').hidden = !solution;
-    $('day-outline').hidden = Boolean(solution);
-    $('day-empty').hidden = !news;
+    $('day-outline').hidden = isLoading || Boolean(solution);
+    $('day-empty').hidden = isLoading || !news;
     $('day-empty').textContent = news;
     if (solution) drawSolution(solution, news);
-    else tell(`No solutions yet. ${news}`); // as it says above the outline
+    else tell(isLoading ? news : `No solutions yet. ${news}`); // as it says above the outline
   }
 
   function bestText(results) {
@@ -368,7 +424,12 @@ function createProfile(state, dialogs, calendar, motion) {
   $('sign-out').addEventListener('click', () => Account.signOut());
   $('solution-back').addEventListener('click', () => turnSolution(-1));
   $('solution-next').addEventListener('click', () => turnSolution(1));
+  $('day-previous').addEventListener('click', () => turnDay(-1));
+  $('day-next').addEventListener('click', () => turnDay(1));
+  listenForSwipes($('day-cards'), turnDay);
+  listenForSwipes($('day-about'), (by) => { if (solutions?.length > 1) turnSolution(by); });
   $('day-back').addEventListener('click', closeDay);
+  addEventListener('resize', placeLabels);
 
   return {
     open, openStats, drawSaving, foundFor,

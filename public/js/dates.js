@@ -27,6 +27,9 @@ const Dates = (() => {
     return Array.from({ length: count }, (_, i) => dayOf(keyFor(new Date(2024, month, i + 1))));
   }
 
+  // The day that's this many days later, or earlier if it's negative. After December 31 comes January 1.
+  const near = (dayKey, days) => dayOf(shift(`2024-${dayKey}`, days)); // a leap year, to include February 29
+
   // The puzzle's number, which is the same in any year: 1 to 365 for the days of a common year, or 366 for February 29.
   function numberFor(key) {
     const dayKey = dayOf(key);
@@ -45,7 +48,9 @@ const Dates = (() => {
   const clockOf = (date) => date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
     .replace(/\s/, '\u00a0'); // Browsers have different spaces here.
 
-  return { keyFor, dateFor, today, shift, isReal, dayOf, monthAndDay, daysOf, numberFor, textOf, shortTextOf, clockOf };
+  return {
+    keyFor, dateFor, today, shift, isReal, dayOf, monthAndDay, daysOf, near, numberFor, textOf, shortTextOf, clockOf,
+  };
 })();
 
 if (typeof module !== 'undefined') module.exports = Dates;
