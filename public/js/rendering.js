@@ -260,22 +260,20 @@ function createRendering(canvas, layout, wake) {
     const indices = new Uint16Array(count('indices')); // enough for 65,535 corners, and there are about 24,000
     let first = 0; // corner of the shape
     let start = 0; // of its triangles
-    const ranges = pieces.map(({ shape, index }) => {
+    for (const { shape, index } of pieces) {
       positions.set(shape.positions, first * 3);
       normals.set(shape.normals, first * 3);
       shape.paints.forEach((name, i) => tags.set([index, paintNumbers.get(name)], (first + i) * 2));
       shape.indices.forEach((i, at) => { indices[start + at] = first + i; });
-      const range = { start, count: shape.indices.length };
       first += shape.paints.length;
-      start += range.count;
-      return range;
-    });
+      start += shape.indices.length;
+    }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     geometry.setAttribute('tag', new THREE.BufferAttribute(tags, 2));
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-    return { geometry, ranges };
+    return geometry;
   }
 
   // --- Text -------------------------------------------------------------------
@@ -511,29 +509,28 @@ function createRendering(canvas, layout, wake) {
   }
   const seeThrough = { transparent: true, depthWrite: false };
 
-  // Flat shapes, see-through and never in a shadow, of which one can show at a time. Returns what shows one where a
-  // matrix says, or hides it without one.
+  // Flat shapes, see-through and never in a shadow. Returns what shows one where a matrix says, or hides it
+  // without one.
   let ghosts = null;
   function addGhosts(shapes, opacity) {
     ghosts = { shapes, opacity };
     return (i, matrix = null) => {
-      ghosts.mesh.visible = Boolean(matrix);
-      if (!matrix) return;
-      ghosts.places.set(matrix.elements);
-      ghosts.mesh.geometry.setDrawRange(ghosts.ranges[i].start, ghosts.ranges[i].count);
+      if (matrix) ghosts.places.set(matrix.elements, i * 16);
+      else ghosts.places.fill(0, i * 16, (i + 1) * 16); // which folds it up
+      ghosts.mesh.visible = ghosts.places.some(Boolean);
     };
   }
   function buildGhosts() {
     const { shapes, opacity } = ghosts;
-    // It's drawn just like the solid parts, but as if it was the only one.
-    const { geometry, ranges } = joinShapes(shapes.map((shape) => ({ shape, index: 0 })));
+    // They're drawn just like the solid parts, but as if there were no others.
+    const geometry = joinShapes(shapes.map((shape, index) => ({ shape, index })));
     const ghostPlaces = new Float32Array(places.length);
     const mesh = addMesh(scene, geometry, material('solid', {
       ...light, opacity: { value: opacity },
       places: { value: ghostPlaces }, covered: { value: new Float32Array(parts.length) },
     }, { ...seeThrough, side: THREE.DoubleSide }));
     mesh.visible = false;
-    Object.assign(ghosts, { mesh, ranges, places: ghostPlaces });
+    Object.assign(ghosts, { mesh, places: ghostPlaces });
   }
 
   function build() {
@@ -544,7 +541,7 @@ function createRendering(canvas, layout, wake) {
     const where = { places: { value: places } };
 
     // The board comes last, since it's under everything else. What's behind something that's there already is skipped.
-    const { geometry } = joinShapes([...parts].reverse());
+    const geometry = joinShapes([...parts].reverse());
     addMesh(scene, geometry, material('solid', {
       ...light, ...where, covered: { value: covered }, opacity: { value: 1 },
     }));
