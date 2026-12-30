@@ -165,10 +165,11 @@ async function openPage({ date, before }) {
     listeners[type]?.forEach((listener) => listener());
     await settle();
   };
+  const visualViewport = { scale: 1, addEventListener() {} };
   const timers = []; // { run, delay }, which only run when a test does it
   const context = vm.createContext({
     document, firebase: server.firebase, location: { protocol: 'https:', hostname: 'test' }, navigator: {},
-    ...storages, matchMedia: () => ({ matches: false }),
+    ...storages, matchMedia: () => ({ matches: false }), visualViewport,
     getComputedStyle: ({ style }) => ({ getPropertyValue: (name) => style[name] ?? '' }),
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
     Settings: { dark: false, calm: true, colorsOf: () => ({}) }, console: { warn() {} },
@@ -229,7 +230,8 @@ function openGame({ clock, localStorage = createStorage(), server }) {
     document, localStorage, sessionStorage: createStorage(), location: { protocol: server ? 'https:' : 'file:', hostname: '', search: '' }, navigator: {},
     firebase: server?.firebase,
     requestAnimationFrame() {}, cancelAnimationFrame() {},
-    matchMedia: () => ({ matches: false, addEventListener() {} }), console, structuredClone, URLSearchParams,
+    matchMedia: () => ({ matches: false, addEventListener() {} }), visualViewport: { scale: 1, addEventListener() {} },
+    console, structuredClone, URLSearchParams,
     addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
     Date: class extends Date { constructor(...parts) { super(...(parts.length ? parts : [clock.now])); } },
     performance: { now: () => clock.now },

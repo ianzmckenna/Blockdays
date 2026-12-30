@@ -230,6 +230,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Solved date** | When the solution was first solved. The time is when it was saved, and it's left out if that was on a later date. | `#day-date`, `#day-solved`, `Records.whenSolved` | — |
 | **Day outline** | The board's outer and inner walls in dots, in place of the day solution while there's none to show. "No solutions yet" is above it, and what's going on is under it. | `#day-outline`, `#day-empty` | "no solutions", "empty state" |
 | **Dots** | Which solution is on show. | `#day-dots` | Words, such as 2 of 9, for more than `MOST_DOTS` |
+| **Swipe** | Moving a finger sideways over the day cards or the day solution. It's the same as pressing a day arrow, or an arrow beside the picture. | `listenForSwipes` | — |
 
 **Looks**, for a day or a badge, from `Records.lookOfDay` and `Records.lookOfSolution`
 
