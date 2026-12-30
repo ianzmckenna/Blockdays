@@ -393,6 +393,8 @@ function createProfile(state, dialogs, calendar, motion) {
   $('solution-next').addEventListener('click', () => turnSolution(1));
   $('day-previous').addEventListener('click', () => turnDay(-1));
   $('day-next').addEventListener('click', () => turnDay(1));
+  listenForSwipes($('day-cards'), turnDay);
+  listenForSwipes($('day-about'), (by) => { if (solutions?.length > 1) turnSolution(by); });
   $('day-back').addEventListener('click', closeDay);
 
   return {
