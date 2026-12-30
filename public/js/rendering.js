@@ -149,6 +149,65 @@ function createShaders(parts, paints) {
   };
 }
 
+// Decides how sharply to draw: less so for as long as the device can't keep up. `count` is how many ways there are, 0
+// being the sharpest.
+function createPace(count) {
+  const RETRY_AFTER = 5; // seconds of frames on time until it tries being sharper again
+
+  let sharpness = 0;
+  let gaps = []; // the latest frames
+  let total = 0; // seconds they took
+  let wanted = 0; // how many each should have
+  let before = Infinity; // how long a frame took at full sharpness, while finding out whether less helps
+  let isSettled = false;
+  let onTime = 0; // seconds since it was late or got sharper
+  let retryAfter = RETRY_AFTER;
+  let hasRetried = false; // since it was late
+
+  // Takes the seconds between two frames, and how many it should have been. Decides every so often.
+  function take(seconds, nextWanted) {
+    if (isSettled) return;
+    if (nextWanted !== wanted) {
+      if (before < Infinity) sharpness = 0; // hadn't found out yet whether being less sharp helps
+      [gaps, total, wanted, before, onTime] = [[], 0, nextWanted, Infinity, 0];
+    }
+    gaps.push(seconds);
+    total += seconds;
+    if (gaps.length < 10 || total < 0.4) return;
+    const usual = gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)]; // so a hiccup doesn't count
+    if (usual > wanted * 1.4) slowDown(usual);
+    else speedUp(total);
+    [gaps, total] = [[], 0];
+  }
+
+  function slowDown(usual) {
+    // It may only have been slow for a moment before, but now being sharper was too much. So it waits longer next time.
+    if (hasRetried) retryAfter *= 2;
+    [hasRetried, onTime] = [false, 0];
+    if (sharpness < count - 1) {
+      if (!sharpness) before = usual;
+      sharpness++;
+      return;
+    }
+    if (usual > before * 0.9) {
+      // Being less sharp hardly helped, so go back for good. Some phones limit every page to 30 frames a second.
+      sharpness = 0;
+      isSettled = true;
+    }
+    before = Infinity;
+  }
+
+  function speedUp(seconds) {
+    before = Infinity;
+    onTime += seconds;
+    if (!sharpness || onTime < retryAfter) return;
+    sharpness--;
+    [hasRetried, onTime] = [true, 0];
+  }
+
+  return { take, get sharpness() { return sharpness; } };
+}
+
 // `wake` starts drawing again after everything was still.
 function createRendering(canvas, layout, wake) {
   const { ROW_LENGTHS, PIECES, squares } = Puzzle;
@@ -174,7 +233,7 @@ function createRendering(canvas, layout, wake) {
   const DARK_SHADOWS = 3; // how much darker those are in the dark theme, where they'd hardly show
   const SHADOW_PIXELS = 1024; // each way, over the whole table
   const SHADOW_REACH = 11; // how far from the middle of the table there are shadows, in squares
-  // Pixels drawn per CSS pixel, each way. It starts at the first, and moves along if the device can't keep up.
+  // Pixels drawn per CSS pixel, each way. It starts at the first, and moves along while the device can't keep up.
   const SHARPNESS = [2, 1.5, 1.2];
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -580,13 +639,7 @@ function createRendering(canvas, layout, wake) {
   }
 
   // --- Sharpness ----------------------------------------------------------------
-  // Draws less sharply for as long as the device can't keep up. Once everything is still, it's sharp again.
-  const pace = {
-    sharpness: 0, // which of SHARPNESS
-    gaps: [], total: 0, wanted: 0, // the latest frames
-    before: Infinity, // how long a frame took at full sharpness, while finding out whether less helps
-    settled: false,
-  };
+  const pace = createPace(SHARPNESS.length);
   // Makes the picture as big as the page has room for. That clears it until the next frame, and takes new memory, so
   // it's only done for another size.
   const size = { width: 0, height: 0, ratio: 0 };
@@ -595,31 +648,6 @@ function createRendering(canvas, layout, wake) {
     if (width === size.width && height === size.height && ratio === size.ratio) return;
     Object.assign(size, { width, height, ratio });
     renderer.setDrawingBufferSize(width, height, ratio);
-  }
-  // Takes the seconds between two frames, and how many it should have been. Decides on the sharpness every so often.
-  function keepPace(seconds, wanted) {
-    if (pace.settled) return;
-    if (wanted !== pace.wanted) {
-      if (pace.before < Infinity) pace.sharpness = 0; // hadn't found out yet whether being less sharp helps
-      Object.assign(pace, { gaps: [], total: 0, wanted, before: Infinity });
-    }
-    pace.gaps.push(seconds);
-    pace.total += seconds;
-    if (pace.gaps.length < 10 || pace.total < 0.4) return;
-    const usual = pace.gaps.sort((a, b) => a - b)[Math.floor(pace.gaps.length / 2)]; // so a hiccup doesn't count
-    Object.assign(pace, { gaps: [], total: 0 });
-    const late = usual > wanted * 1.4;
-    if (late && pace.sharpness < SHARPNESS.length - 1) {
-      if (!pace.sharpness) pace.before = usual;
-      pace.sharpness++;
-    } else {
-      if (late && usual > pace.before * 0.9) {
-        // Being less sharp hardly helped, so go back for good. Some phones limit every page to 30 frames a second.
-        pace.sharpness = 0;
-        pace.settled = true;
-      }
-      pace.before = Infinity;
-    }
   }
 
   // `still` is whether this is the last frame before everything rests.
@@ -631,8 +659,8 @@ function createRendering(canvas, layout, wake) {
 
   return {
     scene, LIGHTING, addPart, place, addLabel, addGhosts, build, mixed, setPaint, onFade,
-    setLighting, placeSun, fade, keepPace, resize, draw,
+    setLighting, placeSun, fade, keepPace: pace.take, resize, draw,
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { SHADOW_SHADER };
+if (typeof module !== 'undefined') module.exports = { SHADOW_SHADER, createPace };
