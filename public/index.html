@@ -39,7 +39,7 @@
       <button id="play" class="pill solid">Play</button>
       <button id="splash-archive" class="pill">Archive</button>
     </div>
-    <p class="splash-date"><strong id="splash-date"></strong><span id="splash-number"></span></p>
+    <p class="splash-date-box"><strong id="splash-date"></strong><span id="splash-number"></span></p>
   </section>
 
   <header>
@@ -202,7 +202,7 @@
       <div id="results-board" class="board" role="img" aria-label="Your solution"></div>
       <div class="solve-text">
         <p>Solution</p>
-        <strong id="results-number"></strong>
+        <strong id="results-solution-number"></strong>
         <div class="badge-box">
           <button id="results-badge" class="badge" aria-expanded="false" aria-controls="results-bubble"><svg viewBox="0 0 22 22"><path id="badge-line" d="M1.5 5.5a4 4 0 0 1 4-4M9.2 1.5h3.6M16.5 1.5a4 4 0 0 1 4 4M20.5 9.2v3.6M20.5 16.5a4 4 0 0 1-4 4M12.8 20.5H9.2M5.5 20.5a4 4 0 0 1-4-4M1.5 12.8V9.2"/></svg></button>
           <div id="results-bubble" class="badge-bubble" tabindex="-1" hidden><p id="results-bubble-text"></p></div>
@@ -212,10 +212,10 @@
     <p class="order-name">Your order</p>
     <div id="order" class="order" role="img"></div>
     <dl class="stat-cards found-cards">
-      <div><dt><span class="visually-hidden">Time with </span><span id="results-hints"></span></dt><dd id="results-time"></dd></div>
+      <div><dt><span class="visually-hidden">Time with </span><span id="results-solution-hints"></span></dt><dd id="results-solution-time"></dd></div>
       <div>
         <dt class="visually-hidden">Solutions</dt>
-        <dd><span id="results-found"></span> <small>found</small><span id="found-bar" class="found-bar" aria-hidden="true"></span></dd>
+        <dd><span id="results-found"></span> <small>found</small><span id="results-found-bar" class="found-bar" aria-hidden="true"></span></dd>
       </div>
     </dl>
     <div id="saving" class="saving">
@@ -268,14 +268,14 @@
         </div>
         <button id="sign-out" class="pill">Sign out</button>
       </div>
-      <div id="history">
-        <dl id="history-stats" class="stat-cards"></dl>
+      <div id="profile-content">
+        <dl id="profile-stats" class="stat-cards"></dl>
         <!-- Also goes into the archive, when that opens: see calendars.js. -->
         <div id="calendar">
           <div class="pager">
-            <button class="icon" id="history-back" aria-label="Previous month"><svg viewBox="0 0 24 24"><path id="back-icon" d="M15 5l-7 7 7 7"/></svg></button>
+            <button class="icon" id="calendar-back" aria-label="Previous month"><svg viewBox="0 0 24 24"><path id="back-icon" d="M15 5l-7 7 7 7"/></svg></button>
             <div class="month-title">
-              <strong id="history-name" aria-live="polite"></strong>
+              <strong id="calendar-month-name" aria-live="polite"></strong>
               <button class="icon" id="key-open" aria-label="What the days’ looks mean" title="What the days’ looks mean" aria-expanded="false" aria-controls="month-key">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.75" fill="currentColor" stroke="none"/><path d="M9.3 9.4a2.75 2.75 0 1 1 4.2 2.3c-.95.6-1.5 1.05-1.5 2.05"/><circle cx="12" cy="17" r="1.25" stroke="none"/></svg>
               </button>
@@ -290,21 +290,21 @@
                 </ul>
               </div>
             </div>
-            <button class="icon" id="history-next" aria-label="Next month"><svg viewBox="0 0 24 24"><path id="next-icon" d="M9 5l7 7-7 7"/></svg></button>
+            <button class="icon" id="calendar-next" aria-label="Next month"><svg viewBox="0 0 24 24"><path id="next-icon" d="M9 5l7 7-7 7"/></svg></button>
           </div>
-          <div class="month-days">
-            <div id="history-month" class="month"></div>
+          <div class="calendar-grid-box">
+            <div id="calendar-grid" class="month"></div>
             <!-- In the last row, which always has space for it, since months are at most four weeks and three days. -->
-            <div class="go-today"><button id="go-today" aria-label="Go to today">Today</button></div>
+            <div class="go-today-box"><button id="go-today" aria-label="Go to today">Today</button></div>
           </div>
-          <p id="history-note" class="caption" role="status"></p>
+          <p id="calendar-note" class="caption" role="status"></p>
         </div>
       </div>
     </div>
-    <div id="history-day" class="history-day">
+    <div id="profile-day" class="profile-day">
       <button class="icon" id="day-back" aria-label="Back to the profile"><svg viewBox="0 0 24 24"><use href="#left-arrow"/></svg></button>
-      <h2 id="day-name" tabindex="-1"></h2>
-      <div class="day-strip">
+      <h2 id="day-title" tabindex="-1"></h2>
+      <div class="day-strip-box">
         <button class="icon" id="day-previous" aria-label="Previous day"><svg viewBox="0 0 24 24"><use href="#back-icon"/></svg></button>
         <div id="day-strip" class="month" role="group" aria-label="Days"></div>
         <button class="icon" id="day-next" aria-label="Next day"><svg viewBox="0 0 24 24"><use href="#next-icon"/></svg></button>
@@ -313,28 +313,28 @@
         <div><dt>Best time<span class="visually-hidden"> without hints</span></dt><dd id="day-best"></dd></div>
         <div>
           <dt class="visually-hidden">Solutions</dt>
-          <dd><span id="day-found"></span> <small>found</small><span id="day-bar" class="found-bar" aria-hidden="true"></span></dd>
+          <dd><span id="day-found"></span> <small>found</small><span id="day-found-bar" class="found-bar" aria-hidden="true"></span></dd>
         </div>
       </dl>
       <div id="day-about">
         <div id="day-solution" class="day-solution">
-          <div id="day-label">
-            <strong id="day-number"></strong>
+          <div id="day-solution-label">
+            <strong id="day-solution-number"></strong>
             <div class="badge-box">
               <button id="day-badge" class="badge" aria-expanded="false" aria-controls="day-bubble"><svg viewBox="0 0 22 22"><use href="#badge-line"/></svg></button>
               <div id="day-bubble" class="badge-bubble" tabindex="-1" hidden><p id="day-bubble-text"></p></div>
             </div>
           </div>
           <div class="day-picture">
-            <button class="icon" id="solution-back" aria-label="Previous solution"><svg viewBox="0 0 24 24"><use href="#back-icon"/></svg></button>
+            <button class="icon" id="day-solution-back" aria-label="Previous solution"><svg viewBox="0 0 24 24"><use href="#back-icon"/></svg></button>
             <div id="day-board" class="board" role="img" aria-label="Your solution"></div>
-            <button class="icon" id="solution-next" aria-label="Next solution"><svg viewBox="0 0 24 24"><use href="#next-icon"/></svg></button>
+            <button class="icon" id="day-solution-next" aria-label="Next solution"><svg viewBox="0 0 24 24"><use href="#next-icon"/></svg></button>
           </div>
-          <div id="day-text">
-            <p id="day-time"></p>
-            <p id="day-date"></p>
-            <p id="day-hints"></p>
-            <p id="day-solved"></p>
+          <div id="day-solution-text">
+            <p id="day-solution-time"></p>
+            <p id="day-solution-date"></p>
+            <p id="day-solution-hints"></p>
+            <p id="day-solution-solved-at"></p>
           </div>
           <div id="day-dots" class="dots" aria-hidden="true"></div>
         </div>

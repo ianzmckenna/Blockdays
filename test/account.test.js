@@ -27,13 +27,13 @@ const solutions = (page) => saved(page, 'solutions');
 async function openDay(page, dayKey = TODAY.slice(5)) {
   page.profile.open();
   await settle();
-  page.$('history-month').children.find((button) => button.dataset.day === dayKey).click();
+  page.$('calendar-grid').children.find((button) => button.dataset.day === dayKey).click();
   await settle();
 }
 const plainText = ({ textContent }) => textContent.replaceAll('\u00a0', ' ');
-const solveText = ({ $ }) => `${$('day-time').textContent}, ${$('day-hints').textContent}`;
+const solveText = ({ $ }) => `${$('day-solution-time').textContent}, ${$('day-solution-hints').textContent}`;
 const badge = ({ $ }, id = 'day-badge') => $(id).className.replace('badge', '').trim();
-const figures = ({ $ }) => Object.fromEntries($('history-stats').children.map(({ children: [name, value] }) => [name.textContent, value.textContent]));
+const figures = ({ $ }) => Object.fromEntries($('profile-stats').children.map(({ children: [name, value] }) => [name.textContent, value.textContent]));
 
 // --- What's saved ---------------------------------------------------------------------
 
@@ -118,12 +118,12 @@ test('the badge goes by when a puzzle was solved, not when it was sent', async (
   await openDay(page);
   for (let i = 0; i < 2; i++) {
     assert.match(badge(page), /starred/);
-    page.$('solution-next').click();
+    page.$('day-solution-next').click();
   }
 });
 
 test('a solution says when it was first solved, without the time if it was sent on a later date', async () => {
-  const solved = ({ $ }) => [$('day-date'), $('day-solved')].map(plainText);
+  const solved = ({ $ }) => [$('day-solution-date'), $('day-solution-solved-at')].map(plainText);
   const page = await openPage({ date: '2026-12-20' });
   await page.server.signIn('ann');
   setNow(2026, 11, 22, 20, 14);
@@ -153,7 +153,7 @@ test('the results have a badge for the solve on show, even once it’s opened ag
     await page.play(0, { hints });
     page.results.open();
     assert.equal(badge(page, 'results-badge'), look);
-    assert.equal(page.$('results-hints').textContent, hints ? '1 hint' : 'No hints');
+    assert.equal(page.$('results-solution-hints').textContent, hints ? '1 hint' : 'No hints');
   }
 
   const page = await openPage({ date: TODAY });
@@ -196,7 +196,7 @@ test('a badge’s bubble closes when turning to another solution', async () => {
   await page.play(1);
   await openDay(page);
   page.$('day-badge').click();
-  page.$('solution-next').click();
+  page.$('day-solution-next').click();
   assert.ok(page.$('day-bubble').hidden);
 });
 
@@ -204,10 +204,10 @@ test('the arrows beside a solution only work when the day has others', async () 
   const page = await openSignedIn();
   await page.play(0);
   await openDay(page);
-  assert.ok(page.$('solution-back').disabled && page.$('solution-next').disabled);
+  assert.ok(page.$('day-solution-back').disabled && page.$('day-solution-next').disabled);
   await page.play(1);
   await openDay(page);
-  assert.ok(!page.$('solution-back').disabled && !page.$('solution-next').disabled);
+  assert.ok(!page.$('day-solution-back').disabled && !page.$('day-solution-next').disabled);
 });
 
 test('the arrows beside the strip go from day to day, and the calendar follows', async () => {
@@ -215,21 +215,21 @@ test('the arrows beside the strip go from day to day, and the calendar follows',
   await page.play(0);
   await openDay(page, '12-31');
   const strip = page.$('day-strip').children;
-  const name = () => page.$('day-name').ariaLabel;
+  const name = () => page.$('day-title').ariaLabel;
   const middle = () => strip.find((button) => button.ariaCurrent === 'date').dataset.day;
   page.$('day-next').click();
   await settle();
   assert.equal(name(), 'January 1');
-  assert.equal(page.$('day-name').textContent, 'January');
+  assert.equal(page.$('day-title').textContent, 'January');
   assert.equal(page.$('day-turned').textContent, 'January 1');
   assert.equal(middle(), '01-01');
-  assert.equal(page.$('history-name').textContent, 'January');
-  assert.equal(page.$('history-month').querySelector('.current').dataset.day, '01-01');
+  assert.equal(page.$('calendar-month-name').textContent, 'January');
+  assert.equal(page.$('calendar-grid').querySelector('.current').dataset.day, '01-01');
   page.$('day-previous').click();
   page.$('day-previous').click();
   await settle();
   assert.equal(name(), 'December 30');
-  assert.equal(page.$('history-name').textContent, 'December');
+  assert.equal(page.$('calendar-month-name').textContent, 'December');
   // Pressing a day goes right to it, and the one in the middle stays.
   strip.find((button) => button.dataset.day === '12-28').click();
   assert.equal(name(), 'December 28');
@@ -243,7 +243,7 @@ test('going back only scrolls to the day if it’s another than the one that was
     await openDay(page, '12-01');
     for (let i = 0; i < turns; i++) page.$('day-next').click();
     let count = 0;
-    const button = page.$('history-month').querySelector('.current');
+    const button = page.$('calendar-grid').querySelector('.current');
     button.scrollIntoView = () => { count++; };
     page.$('day-back').click();
     assert.equal(count, scrolls);
@@ -265,10 +265,10 @@ test('letting go of the strip does nothing once the day isn’t on show anymore'
     pull(page, strip, 'pointermove', 100);
     assert.equal(strip.style['--pulled'], 2);
     await leave(page);
-    const name = $('day-name').ariaLabel;
+    const name = $('day-title').ariaLabel;
     pull(page, document, 'pointerup', 100);
     await settle();
-    assert.equal($('day-name').ariaLabel, name);
+    assert.equal($('day-title').ariaLabel, name);
     await page.server.signIn('ann');
     await openDay(page, '12-10');
     assert.equal(strip.style['--pulled'], 0);
@@ -336,7 +336,7 @@ test('going past days whose month is still loading doesn’t ask for each of the
   page.server.hold = new Promise((resolve) => { answer = resolve; });
   const { reads } = page.server;
   for (let i = 0; i < 60; i++) page.$('day-next').click(); // to February 8, whose month wasn't here yet
-  assert.equal(page.$('day-name').ariaLabel, 'February 8');
+  assert.equal(page.$('day-title').ariaLabel, 'February 8');
   assert.deepEqual(partsOf(page), ['day-blank']);
   answer();
   await settle();
@@ -539,8 +539,8 @@ test('the day page is blank until its solutions have loaded, instead of saying t
   await settle();
   let answer;
   page.server.hold = new Promise((resolve) => { answer = resolve; });
-  for (let i = 0; i < 4; i++) page.$('history-back').click(); // The months next to today's are here already.
-  page.$('history-month').children[14].click();
+  for (let i = 0; i < 4; i++) page.$('calendar-back').click(); // The months next to today's are here already.
+  page.$('calendar-grid').children[14].click();
   await settle();
   assert.deepEqual(partsOf(page), ['day-blank']);
   assert.ok(['day-cards', 'day-about'].every((id) => page.$(id).classList.contains('loading')));
@@ -561,8 +561,8 @@ test('no day stays blank if its month can’t be loaded', async () => {
   page.profile.open();
   await settle();
   page.server.online = false;
-  for (let i = 0; i < 4; i++) page.$('history-back').click();
-  page.$('history-month').children[0].click(); // The strip has days of the month before it too.
+  for (let i = 0; i < 4; i++) page.$('calendar-back').click();
+  page.$('calendar-grid').children[0].click(); // The strip has days of the month before it too.
   await settle();
   assert.match(page.$('day-empty').textContent, /couldn’t be loaded/);
   assert.deepEqual(partsOf(page), ['day-outline', 'day-empty']);
@@ -582,8 +582,8 @@ test('a day’s starred solutions come first, then the rest, each in order of th
   for (const [index, hints] of [[5, 0], [2, 1], [3, 0], [0, 1]]) await page.play(index, { hints });
   await openDay(page);
   const shown = [0, 1, 2, 3].map(() => {
-    const number = page.$('day-number').textContent;
-    page.$('solution-next').click();
+    const number = page.$('day-solution-number').textContent;
+    page.$('day-solution-next').click();
     return number;
   });
   assert.deepEqual(shown, ['#004', '#006', '#001', '#003']);
@@ -598,15 +598,15 @@ test('the day stays on the same solution when the history loads late', async () 
   page.server.hold = new Promise((resolve) => { release = resolve; });
   page.profile.open();
   page.server.hold = null;
-  page.$('history-month').children[21].click();
+  page.$('calendar-grid').children[21].click();
   await settle();
-  page.$('solution-next').click();
-  page.$('solution-next').click();
-  const before = page.$('day-number').textContent;
+  page.$('day-solution-next').click();
+  page.$('day-solution-next').click();
+  const before = page.$('day-solution-number').textContent;
   assert.match(page.$('day-news').textContent, /^3 of 3\. Solution #/);
   release();
   await settle();
-  assert.equal(page.$('day-number').textContent, before);
+  assert.equal(page.$('day-solution-number').textContent, before);
   assert.match(page.$('day-news').textContent, /^3 of 3\./);
 });
 
@@ -643,9 +643,9 @@ test('drawing the calendar again keeps the focus on the same day', async () => {
   page.profile.open();
   await settle();
   page.profile.open();
-  page.$('history-month').children[4].focus();
+  page.$('calendar-grid').children[4].focus();
   await settle();
-  assert.equal(page.document.activeElement, page.$('history-month').children[4]);
+  assert.equal(page.document.activeElement, page.$('calendar-grid').children[4]);
 });
 
 test('results and the profile count the same solutions', async () => {
@@ -687,17 +687,17 @@ test('results count this browser’s solutions while signed out', async () => {
   await page.play(0);
   page.results.open();
   assert.match(page.$('results-found').textContent, /^1 of /);
-  assert.equal(page.$('results-number').textContent, '#001');
+  assert.equal(page.$('results-solution-number').textContent, '#001');
 });
 
 // --- The profile while it loads --------------------------------------------------------
 
 const isBlank = ({ $ }) => {
-  const [stats, days] = [$('history-stats'), $('history-month')];
+  const [stats, days] = [$('profile-stats'), $('calendar-grid')];
   assert.equal(stats.classList.contains('loading'), days.classList.contains('loading'));
   assert.equal(Boolean(days.inert), days.classList.contains('loading'));
   assert.equal($('key-open').hidden, days.classList.contains('loading'));
-  return !$('history').hidden && days.inert;
+  return !$('profile-content').hidden && days.inert;
 };
 
 test('the profile is blank until both the history and the days are there', async () => {
@@ -710,21 +710,21 @@ test('the profile is blank until both the history and the days are there', async
   await settle();
   assert.ok(isBlank(page));
   // It already has everything it's going to have.
-  assert.equal(page.$('history-stats').children.length, 4);
-  assert.equal(page.$('history-month').children.length, 31);
-  assert.equal(page.$('history-name').textContent, 'December');
+  assert.equal(page.$('profile-stats').children.length, 4);
+  assert.equal(page.$('calendar-grid').children.length, 31);
+  assert.equal(page.$('calendar-month-name').textContent, 'December');
   assert.equal(page.$('player-name').textContent, 'ann');
-  assert.match(page.$('history-note').textContent, /^Loading/);
+  assert.match(page.$('calendar-note').textContent, /^Loading/);
   // Another month is blank too, and is waited for as well.
-  page.$('history-back').click();
+  page.$('calendar-back').click();
   await settle();
   assert.ok(isBlank(page));
-  assert.equal(page.$('history-month').children.length, 30);
+  assert.equal(page.$('calendar-grid').children.length, 30);
   release();
   await settle();
   assert.ok(!isBlank(page));
   assert.equal(figures(page).Solved, '1');
-  assert.match(page.$('history-note').textContent, /^Pick a day/);
+  assert.match(page.$('calendar-note').textContent, /^Pick a day/);
   // It isn't blank again the next time.
   page.server.hold = new Promise(() => {});
   page.profile.open();
@@ -750,13 +750,13 @@ test('without a connection, a profile that never loaded says so, and tries again
   page.profile.open();
   assert.ok(isBlank(page));
   await settle();
-  assert.equal(page.$('history').hidden, true);
+  assert.equal(page.$('profile-content').hidden, true);
   assert.match(page.$('player-status').textContent, /couldn’t be loaded/);
   page.server.online = true;
   page.profile.open();
   assert.ok(isBlank(page));
   await settle();
-  assert.equal(page.$('history').hidden, false);
+  assert.equal(page.$('profile-content').hidden, false);
   assert.ok(!isBlank(page));
 });
 
@@ -871,10 +871,10 @@ test('a profile that was waiting for the account makes way for the login if the 
 // --- The profile's calendar -----------------------------------------------------------
 
 const looks = ({ $ }, day) => {
-  const button = $('history-month').children[day - 1];
+  const button = $('calendar-grid').children[day - 1];
   return ['beaten', 'hintless', 'on-time', 'starred'].filter((name) => button.classList.contains(name)).join(' ');
 };
-const labelOf = ({ $ }, day) => $('history-month').children[day - 1].ariaLabel;
+const labelOf = ({ $ }, day) => $('calendar-grid').children[day - 1].ariaLabel;
 const openCalendar = async (page) => {
   page.profile.open();
   await settle();
@@ -903,14 +903,14 @@ test('turning to another month shows its days, and back again', async () => {
   addResult(page, '2026-11-03');
   await page.play(0);
   await openCalendar(page);
-  page.$('history-back').click();
+  page.$('calendar-back').click();
   await settle();
-  assert.equal(page.$('history-name').textContent, 'November');
-  assert.equal(page.$('history-month').children.length, 30);
+  assert.equal(page.$('calendar-month-name').textContent, 'November');
+  assert.equal(page.$('calendar-grid').children.length, 30);
   assert.equal(looks(page, 3), 'beaten hintless on-time starred');
   assert.equal(looks(page, 22), '');
-  page.$('history-next').click();
-  assert.equal(page.$('history-month').children.length, 31);
+  page.$('calendar-next').click();
+  assert.equal(page.$('calendar-grid').children.length, 31);
   assert.equal(looks(page, 3), '');
   assert.equal(looks(page, 22), 'beaten hintless on-time starred');
   assert.equal(labelOf(page, 22), 'December 22, today, playing, solved on the day without hints');
@@ -921,7 +921,7 @@ test('the labels of the stats all go under their numbers if one doesn’t fit be
   await page.play(0);
   page.profile.open();
   await settle();
-  const stats = page.$('history-stats');
+  const stats = page.$('profile-stats');
   // Each card is 100px wide, with 10px of padding. `right` is where its label ends.
   const measure = async (rights) => {
     stats.children.forEach((card, i) => {
@@ -951,11 +951,11 @@ test('swiping over the calendar turns to another month, and closes its key', asy
   };
   $('key-open').click();
   swipe(-60);
-  assert.equal($('history-name').textContent, 'January');
+  assert.equal($('calendar-month-name').textContent, 'January');
   assert.equal($('month-key').hidden, true);
   swipe(60);
   swipe(60);
-  assert.equal($('history-name').textContent, 'November');
+  assert.equal($('calendar-month-name').textContent, 'November');
 });
 
 test('only one solution that was both gets a star, not two that were one each', async () => {
@@ -993,7 +993,7 @@ test('the calendar has what the page of a day found, such as solves from another
   await other.play(0, { hints: 1 });
   for (const [key, record] of other.server.records) page.server.records.set(key, record);
   assert.equal(looks(page, 22), '');
-  page.$('history-month').children[21].click();
+  page.$('calendar-grid').children[21].click();
   await settle();
   assert.match(page.$('day-found').textContent, /^1 of /);
   assert.equal(looks(page, 22), 'beaten on-time');
@@ -1008,15 +1008,15 @@ test('other months are loaded when they’re turned to, and again if that didn�
   page.server.records.set('users/ann/solutionDiscoveries/10-30/solutions/a', { dateKey: '2026-10-30', durationMs: 1000 });
   await openCalendar(page);
   page.server.online = false;
-  page.$('history-back').click();
-  page.$('history-back').click();
+  page.$('calendar-back').click();
+  page.$('calendar-back').click();
   await settle();
-  assert.equal(page.$('history-name').textContent, 'October');
+  assert.equal(page.$('calendar-month-name').textContent, 'October');
   assert.equal(looks(page, 30), '');
   assert.match(page.$('player-status').textContent, /couldn’t be loaded/);
   page.server.online = true;
-  page.$('history-next').click();
-  page.$('history-back').click();
+  page.$('calendar-next').click();
+  page.$('calendar-back').click();
   await settle();
   assert.equal(looks(page, 30), 'beaten hintless');
   assert.doesNotMatch(page.$('player-status').textContent, /couldn’t be loaded/);
@@ -1031,7 +1031,7 @@ test('one account’s calendar isn’t shown to the next', async () => {
 });
 
 // The days of the month on show that are marked as 'today' or as 'playing'.
-const marked = ({ $ }, mark) => $('history-month').children.filter((day) => day.classList.contains(mark)).map((day) => day.dataset.day);
+const marked = ({ $ }, mark) => $('calendar-grid').children.filter((day) => day.classList.contains(mark)).map((day) => day.dataset.day);
 
 test('the calendar marks today and the day being played, whether or not they’re solved', async () => {
   const page = await openPage({ date: ARCHIVE_DAY });
@@ -1043,7 +1043,7 @@ test('the calendar marks today and the day being played, whether or not they’r
     assert.equal(labelOf(page, 20), solve ? 'December 20, playing, solved without hints' : 'December 20, playing');
     assert.equal(labelOf(page, 21), 'December 21');
   }
-  page.$('history-back').click();
+  page.$('calendar-back').click();
   assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [[], []]);
 
   Object.assign(page.state, { key: TODAY, day: 22 });
@@ -1062,7 +1062,7 @@ test('no day of the profile is marked until it has loaded', async () => {
   page.profile.open();
   await settle();
   assert.deepEqual([marked(page, 'today'), marked(page, 'playing')], [[], []]);
-  page.$('history-back').click();
+  page.$('calendar-back').click();
   assert.equal(page.$('go-today').inert, true);
   release();
   await settle();
@@ -1076,15 +1076,15 @@ test('the Today button is there in other months, and goes back to today', async 
   const page = await openPage({ date: '2026-03-14' });
   const { $ } = page;
   page.archive.open();
-  assert.equal($('history-name').textContent, 'March');
+  assert.equal($('calendar-month-name').textContent, 'March');
   assert.equal($('go-today').inert, false);
   $('go-today').click();
-  assert.equal($('history-name').textContent, 'December');
+  assert.equal($('calendar-month-name').textContent, 'December');
   assert.equal($('go-today').inert, true);
-  assert.equal(page.document.activeElement, $('history-month').children[21]);
+  assert.equal(page.document.activeElement, $('calendar-grid').children[21]);
   assert.equal(page.played.length, 0);
-  $('history-next').click();
-  assert.equal($('history-name').textContent, 'January');
+  $('calendar-next').click();
+  assert.equal($('calendar-month-name').textContent, 'January');
   assert.equal($('go-today').inert, false);
 });
 
@@ -1109,7 +1109,7 @@ test('the calendar’s key opens and closes, without closing the profile', async
   assert.equal($('month-key').hidden, true);
   assert.equal(page.document.activeElement, $('key-open'));
   $('key-open').click();
-  $('profile').listeners.click.forEach((listener) => listener({ target: $('history-next') }));
+  $('profile').listeners.click.forEach((listener) => listener({ target: $('calendar-next') }));
   assert.equal($('month-key').hidden, true);
   $('key-open').click();
   await openCalendar(page);
@@ -1121,7 +1121,7 @@ const openArchive = async (page) => {
   page.archive.open();
   await settle();
 };
-const isUnsolved = (page) => page.$('history-month').children.every((_, i) => !looks(page, i + 1));
+const isUnsolved = (page) => page.$('calendar-grid').children.every((_, i) => !looks(page, i + 1));
 
 test('the archive has the same days as the profile, but picking one plays it', async () => {
   const page = await openSignedIn(ARCHIVE_DAY);
@@ -1129,21 +1129,21 @@ test('the archive has the same days as the profile, but picking one plays it', a
   await openArchive(page);
   assert.equal(looks(page, 20), 'beaten hintless');
   assert.equal(page.$('key-open').hidden, false);
-  assert.match(page.$('history-note').textContent, /play/);
-  page.$('history-month').children[19].click();
+  assert.match(page.$('calendar-note').textContent, /play/);
+  page.$('calendar-grid').children[19].click();
   assert.deepEqual(page.played, [ARCHIVE_DAY]);
   assert.equal(page.$('archive').open, false);
   assert.equal(page.$('profile').open, false);
 
   // The same day in the profile opens its page, and doesn't look picked in the archive afterwards.
   await openDay(page, ARCHIVE_DAY.slice(5));
-  assert.equal(page.$('day-name').textContent, 'December');
-  assert.equal(page.$('day-name').ariaLabel, 'December 20');
+  assert.equal(page.$('day-title').textContent, 'December');
+  assert.equal(page.$('day-title').ariaLabel, 'December 20');
   assert.equal(page.$('profile').open, true);
   assert.equal(page.played.length, 1);
   await openArchive(page);
   assert.equal(looks(page, 20), 'beaten hintless');
-  assert.ok(!page.$('history-month').children[19].ariaPressed);
+  assert.ok(!page.$('calendar-grid').children[19].ariaPressed);
 });
 
 for (const [name, date, solves, look] of [
@@ -1160,7 +1160,7 @@ for (const [name, date, solves, look] of [
     assert.equal(looks(page, day), look);
     assert.equal(looks(page, 5), '');
     assert.equal(page.$('key-open').hidden, false);
-    assert.equal(page.$('history-month').classList.contains('loading'), false);
+    assert.equal(page.$('calendar-grid').classList.contains('loading'), false);
     const refreshed = await openPage({ date, before: page });
     await openArchive(refreshed);
     assert.equal(looks(refreshed, day), look, 'after a refresh');
@@ -1179,9 +1179,9 @@ test('while signed out, unfinished puzzles look unsolved in the archive, and any
   page.moves.put(0, at);
   await openArchive(page);
   assert.ok(isUnsolved(page));
-  page.$('history-back').click();
-  assert.equal(page.$('history-name').textContent, 'November');
-  page.$('history-month').children[2].click();
+  page.$('calendar-back').click();
+  assert.equal(page.$('calendar-month-name').textContent, 'November');
+  page.$('calendar-grid').children[2].click();
   assert.deepEqual(page.played, ['2026-11-03']);
 });
 
@@ -1212,11 +1212,11 @@ test('the archive looks like it does while signed out until its days have loaded
   const guest = await openPage({ date: TODAY });
   await openArchive(guest);
   await openArchive(page);
-  const lookOf = ({ $ }) => [$('history-month').className, $('history-month').inert, $('key-open').hidden, $('history-note').textContent,
-    $('history-month').children.map((day) => day.ariaLabel)];
+  const lookOf = ({ $ }) => [$('calendar-grid').className, $('calendar-grid').inert, $('key-open').hidden, $('calendar-note').textContent,
+    $('calendar-grid').children.map((day) => day.ariaLabel)];
   assert.ok(isUnsolved(page));
   assert.deepEqual(lookOf(page), lookOf(guest));
-  page.$('history-month').children[20].click();
+  page.$('calendar-grid').children[20].click();
   assert.deepEqual(page.played, ['2026-12-21']);
 
   await openArchive(page);
@@ -1224,12 +1224,12 @@ test('the archive looks like it does while signed out until its days have loaded
   release();
   await settle();
   assert.ok(isUnsolved(page));
-  assert.match(page.$('history-note').textContent, /couldn’t be loaded/);
-  page.$('history-month').children[19].click();
+  assert.match(page.$('calendar-note').textContent, /couldn’t be loaded/);
+  page.$('calendar-grid').children[19].click();
   assert.deepEqual(page.played, ['2026-12-21', ARCHIVE_DAY]);
 
   page.server.online = true;
   await openArchive(page);
   assert.equal(looks(page, 22), 'beaten hintless on-time starred');
-  assert.match(page.$('history-note').textContent, /^Pick a day/);
+  assert.match(page.$('calendar-note').textContent, /^Pick a day/);
 });

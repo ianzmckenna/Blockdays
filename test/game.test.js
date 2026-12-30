@@ -49,7 +49,7 @@ test('the opening screen and the header only have the year for today’s puzzle'
   const texts = () => ['splash-date', 'date'].map((id) => game.$(id).textContent);
   const pick = (day) => {
     game.$('splash-archive').click();
-    game.$('history-month').children[day - 1].click();
+    game.$('calendar-grid').children[day - 1].click();
   };
   assert.deepEqual(texts(), ['December 22, 2026', 'December 22, 2026']);
   pick(20);
@@ -85,7 +85,7 @@ test('an unfinished puzzle stays open on the way to the opening screen and back,
   const game = openGame({ clock: { now: at(22, 8) } });
   const pick = (day) => {
     game.$('splash-archive').click();
-    game.$('history-month').children[day - 1].click();
+    game.$('calendar-grid').children[day - 1].click();
   };
   game.$('play').click();
   game.wait(10);
@@ -254,7 +254,7 @@ test('the row keeps its order until the game is reset or another date is opened'
   const usual = [0, 1, 2, 3, 4, 5, 6, 7];
   const pick = (day) => {
     game.$('splash-archive').click();
-    game.$('history-month').children[day - 1].click();
+    game.$('calendar-grid').children[day - 1].click();
   };
   game.$('play').click();
   drag(game, 0, 4);

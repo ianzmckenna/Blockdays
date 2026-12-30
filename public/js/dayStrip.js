@@ -5,7 +5,7 @@ function createDayStrip(calendar, motion, onPick) {
   const { $, add } = Page;
   const FURTHEST = 7; // how many days a pull can go
   const SPARE = 4; // how many more there are on either side, for the strip to never run out
-  const MOST_SEEN = 3; // how many there are to see on either side: see .day-strip in style.css
+  const MOST_SEEN = 3; // how many there are to see on either side: see .day-strip-box in style.css
   const strip = $('day-strip');
 
   const days = [];
