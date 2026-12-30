@@ -214,22 +214,7 @@ function createRendering(canvas, layout, wake) {
   const { TABLE } = layout;
   const { degToRad } = THREE.MathUtils;
 
-  // To try other values, open the page with ?lights (see admin/lights.js).
-  // A surface facing straight up gets sunBrightness + skyBrightness. Those add up to exactly 1,
-  // so the tops of the pieces show their true colors. Other sides are shaded by how far they face away.
-  const LIGHTING = {
-    sunDirection: 330,
-    sunHeight: 75,
-    sunBrightness: 0.25,
-    sunColor: '#ffffff',
-    skyBrightness: 0.75, // soft light from above
-    skyColor: '#ffffff',
-    groundBrightness: 0.7, // soft light from below
-    groundColor: '#ffffff',
-    shadowSoftness: 4,
-    tableShadow: 0.14, // how dark shadows on the table are
-  };
-  const DARK_SHADOWS = 3; // how much darker those are in the dark theme, where they'd hardly show
+  const DARK_SHADOWS = 3; // how much darker shadows on the table are in the dark theme, where they'd hardly show
   const SHADOW_PIXELS = 1024; // each way, over the whole table
   const SAME_PLACE = 1e-5; // in squares; too small a change to see
   const SHADOW_REACH = 11; // how far from the middle of the table there are shadows, in squares
@@ -419,24 +404,23 @@ function createRendering(canvas, layout, wake) {
   };
   const tableShadow = { value: 0 }; // how dark it is now
 
-  let lighting;
-  let isLightOld = true; // whether the sun still has to follow `lighting`
+  let isLightOld = true; // whether everything here still has to follow Sun.lighting
   function setLighting(nextLighting) {
-    lighting = nextLighting;
-    const { sunHeight, sunBrightness, skyBrightness, groundBrightness, shadowSoftness } = lighting;
+    Sun.lighting = nextLighting;
+    const { sunHeight, sunBrightness, skyBrightness, groundBrightness, shadowSoftness } = nextLighting;
     const radius = (shadowSoftness * SHADOW_PIXELS) / 2048; // in pixels, and the same width at any number of them
     light.softness.value = radius / SHADOW_PIXELS;
     drift.z = ((radius + 2) * 2 * SHADOW_REACH) / SHADOW_PIXELS;
     // The same on the tops from any height.
-    light.sunColor.value.set(lighting.sunColor).multiplyScalar(sunBrightness / Math.sin(degToRad(sunHeight)));
-    light.skyColor.value.set(lighting.skyColor).multiplyScalar(skyBrightness);
-    light.groundColor.value.set(lighting.groundColor).multiplyScalar(groundBrightness);
+    light.sunColor.value.set(nextLighting.sunColor).multiplyScalar(sunBrightness / Math.sin(degToRad(sunHeight)));
+    light.skyColor.value.set(nextLighting.skyColor).multiplyScalar(skyBrightness);
+    light.groundColor.value.set(nextLighting.groundColor).multiplyScalar(groundBrightness);
     darkenTable();
     isLightOld = true;
     placeSun(sunYaw);
   }
   function darkenTable() {
-    tableShadow.value = Math.min(lighting.tableShadow * (1 + (DARK_SHADOWS - 1) * theme.darkness), 1);
+    tableShadow.value = Math.min(Sun.lighting.tableShadow * (1 + (DARK_SHADOWS - 1) * theme.darkness), 1);
   }
 
   // The sun goes around with the player's view, so the light and shadows keep their direction on the screen
@@ -448,9 +432,7 @@ function createRendering(canvas, layout, wake) {
     sunYaw = yaw;
     middle = layout.middle();
     isLightOld = false;
-    const around = degToRad(lighting.sunDirection) - yaw;
-    const up = degToRad(lighting.sunHeight);
-    const toSun = light.toSun.value.set(Math.sin(around) * Math.cos(up), Math.cos(around) * Math.cos(up), Math.sin(up));
+    const toSun = light.toSun.value.copy(Sun.direction(yaw));
     // Sunlight is parallel, so only its direction matters. The distance just has to clear the pieces.
     sun.position.copy(toSun).multiplyScalar(25);
     // Shadows only reach so far from where it points, so that goes around with the view too.
@@ -460,11 +442,10 @@ function createRendering(canvas, layout, wake) {
     sun.lookAt(x, y, 0);
     sun.updateMatrixWorld();
     light.sunMatrix.value.multiplyMatrices(ON_MAP, sun.projectionMatrix).multiply(sun.matrixWorldInverse);
-    drift.x = -toSun.x / toSun.z;
-    drift.y = -toSun.y / toSun.z;
+    Object.assign(drift, Sun.drift(yaw));
     isShadowOld = true;
   }
-  setLighting(LIGHTING);
+  setLighting(Sun.lighting);
   onFade(darkenTable);
 
   // A box around where a part's shadow falls at some height: its middle, and how far it reaches from there.
@@ -646,7 +627,7 @@ function createRendering(canvas, layout, wake) {
   const clear = () => renderer.clear();
 
   return {
-    scene, LIGHTING, addPart, place, addLabel, addGhosts, build, mixed, setPaint, onFade,
+    scene, addPart, place, addLabel, addGhosts, build, mixed, setPaint, onFade,
     setLighting, placeSun, fade, keepPace: pace.take, resize, draw, clear, isReady, warmUp,
   };
 }

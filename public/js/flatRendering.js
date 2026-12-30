@@ -9,8 +9,9 @@ function createFlatRendering(canvas, layout, wake) {
   const KEY_LABEL_SIZE = 0.3;
   const SHARPEST = 2; // pixels drawn per CSS pixel, each way
   const GROWTH = 0.07; // how much bigger a piece looks when it's lifted all the way
-  // Shadows, in squares. How dark they are depends on the theme.
-  const SHADOW = { drop: 0.2, blur: 0.2, light: 0.2, dark: 0.55, margin: 1, pixels: 50 };
+  // Shadows, in squares. They fall away from the sun in lighting.js, as if from `height` when a piece is lifted all the
+  // way. How dark they are depends on the theme.
+  const SHADOW = { height: 0.55, blur: 0.2, light: 0.2, dark: 0.55, margin: 1, pixels: 50 };
 
   const g = canvas.getContext('2d');
   const paints = createPaints();
@@ -111,11 +112,11 @@ function createFlatRendering(canvas, layout, wake) {
 
   let view; // from flatCamera.js
   // From here on, 1 is this many squares, right and down from the middle of a part, and turned along with it.
-  function moveTo({ elements: e }, { squaresPerUnit = 1, grown = 1, drop = 0 } = {}) {
+  function moveTo({ elements: e }, { squaresPerUnit = 1, grown = 1, right = 0, up = 0 } = {}) {
     const raised = view.rise * Math.max(e[14] - PIECE_HALF, 0);
     const zoom = view.square * size.ratio;
-    const x = size.width / 2 / view.square + e[12] - view.x;
-    const y = size.height / 2 / view.square - (e[13] + raised - view.y) + drop;
+    const x = size.width / 2 / view.square + e[12] - view.x + right;
+    const y = size.height / 2 / view.square - (e[13] + raised - view.y + up);
     const scale = zoom * squaresPerUnit * grown;
     g.setTransform(e[0] * scale, -e[1] * scale, -e[4] * scale, e[5] * scale, x * zoom, y * zoom);
   }
@@ -169,7 +170,9 @@ function createFlatRendering(canvas, layout, wake) {
     const grown = 1 + GROWTH * lifted * (1 - view.rise);
     const shadow = lifted > 0.01 && shadowOf(look);
     if (shadow) {
-      moveTo(matrix, { grown, drop: SHADOW.drop * lifted });
+      const { x, y } = Sun.drift();
+      const height = SHADOW.height * lifted;
+      moveTo(matrix, { grown, right: x * height, up: y * height });
       g.globalAlpha = lifted * (SHADOW.light + (SHADOW.dark - SHADOW.light) * paints.darkness);
       const [wide, tall] = [look.wide, look.tall].map((length) => length + 2 * SHADOW.margin);
       g.drawImage(shadow, -wide / 2, -tall / 2, wide, tall);

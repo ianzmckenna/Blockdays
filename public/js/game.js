@@ -7,7 +7,7 @@
   };
   // Reading a part throws an error if its file is missing, or if the file stopped partway because it needs one that is.
   const parts = [
-    () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createPaints, () => createRendering,
+    () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createPaints, () => Sun, () => createRendering,
     () => createCamera, () => createFlatRendering, () => createFlatCamera, () => createResetKey,
     () => createMotion, () => createCrossing, () => createScene,
     () => Settings, () => Dates, () => Store, () => Account,

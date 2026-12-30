@@ -30,7 +30,7 @@ Switching themes fades the colors, over the time set by `--fade` in [public/styl
 
 ## Adjusting the light
 
-Add `?lights` to the address, on your own computer, for controls over the sun, soft light and shadows. **Zoomed out** shows where the sun is, and lets you drag it. The sun keeps its place on the player's screen, whichever way the board is turned. Changes are kept in your browser only. To make them real, press **Copy settings** and paste over `LIGHTING` in [public/js/rendering.js](public/js/rendering.js). The dark theme uses the same light, with shadows on the table made stronger by `DARK_SHADOWS`.
+Add `?lights` to the address, on your own computer, for controls over the sun, soft light and shadows. **Zoomed out** shows where the sun is, and lets you drag it. The sun keeps its place on the player's screen, whichever way the board is turned. Changes are kept in your browser only. To make them real, press **Copy settings** and paste over `LIGHTING` in [public/js/lighting.js](public/js/lighting.js). Shadows in 2D follow the sun's place too. The dark theme uses the same light, with shadows on the table made stronger by `DARK_SHADOWS`.
 
 ## Adjusting the opening screen
 
@@ -77,6 +77,7 @@ The scripts share names instead of importing them, so that the game opens from a
 - [public/js/shapes.js](public/js/shapes.js) - the 3D models from the original Blockdays: board, pieces, date tiles, and Reset Game key. They are built in code, so there are no model files.
 - [public/js/scene.js](public/js/scene.js) - puts the scene together from the files below, once for 3D and once for 2D, runs the animation, and goes between the two.
 - [public/js/layout.js](public/js/layout.js) - where everything belongs in the scene.
+- [public/js/lighting.js](public/js/lighting.js) - the sun and soft light. 2D only has shadows, which fall away from the same sun.
 - [public/js/paints.js](public/js/paints.js) - the colors of everything in the scene, in both themes, and fading between them.
 - [public/js/rendering.js](public/js/rendering.js) - for 3D: light, shadows, and drawing. It has shaders of its own, which draw everything solid in one go.
 - [public/js/camera.js](public/js/camera.js) - for 3D: the player's view, and spinning the opening screen.

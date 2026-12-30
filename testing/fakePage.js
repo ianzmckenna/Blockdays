@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const PUBLIC = path.join(__dirname, '../public');
 // The page's own scripts, in the order that it loads them, without what draws the scene.
-const IN_SCENE = ['shapes', 'layout', 'paints', 'rendering', 'camera', 'flatRendering', 'flatCamera', 'resetKey', 'motion', 'crossing', 'scene'];
+const IN_SCENE = ['shapes', 'layout', 'paints', 'lighting', 'rendering', 'camera', 'flatRendering', 'flatCamera', 'resetKey', 'motion', 'crossing', 'scene'];
 const SCRIPTS = [...fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').matchAll(/<script src="js\/(\w+)\.js"/g)]
   .map(([, name]) => name).filter((name) => !IN_SCENE.includes(name));
 const scriptsWithout = (...names) => SCRIPTS.filter((name) => !names.includes(name));
@@ -246,7 +246,7 @@ function openGame({ clock, localStorage = createStorage(), server }) {
     Date: class extends Date { constructor(...parts) { super(...(parts.length ? parts : [clock.now])); } },
     performance: { now: () => clock.now },
     setInterval: (listener) => { tick = listener; }, setTimeout() {}, clearTimeout() {},
-    THREE: {}, Shapes: {},
+    THREE: {}, Shapes: {}, Sun: {},
     createLayout() {}, createPaints() {}, createRendering() {}, createCamera() {},
     createFlatRendering() {}, createFlatCamera() {}, createResetKey() {}, createMotion() {}, createCrossing() {},
     createScene: () => new Proxy({}, { get: (its, name) => its[name] ?? (() => 0) }),

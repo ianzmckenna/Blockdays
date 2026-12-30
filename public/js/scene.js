@@ -157,7 +157,7 @@ function createPicture(canvas, isFlat, onFrame) {
     studio: {
       scene: rendering.scene,
       camera: view.camera,
-      LIGHTING: rendering.LIGHTING,
+      LIGHTING,
       setLighting(lighting) {
         rendering.setLighting(lighting);
         wake();

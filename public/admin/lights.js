@@ -1,5 +1,5 @@
 // Controls for the light, opened with ?lights on your own computer. Nothing here is deployed.
-// Changes stay in this browser until they're pasted over LIGHTING in js/rendering.js.
+// Changes stay in this browser until they're pasted over LIGHTING in js/lighting.js.
 function LightingAdmin({ scene, camera, LIGHTING, setLighting, setOverview }) {
   const SUN_DISTANCE = 13; // where the sun is drawn; only its direction affects the light
   const TABLE = -0.19;
