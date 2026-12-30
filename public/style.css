@@ -203,7 +203,7 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 }
 .icon:disabled { color: var(--tool-off-line); pointer-events: none; } /* fainter than a .tool: there's no outline to go by */
 .icon svg { display: block; width: 24px; height: 24px; }
-.icon svg, .tool svg, kbd svg {
+.icon svg, .tool svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 2.8;
@@ -622,13 +622,12 @@ kbd {
   background: var(--soft);
   font: 13px/1 var(--label);
 }
-kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 .shortcuts {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px 12px;
+  gap: 16px 8px;
   margin-top: 20px;
   padding-top: 20px;
   border-top: 1px solid var(--line);
@@ -637,8 +636,8 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
   text-align: center;
 }
 .shortcuts .keys { margin-bottom: 8px; }
-.shortcuts .keys:has(+ .keys) { margin-bottom: 3px; } /* the up arrow, over the others */
-.shortcuts :nth-child(even) > .keys > kbd { padding: 0 9px; } /* Space and Enter */
+.shortcuts .keys:has(+ .keys) { margin-bottom: 3px; } /* W, over the others */
+.shortcuts :nth-child(2) > .keys > kbd { padding: 0 9px; } /* Space */
 @media (max-width: 440px) {
   .shortcuts { justify-content: space-evenly; } /* on two rows */
   .turns { --tool: min(48px, 11vw); gap: 8px; }

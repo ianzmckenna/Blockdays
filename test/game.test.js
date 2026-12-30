@@ -206,7 +206,7 @@ test('a piece picked from the row trades places with the one on the stage', () =
   assert.deepEqual(waitingIn(game), [1, 2, 3, 0, 5, 4, 7]);
   moves.pick(6); // It's there already.
   assert.deepEqual(waitingIn(game), [1, 2, 3, 0, 5, 4, 7]);
-  // The arrow keys go along the row, and leave its order alone.
+  // X and C go along the row, and leave its order alone.
   const { row } = state.game;
   for (const next of [1, 2, 3, 0, 5, 4, 7, 6]) {
     moves.pickBeside(1);
@@ -264,7 +264,7 @@ test('the row keeps its order until the game is reset or another date is opened'
   game.$('play').click();
   assert.deepEqual([...game.state.game.row], changed);
   assert.equal(game.state.selected, 4);
-  game.moves.pickBeside(1); // The arrow keys go by it too.
+  game.moves.pickBeside(1); // X and C go by it too.
   assert.equal(game.state.selected, 1);
   game.moves.resetGame();
   assert.deepEqual([...game.state.game.row], usual);
@@ -277,6 +277,57 @@ test('the row keeps its order until the game is reset or another date is opened'
   game.place(8);
   game.moves.resetGame();
   assert.deepEqual([...game.state.game.row], usual);
+});
+
+// --- Undo -------------------------------------------------------------------------------
+
+test('undo takes pieces off from the newest to the oldest, onto the stage', () => {
+  const { $, state, moves, place } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  moves.undo(); // Nothing's on the board yet.
+  assert.equal(state.selected, 0);
+  place(3);
+  assert.equal(state.selected, 3);
+  for (const piece of [2, 1, 0]) {
+    moves.undo();
+    assert.equal(state.selected, piece);
+    assert.equal(state.game.pieces[piece].at, null);
+    assert.equal(state.game.order.length, piece);
+  }
+  moves.undo();
+  assert.equal(state.selected, 0);
+});
+
+test('a piece taken off from the middle leaves the others in order to undo', () => {
+  const { $, state, moves, place } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  place(4);
+  moves.pick(1); // It's on the board, so it hovers there, and goes back first.
+  moves.undo();
+  assert.equal(state.selected, 1);
+  assert.deepEqual([...state.game.order], [0, 2, 3]);
+  moves.undo();
+  assert.deepEqual([...state.game.order], [0, 2]);
+});
+
+test('lifting and placing with the keyboard makes a piece the newest', () => {
+  const { $, state, moves, place } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  place(3);
+  moves.pick(0);
+  moves.liftOrPlace(); // It's already hovering, right where it was.
+  assert.deepEqual([...state.game.order], [1, 2, 0]);
+  assert.equal(state.selected, 3);
+  moves.undo();
+  moves.liftOrPlace(); // up, over its last place
+  assert.equal(state.carried.piece, 0);
+  assert.deepEqual([...state.game.order], [1, 2]);
+  moves.undo(); // only sends it back
+  assert.equal(state.carried, null);
+  assert.deepEqual([...state.game.order], [1, 2]);
+  moves.liftOrPlace();
+  moves.liftOrPlace();
+  assert.deepEqual([...state.game.order], [1, 2, 0]);
 });
 
 // --- Accounts ---------------------------------------------------------------------------
