@@ -18,7 +18,7 @@ function moveSpring(spring, stiffness, damping, dt) {
 
 function createMotion(layout, rendering, view, wake) {
   const { PIECES, squares } = Puzzle;
-  const { PIECE_HALF, TABLE, BOARD, Y_AXIS, Z_AXIS, introHeight, rotationFor, placesFor } = layout;
+  const { PIECE_HALF, TABLE, BOARD, Y_AXIS, Z_AXIS, rotationFor, placesFor } = layout;
 
   // Feel.
   const SPRING = 260;
@@ -47,7 +47,9 @@ function createMotion(layout, rendering, view, wake) {
       // Whether it stays where it is for the player while the board turns, rather than turning along. If so, its
       // position, velocity and target are as the player sees them. That's the same once the board is upright.
       isApart: false,
-      facing: { value: 0, velocity: 0, target: 0 }, // how far from upright a change of that left it
+      // How far from upright it is: what a change of that left, or what it turns by itself on the 2D opening screen.
+      facing: { value: 0, velocity: 0, target: 0 },
+      home: null, // its place from layout.js, which it bobs around on the opening screen
       lift: 0, // clear of the board, while turning
       shake: { value: 0, velocity: 0, target: 0 },
       scale: 1, targetScale: 1, wait: 0, turning: [], held: false, spot: null, joining: false,
@@ -115,8 +117,11 @@ function createMotion(layout, rendering, view, wake) {
       const { spot, x, y, z, scale } = places[i];
       actor.joining = spot === 'row' && (actor.spot !== 'row' || actor.joining);
       actor.held = i === held;
+      actor.home = places[i];
       actor.spot = spot;
-      actor.target.set(x, y, spot === 'intro' ? bobbedHeight(i) : z);
+      actor.target.set(x, y, z);
+      actor.facing.target = 0;
+      if (spot === 'intro') bob(i, places[i]);
       actor.targetScale = scale;
       actor.isStill = false;
       if (Settings.calm) {
@@ -199,7 +204,7 @@ function createMotion(layout, rendering, view, wake) {
       actor.scale = actor.targetScale;
       actor.turning = [];
       actor.quaternion.copy(rotationFor(actor.orientation));
-      Object.assign(actor.facing, { value: 0, velocity: 0 });
+      Object.assign(actor.facing, { value: actor.facing.target, velocity: 0 });
       actor.wait = 0; // It's only drawn there once it isn't waiting.
       actor.isStill = false;
     }
@@ -427,7 +432,20 @@ function createMotion(layout, rendering, view, wake) {
   // Moves everything here forward in time. Returns whether any of it is still moving.
   // Bobbing goes by `lively`, its own seconds. Calm stops it partway, so the pieces stay at different heights.
   let bobbed = 0; // how far through it the pieces are, in radians
-  const bobbedHeight = (i) => introHeight(i) + Math.sin(bobbed + BOB_ORDER[i] * (Math.PI / 4)) * layout.intro.bobHeight;
+  // Aims a piece at where it is in its bobbing now, given its place. In 2D, the highest piece is drawn over the others,
+  // so they bob up the screen instead of changing height, or they'd keep trading places. They turn a little there too.
+  function bob(i, { y, z }) {
+    const { target, facing } = pieces[i];
+    const { bobHeight, turnAngle } = layout.intro;
+    const phase = bobbed + BOB_ORDER[i] * (Math.PI / 4);
+    const up = Math.sin(phase) * bobHeight;
+    if (!layout.isFlat) {
+      target.z = z + up;
+      return;
+    }
+    target.y = y + up;
+    facing.target = Math.cos(phase) * THREE.MathUtils.degToRad(turnAngle);
+  }
   let lastYaw = 0; // which way the player looked from in the last frame
   function move(dt, lively) {
     let moving = false;
@@ -437,7 +455,7 @@ function createMotion(layout, rendering, view, wake) {
     lastYaw = view.yaw;
     pieces.forEach((actor, i) => {
       if (isBobbing) {
-        actor.target.z = bobbedHeight(i);
+        bob(i, actor.home);
         actor.isStill = false;
       }
       if (hasTurned && actor.isStill && actor.isApart) draw(actor); // so it doesn't turn along

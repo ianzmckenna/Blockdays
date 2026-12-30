@@ -28,8 +28,11 @@ function createLayout(isFlat = false) {
     swaySeconds: 18, // there and back
   };
   // The same in 2D, for as much of it as there is. The pieces are above the board on the screen, where they lie as far
-  // apart as their heights. A square of height is a square up.
-  const FLAT_INTRO = { pieceHeight: 7.6, pieceStep: 0, pieceSpread: 1.14, bobHeight: 0.3, bobSeconds: 10 };
+  // apart as their heights. A square of height is a square up. Instead of the board swaying, each piece turns a little.
+  const FLAT_INTRO = {
+    pieceHeight: 7.6, pieceStep: 0, pieceSpread: 1.14, bobHeight: 0.3, bobSeconds: 10,
+    turnAngle: 5, // degrees each piece turns to either side while it bobs
+  };
   // Off the board, the selected piece lies on the stage at full size, with room for four squares either way.
   // The other pieces wait in a row under it, small enough to fit whichever way they're turned.
   const ROW = { scale: 0.28, spacing: 1.16 };
@@ -70,8 +73,10 @@ function createLayout(isFlat = false) {
   function introArea() {
     const reach = 3.5 * intro.pieceSpread; // to the edges of the outer pieces
     if (isFlat) {
-      const right = Math.max(BOARD.right, reach + 0.1);
-      const top = reach + intro.pieceHeight - PIECE_HALF + intro.bobHeight;
+      // How far turning takes the end of a long piece.
+      const turned = 2 * Math.sin(THREE.MathUtils.degToRad(intro.turnAngle));
+      const right = Math.max(BOARD.right, reach + turned);
+      const top = reach + intro.pieceHeight - PIECE_HALF + intro.bobHeight + turned;
       return { left: -right, right, bottom: BOARD.bottom, top };
     }
     return {
@@ -110,7 +115,7 @@ function createLayout(isFlat = false) {
   }
 
   return {
-    PIECE_HALF, TABLE, HELD_Z, BOARD, INTRO, KEY, Z_AXIS, Y_AXIS,
+    isFlat, PIECE_HALF, TABLE, HELD_Z, BOARD, INTRO, KEY, Z_AXIS, Y_AXIS,
     arrange, toolsAt, resultsAt, playArea, solvedArea, introArea, middle, introHeight, rotationFor, placesFor,
     get intro() { return intro; },
     setIntro: (values) => { intro = values; },

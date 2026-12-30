@@ -183,8 +183,8 @@ function createFlatRendering(canvas, layout, wake) {
       moveTo(ghost.matrix);
       drawLook(looks.get(ghost.is), ghostOpacity);
     }
-    // The highest one comes last, over the others.
-    const height = ({ matrix }) => matrix.elements[14];
+    // The highest one comes last, over the others. At about the same height, they stay in the order they were added.
+    const height = ({ matrix }) => Math.round(matrix.elements[14] * 100);
     for (const part of [...parts].sort((a, b) => height(a) - height(b))) drawPart(part);
   }
 
