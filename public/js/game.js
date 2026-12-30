@@ -41,7 +41,9 @@
     key: '', // the date being played, such as '2026-12-22'
     month: 0, // from 0 to 11
     day: 1,
-    game: null, // { pieces: [{ o, at }], order, elapsed, hints, done, first }, as saved in Store once it's solved
+    // { pieces: [{ o, at }], row, order, elapsed, hints, done, first }, as saved in Store once it's solved. `row` has
+    // every piece in the order they line up in while waiting, including the ones that aren't there now.
+    game: null,
     playing: false, // or on the opening screen
     selected: -1,
     drag: null, // a piece being dragged with a pointer: see input.js

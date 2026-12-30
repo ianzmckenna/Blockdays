@@ -6,6 +6,8 @@ function createMoves(state, view, timer, onSolved) {
   const { PIECES, turnRight, turnLeft, flipSideways, flipOver } = Puzzle;
   const { $ } = Page;
 
+  const SLIP = 0.6; // squares the pointer can move from where it went down without leaving that spot in the row
+
   let pivot = null; // what a piece on the board is being turned around: { piece, at, spot }, spot being where it is now
   let lastSpots = []; // where each piece last was on the board, to hold it there again
 
@@ -32,7 +34,8 @@ function createMoves(state, view, timer, onSolved) {
   // --- Drawing the state --------------------------------------------------------------
   function show(options = {}) {
     const held = heldPiece();
-    view.sync(state.game.pieces, { held: held?.piece ?? -1, heldAt: held?.at, selected: state.selected, ...options });
+    const { pieces, row } = state.game;
+    view.sync(pieces, { row, held: held?.piece ?? -1, heldAt: held?.at, selected: state.selected, ...options });
     const nothing = state.game.done || activePiece() < 0;
     for (const id of Object.keys(TURNS)) $(id).disabled = nothing;
     document.body.classList.toggle('done', state.game.done);
@@ -54,8 +57,8 @@ function createMoves(state, view, timer, onSolved) {
   // There's always a piece out of the row to play next. When it's placed, or a piece on the board
   // is let go of, the first one in the row takes over.
   function selectNext() {
-    const { pieces } = state.game;
-    if (state.selected < 0 || pieces[state.selected].at) state.selected = pieces.findIndex((p) => !p.at);
+    const { pieces, row } = state.game;
+    if (state.selected < 0 || pieces[state.selected].at) state.selected = row.find((i) => !pieces[i].at) ?? -1;
   }
 
   function takeOff(piece) {
@@ -81,7 +84,7 @@ function createMoves(state, view, timer, onSolved) {
 
   // Goes to the next piece that isn't on the board, in the order they're lined up, and around at the ends.
   function pickBeside(by) {
-    const waiting = state.game.pieces.flatMap((p, i) => (p.at ? [] : [i]));
+    const waiting = state.game.row.filter((i) => !state.game.pieces[i].at);
     const { length } = waiting;
     if (length > 1) pick(waiting[(waiting.indexOf(state.selected) + by + length) % length]);
   }
@@ -112,14 +115,28 @@ function createMoves(state, view, timer, onSolved) {
     return true;
   }
 
-  // Brings the dragged piece to where the pointer is.
+  // Brings the dragged piece to where the pointer is, and looks for what it would land on there.
   function moveDrag() {
     const p = view.pointAt(state.drag.x, state.drag.y);
     if (!p) return;
+    // A finger that slips while tapping a piece in the row still picks it, rather than trading it with its neighbor.
+    const start = view.pointAt(state.drag.startX, state.drag.startY);
+    state.drag.strayed ||= Math.hypot(p.x - start.x, p.y - start.y) > SLIP;
+    state.drag.over = state.drag.strayed ? view.rowPieceAt(state.drag.x, state.drag.y) : -1;
     state.drag.at = { x: p.x + state.drag.grip.x, y: p.y + state.drag.grip.y };
     const { o } = state.game.pieces[state.drag.piece];
     state.drag.spot = Rules.closestFit(state, state.drag.piece, o, view.dropPoint(state.drag.at));
     view.showGhost(state.drag.piece, o, state.drag.spot);
+  }
+
+  // Puts a dragged piece in the row, in the place of the one it was let go of on. That one goes to where the dragged
+  // piece came from, on the stage or in the row, or to the stage if it came from the board. If it was let go of where
+  // it was in the row, `other` is the piece itself, and it just goes back. The last parameter is `drag.before`.
+  function putInRow(piece, other, { at, selected }) {
+    const trade = { [piece]: other, [other]: piece };
+    state.game.row = state.game.row.map((i) => trade[i] ?? i);
+    if (at || selected === piece) state.selected = other;
+    show();
   }
 
   // --- Holding a piece over the board, without a pointer ------------------------------------
@@ -239,6 +256,7 @@ function createMoves(state, view, timer, onSolved) {
     state.game = game;
     // Older solves were saved with pieces in any orientation.
     game.pieces.forEach((p, i) => { p.o = Puzzle.firstLike(i, p.o); });
+    game.row ??= Rules.blank().row; // They were saved without this too.
     known = savedCopy();
     state.selected = -1;
     selectNext();
@@ -265,14 +283,16 @@ function createMoves(state, view, timer, onSolved) {
     view.shake({ pieces: [blame], tiles: [] });
   }
 
-  // Sends every piece home the way it started. The clock and hint count carry on,
+  // Sends every piece home the way it started, with the row in its usual order. The clock and hint count carry on,
   // unless the puzzle was solved, in which case this is a new attempt.
   function resetGame() {
     if (!state.playing || state.drag) return;
     dropCarried();
     lastSpots = [];
-    const { pieces, order } = Rules.blank();
-    state.game = state.game.done ? { ...Rules.blank(), first: state.game.first } : { ...state.game, pieces, order };
+    const { pieces, row, order } = Rules.blank();
+    state.game = state.game.done
+      ? { ...Rules.blank(), first: state.game.first }
+      : { ...state.game, pieces, row, order };
     state.selected = -1;
     selectNext();
     frameBoard();
@@ -312,6 +332,6 @@ function createMoves(state, view, timer, onSolved) {
 
   return {
     TURNS, isBehind, show, frameBoard, selectNext, put, pick, pickBeside, shakeBlockers, lift, undoLift, moveDrag,
-    dropCarried, carry, overBoard, backToStage, place, toggleHover, reorient, begin, hint, resetGame,
+    putInRow, dropCarried, carry, overBoard, backToStage, place, toggleHover, reorient, begin, hint, resetGame,
   };
 }

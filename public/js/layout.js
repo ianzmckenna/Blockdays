@@ -84,10 +84,10 @@ function createLayout() {
   // - held: carried by the player, at `heldAt`
   // - board: on its squares, or floating above them while it's selected
   // - stage: off the board at full size, ready to play
-  // - row: waiting under the stage, lined up in the order they're numbered
-  function placesFor(pieceStates, { mode, held, heldAt, selected }) {
+  // - row: waiting under the stage, lined up in the order they have in `row`
+  function placesFor(pieceStates, { mode, row, held, heldAt, selected }) {
     const waits = (i) => mode !== 'intro' && !pieceStates[i].at && i !== held && i !== selected;
-    const waiting = PIECES.map((_, i) => i).filter(waits);
+    const waiting = row.filter(waits);
     return pieceStates.map(({ at }, i) => {
       if (waits(i)) {
         const x = side.x + (waiting.indexOf(i) - (waiting.length - 1) / 2) * ROW.spacing;

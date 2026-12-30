@@ -91,7 +91,7 @@ Up to 700px wide, the header is tighter, with the date under the name. The code 
 | --- | --- | --- | --- |
 | **Selected** | The piece that the tools are for. | `state.selected` | `activePiece`, `pick`, "the one taking its place" |
 | **Stage** | Where the selected piece lies at full size, off the board. | spot `'stage'` | "ready to play" |
-| **Row** | The small pieces waiting under the stage. | `ROW`, spot `'row'` | `waiting`, `line`, "lined up" |
+| **Row** | The small pieces waiting under the stage. A piece dragged onto one of them trades places with it. | `ROW`, spot `'row'`, `game.row` (their order), `putInRow` | `waiting`, `line`, "lined up" |
 | **Held** | Over the board but not placed, by either of the next two. | spot `'held'`, `heldAt` | `overBoard`, `HELD_Z`, "hovering", "floats" |
 | **Dragged** | Held with a mouse or finger. | `state.drag`, `body.dragging` | `lifted`, `lift` |
 | **Carried** | Held with the keyboard. | `state.carried`, `carry` | `toggleHover`, "Lift" (in the help) |

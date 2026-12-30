@@ -150,6 +150,98 @@ test('turning a piece shows the way it goes, even once it looks the same again',
   assert.deepEqual(shown, [right, right, flip, { ...flip, angle: -Math.PI }]);
 });
 
+// --- The row ----------------------------------------------------------------------------
+
+// Drags a piece from one place to another. `over` is what it's let go of on in the row, or -1.
+function drag({ state, moves, view }, piece, over) {
+  view.pointAt = (x, y) => ({ x, y });
+  view.dropPoint = (point) => point;
+  view.rowPieceAt = () => over;
+  state.drag = { piece, startX: 0, startY: -9, x: 3, y: -9, grip: { x: 0, y: 0 }, lifted: false, spot: null, over: -1 };
+  moves.lift();
+  moves.moveDrag();
+  const { over: found, before } = state.drag;
+  state.drag = null;
+  if (found >= 0) moves.putInRow(piece, found, before);
+}
+const waitingIn = ({ state: { game, selected } }) => [...game.row].filter((i) => !game.pieces[i].at && i !== selected);
+
+test('a piece dragged onto one in the row trades places with it', () => {
+  const game = openGame({ clock: { now: at(22, 8) } });
+  game.$('play').click();
+  assert.equal(game.state.selected, 0);
+  assert.deepEqual(waitingIn(game), [1, 2, 3, 4, 5, 6, 7]);
+  drag(game, 0, 4); // from the stage
+  assert.equal(game.state.selected, 4);
+  assert.deepEqual(waitingIn(game), [1, 2, 3, 0, 5, 6, 7]);
+  drag(game, 1, 6); // within the row
+  assert.equal(game.state.selected, 4);
+  assert.deepEqual(waitingIn(game), [6, 2, 3, 0, 5, 1, 7]);
+  drag(game, 2, 2); // back where it was
+  assert.equal(game.state.selected, 4);
+  assert.deepEqual(waitingIn(game), [6, 2, 3, 0, 5, 1, 7]);
+});
+
+test('a piece dragged from the board onto one in the row takes its place, and that one is next', () => {
+  const game = openGame({ clock: { now: at(22, 8) } });
+  game.$('play').click();
+  game.place(2);
+  assert.equal(game.state.selected, 2);
+  drag(game, 0, 5);
+  assert.equal(game.state.game.pieces[0].at, null);
+  assert.deepEqual([...game.state.game.order], [1]);
+  assert.equal(game.state.selected, 5);
+  assert.deepEqual(waitingIn(game), [2, 3, 4, 0, 6, 7]);
+});
+
+test('a finger that slips on a piece in the row doesn’t trade it with its neighbor', () => {
+  const { $, state, moves, view } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  view.pointAt = (x, y) => ({ x, y });
+  view.dropPoint = (point) => point;
+  view.rowPieceAt = () => 4;
+  state.drag = { piece: 3, startX: 0, startY: -9, x: 0.4, y: -9, grip: { x: 0, y: 0 }, over: -1 };
+  moves.lift();
+  moves.moveDrag();
+  assert.equal(state.drag.over, -1);
+  state.drag.x = 1;
+  moves.moveDrag();
+  assert.equal(state.drag.over, 4);
+  state.drag.x = 0.4; // It counts on the way back too.
+  moves.moveDrag();
+  assert.equal(state.drag.over, 4);
+});
+
+test('the row keeps its order until the game is reset or another date is opened', () => {
+  const game = openGame({ clock: { now: at(22, 8) } });
+  const usual = [0, 1, 2, 3, 4, 5, 6, 7];
+  const pick = (day) => {
+    game.$('splash-archive').click();
+    game.$('history-month').children[day - 1].click();
+  };
+  game.$('play').click();
+  drag(game, 0, 4);
+  const changed = [4, 1, 2, 3, 0, 5, 6, 7];
+  assert.deepEqual([...game.state.game.row], changed);
+  game.$('go-back').click();
+  game.$('play').click();
+  assert.deepEqual([...game.state.game.row], changed);
+  assert.equal(game.state.selected, 4);
+  game.moves.pickBeside(1); // The arrow keys go by it too.
+  assert.equal(game.state.selected, 1);
+  game.moves.resetGame();
+  assert.deepEqual([...game.state.game.row], usual);
+  assert.equal(game.state.selected, 0);
+  drag(game, 0, 4);
+  pick(20);
+  assert.deepEqual([...game.state.game.row], usual);
+  // Solving it and starting over does the same.
+  drag(game, 0, 4);
+  game.place(8);
+  game.moves.resetGame();
+  assert.deepEqual([...game.state.game.row], usual);
+});
+
 // --- Accounts ---------------------------------------------------------------------------
 
 async function openWithAccounts() {
