@@ -13,6 +13,7 @@ function createDayStrip(calendar, motion, onPick) {
     const button = add(strip, 'button');
     add(button, 'span');
     button.style.setProperty('--away', away);
+    button.style.setProperty('--steps', Math.max(0, away + MOST_SEEN)); // how far along it is in the wave
     button.tabIndex = -1; // The arrows are for the keyboard.
     button.ariaHidden = Math.abs(away) > MOST_SEEN;
     button.ariaCurrent = away ? 'false' : 'date';
@@ -21,11 +22,16 @@ function createDayStrip(calendar, motion, onPick) {
   }
 
   function draw(picked) {
-    for (const { button, away } of days) {
-      button.dataset.day = Dates.near(picked, away);
-      button.children[0].textContent = Dates.monthAndDay(button.dataset.day).day;
-    }
-    calendar.drawDays(days.map(({ button }) => button));
+    // The ones to see that were blank, and may have loaded by now.
+    const blank = days.filter(({ button, away }) => (
+      Math.abs(away) <= MOST_SEEN && button.classList.contains('loading') && button.dataset.day === Dates.near(picked, away)));
+    motion.turnLoaded(blank.map(({ button }) => button), () => {
+      for (const { button, away } of days) {
+        button.dataset.day = Dates.near(picked, away);
+        button.children[0].textContent = Dates.monthAndDay(button.dataset.day).day;
+      }
+      calendar.drawDays(days.map(({ button }) => button));
+    });
   }
 
   // --- Pulling it along ---------------------------------------------------------------------
