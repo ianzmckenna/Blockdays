@@ -3,8 +3,6 @@
 function createFlatCamera(canvas, layout, rendering, wake) {
   const { PIECE_HALF, HELD_Z } = layout;
 
-  const CAMERA_SPEED = 5.5;
-  const CENTER_MS = 850; // how long the board takes to visibly come to rest once it's solved
   const PARTS = ['x', 'y', 'square', 'rise'];
 
   // What's in the middle of the screen, and how many pixels a square is. `rise` is how far up the screen things are for
@@ -53,7 +51,7 @@ function createFlatCamera(canvas, layout, rendering, wake) {
       moves++;
     }
     wake();
-    return instant ? 0 : CENTER_MS;
+    return instant ? 0 : GLIDE.restMs;
   }
 
   // Sways the board on the opening screen, and brings it back upright after that. Returns whether it's still on its way
@@ -70,7 +68,7 @@ function createFlatCamera(canvas, layout, rendering, wake) {
 
   // Moves forward in time. Returns whether it's still moving. The swaying goes by `lively`, its own seconds.
   function move(dt, lively) {
-    const blend = 1 - Math.exp(-CAMERA_SPEED * dt);
+    const blend = GLIDE.share(dt);
     let moving = sway(blend, lively);
     for (const part of PARTS) {
       const gap = goal[part] - view[part];

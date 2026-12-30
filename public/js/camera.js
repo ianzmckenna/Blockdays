@@ -1,10 +1,17 @@
 // The player's view: framing the board, moving between screens, and spinning the opening screen.
 // It also converts between places on the page and in the scene.
+
+// How the view glides from one screen to the next, both here and in flatCamera.js.
+const GLIDE = {
+  // How much of the way that's left it goes in this many seconds, from 0 to 1.
+  share: (dt) => 1 - Math.exp(-5.5 * dt),
+  restMs: 850, // how long it takes to visibly come to rest once the board is solved; a faster glide needs less
+};
+
 function createCamera(canvas, layout, rendering, wake) {
   const { PIECE_HALF, TABLE, HELD_Z, Z_AXIS } = layout;
   const { degToRad } = THREE.MathUtils;
 
-  const CAMERA_SPEED = 5.5;
   // Spinning the opening screen, in radians and seconds.
   const SPIN = {
     friction: 1.3, // how quickly a flick slows down
@@ -12,7 +19,6 @@ function createCamera(canvas, layout, rendering, wake) {
     home: 8, // how quickly it turns back upright to start playing
     radius: 4.2, // how far from the center of the board the part that follows the pointer is
   };
-  const CENTER_MS = 850; // how long the camera takes to visibly come to rest on a solved board
   const PLAY = { tilt: 0.3, fov: 24 };
   const TURN = 2 * Math.PI;
   const CLOSE_ENOUGH = 1e-9; // in squares; the camera has nothing left to gain from getting closer to its best place
@@ -169,7 +175,7 @@ function createCamera(canvas, layout, rendering, wake) {
     relayout();
     if (instant) Object.assign(view, goal);
     wake();
-    return instant ? 0 : CENTER_MS;
+    return instant ? 0 : GLIDE.restMs;
   }
 
   // --- Spinning the opening screen -------------------------------------------------
@@ -235,7 +241,7 @@ function createCamera(canvas, layout, rendering, wake) {
   function move(dt, lively) {
     Object.assign(before, view);
     let moving = !overview && moveSpin(dt);
-    const blend = 1 - Math.exp(-CAMERA_SPEED * dt);
+    const blend = GLIDE.share(dt);
     const sway = mode === 'intro' && !spun && !Settings.calm && !overview;
     const { cameraTurn, swayAngle, swaySeconds } = layout.intro;
     swayed += (lively * TURN) / swaySeconds;

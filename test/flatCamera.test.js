@@ -9,7 +9,7 @@ function createView({ width, height, isWide }) {
   const context = vm.createContext({ matchMedia: () => ({ matches: isWide }), Settings: { calm: false } });
   context.window = context; // where three.min.js puts THREE
   const run = (file) => vm.runInContext(fs.readFileSync(path.join(__dirname, '../public', file), 'utf8'), context);
-  ['vendor/three.min.js', 'js/puzzle.js', 'js/shapes.js', 'js/layout.js', 'js/flatCamera.js'].forEach(run);
+  ['vendor/three.min.js', 'js/puzzle.js', 'js/shapes.js', 'js/layout.js', 'js/camera.js', 'js/flatCamera.js'].forEach(run);
   const canvas = {
     clientWidth: width, clientHeight: height, getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
   };
