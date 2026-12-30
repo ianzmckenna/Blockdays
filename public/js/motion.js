@@ -44,9 +44,10 @@ function createMotion(layout, rendering, view, wake) {
   const ROW_REACH = 0.85; // how far from the middle of a piece in the row still counts as on it
 
   // --- Pieces and date tiles --------------------------------------------------------
-  function makeActor(shape, cells = null) {
+  // `is` is what flatRendering.js goes by.
+  function makeActor(build, is, cells = null) {
     return {
-      part: rendering.addPart(shape, { boxes: cells?.map(([x, y]) => ({ x, y, wide: 1, tall: 1 })) }),
+      part: rendering.addPart(build, { is, boxes: cells?.map(([x, y]) => ({ x, y, wide: 1, tall: 1 })) }),
       position: new THREE.Vector3(),
       velocity: new THREE.Vector3(),
       target: new THREE.Vector3(),
@@ -67,17 +68,16 @@ function createMotion(layout, rendering, view, wake) {
 
   const paintsOf = ({ name }) => ({ color: name, edge: `${name}Edge` });
   const pieces = PIECES.map((piece) => ({
-    ...makeActor(Shapes.buildPiece(piece.rows, paintsOf(piece)), piece.cells),
+    ...makeActor(() => Shapes.buildPiece(piece.rows, paintsOf(piece)), piece, piece.cells),
     orientation: { turns: 0, flipped: false },
     cells: piece.cells,
   }));
-  const blocked = Shapes.buildBlocked();
   const tiles = [0, 1].map(() => {
-    const actor = makeActor(blocked);
+    const actor = makeActor(Shapes.buildBlocked, 'date');
     actor.write = rendering.addLabel(actor.part, 'JAN', { z: PIECE_HALF + 0.002, paint: 'blockedLabel' });
     return actor;
   });
-  const footprints = PIECES.map((piece) => Shapes.buildFootprint(piece.rows, paintsOf(piece)));
+  const footprints = PIECES.map((piece) => () => Shapes.buildFootprint(piece.rows, paintsOf(piece)));
   const drawGhost = rendering.addGhosts(footprints, GHOST_OPACITY);
 
   // --- Sending pieces to their places ---------------------------------------------------
@@ -264,6 +264,15 @@ function createMotion(layout, rendering, view, wake) {
       actor.isStill = false;
     }
     wake();
+  }
+
+  // Ends the shaking and the ripple, or they'd go on once this is shown again.
+  function stopShow() {
+    for (const actor of [...pieces, ...tiles]) {
+      Object.assign(actor, { kick: 0, spin: null, isStill: false });
+      Object.assign(actor.shake, { value: 0, velocity: 0 });
+    }
+    for (const tile of tiles) tile.quaternion.identity();
   }
 
   function setDate({ month, day }) {
@@ -561,7 +570,7 @@ function createMotion(layout, rendering, view, wake) {
   }
 
   return {
-    pieces, sync, settle, setDate, showGhost, nudge, shake, celebrate, move, pieceAt, rowPieceAt,
+    pieces, sync, settle, stopShow, setDate, showGhost, nudge, shake, celebrate, move, pieceAt, rowPieceAt,
     positionOf: (i) => inScene(pieces[i], pieces[i].position.clone()),
     // Whether the pieces go slower than this, in squares a second. On the opening screen, one of them is always faster.
     get slow() { return pieces.every((actor) => actor.velocity.length() < 0.5 && !actor.turning.length); },

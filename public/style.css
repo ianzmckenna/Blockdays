@@ -41,7 +41,7 @@
 /* How many days the strip of days is to the right of where it belongs. */
 @property --pulled { syntax: '<number>'; inherits: true; initial-value: 0; }
 
-/* settings.js puts these classes on the page: dark, calm, no-timer, no-hints, and fading (between themes). */
+/* settings.js puts these classes on the page: dark, flat, calm, no-timer, no-hints, and fading (between themes). */
 :root {
   --fade: 0.4s; /* how long switching themes takes */
   --darkness: 0; /* 1 in the dark theme. rendering.js follows it, to fade along with the page. */
@@ -119,7 +119,7 @@ html, dialog { touch-action: manipulation; }
 body.dragging { touch-action: none; }
 
 /* Zooming all the way out on an iPhone shows what's around the page for a moment, and so does swiping past the edge while
-   zoomed in. That has this color, but not the shading of a dialog, so it dims by itself. #scene covers it on the page. */
+   zoomed in. That has this color, but not the shading of a dialog, so it dims by itself. #flat-scene covers it otherwise. */
 body {
   overflow: hidden;
   background: color-mix(in srgb, var(--page-dimmed) calc(100% * var(--dimmed)), var(--page));
@@ -155,6 +155,9 @@ body {
 body:has(dialog[open]:not(#hint-prompt)) .bar { --dimmed: 1; transition-timing-function: ease, ease, ease-out; }
 .recolor-bars #keys { position: fixed; }
 
+/* In 2D, it's drawn on the canvas behind this one, which is empty then, but still what the player touches. */
+/* It's behind #scene, and both are see-through where there's nothing on the table. */
+#flat-scene { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; background: var(--page); }
 #scene {
   position: fixed;
   inset: 0;
@@ -162,13 +165,12 @@ body:has(dialog[open]:not(#hint-prompt)) .bar { --dimmed: 1; transition-timing-f
   height: 100%;
   display: block;
   outline: none;
-  background: var(--page); /* It's see-through where there's nothing on the table. */
   touch-action: pinch-zoom; /* One finger is for the game. */
   user-select: none;
   -webkit-user-select: none;
 }
 #scene.tabbed:focus { box-shadow: inset 0 0 0 3px var(--focus); }
-body.intro #scene { cursor: grab; }
+:root:not(.flat) body.intro #scene { cursor: grab; } /* It can only be turned in 3D. */
 
 /* Buttons */
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -973,9 +975,9 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
   border-top: 1px solid var(--line);
 }
 /* If the choices don't fit beside the name, they wrap and fill the row. Beside it, the name takes the spare width. */
-dialog h2 + .setting { flex-wrap: wrap; }
+.setting:has(.choices) { flex-wrap: wrap; }
 .setting:has(.choices) strong { flex-grow: 9999; }
-.choices { flex-grow: 1; }
+.choices { flex-grow: 1; min-width: 204px; } /* so that they're all as wide as the theme's */
 .setting:last-child { padding-bottom: 0; }
 label.setting { cursor: pointer; }
 .setting strong { display: block; font-family: var(--label); font-size: 17px; line-height: 1.25; }
@@ -1010,18 +1012,20 @@ label.setting { cursor: pointer; }
 
 /* The choices are equally wide, so the highlight can slide from one to the next by its own width. */
 .choices {
+  --count: 3;
   --slide: 0.25s cubic-bezier(0.3, 0, 0.2, 1);
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--count), 1fr);
   border: 1px solid var(--ink);
   border-radius: 999px;
 }
+.choices.two { --count: 2; }
 .choices::before {
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
-  width: calc(100% / 3);
+  width: calc(100% / var(--count));
   border-radius: 999px;
   background: var(--ink);
   transition: transform var(--slide);

@@ -1,6 +1,7 @@
 // Where everything belongs in the 3D scene: the board, the pieces, the buttons, and the Reset Game key. The board is in
 // the middle, one square is 1 unit, and z points up. Nothing here moves; motion.js takes the pieces there.
-function createLayout() {
+// `isFlat` is for the 2D one, where only the opening screen is any different.
+function createLayout(isFlat = false) {
   const { PIECES } = Puzzle;
   const { SIZES } = Shapes;
 
@@ -26,6 +27,9 @@ function createLayout() {
     swayAngle: 30, // degrees the board sways to either side
     swaySeconds: 18, // there and back
   };
+  // The same in 2D, for as much of it as there is. The pieces are above the board on the screen, where they lie as far
+  // apart as their heights. A square of height is a square up.
+  const FLAT_INTRO = { pieceHeight: 7.6, pieceStep: 0, pieceSpread: 1.14, bobHeight: 0.3, bobSeconds: 10 };
   // Off the board, the selected piece lies on the stage at full size, with room for four squares either way.
   // The other pieces wait in a row under it, small enough to fit whichever way they're turned.
   const ROW = { scale: 0.28, spacing: 1.16 };
@@ -59,12 +63,17 @@ function createLayout() {
   // The middle of the table, from left to right.
   const middle = () => (playArea().left + BOARD.right) / 2;
 
-  let intro = INTRO;
+  let intro = isFlat ? FLAT_INTRO : INTRO;
   // How high a piece hovers on the opening screen, before it bobs.
   const introHeight = (i) => intro.pieceHeight + ((i * 3) % PIECES.length) * intro.pieceStep;
   // What has to fit on the screen there, up to the highest a piece gets.
   function introArea() {
     const reach = 3.5 * intro.pieceSpread; // to the edges of the outer pieces
+    if (isFlat) {
+      const right = Math.max(BOARD.right, reach + 0.1);
+      const top = reach + intro.pieceHeight - PIECE_HALF + intro.bobHeight;
+      return { left: -right, right, bottom: BOARD.bottom, top };
+    }
     return {
       left: -Math.max(4.4, reach),
       right: Math.max(4.4, reach),
