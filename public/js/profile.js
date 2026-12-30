@@ -77,7 +77,7 @@ function createProfile(state, dialogs, calendar, motion) {
   }
 
   // --- Profile ------------------------------------------------------------------------
-  let historyDay = ''; // the day picked in the calendar, such as '12-22'
+  let profileDay = ''; // the day picked in the calendar, such as '12-22'
   let { uid } = SavedHistory; // whose account this is from, which may be known before it's connected
   let accountState = ''; // Account.state, when that last changed
   let solutions = null; // what the account has for that day, once loaded: { number, owners, time, hints, when, look }
@@ -90,14 +90,14 @@ function createProfile(state, dialogs, calendar, motion) {
 
   const host = {
     dialog: 'profile',
-    parent: 'history',
+    parent: 'profile-content',
     needsAccount: true,
     note: 'Pick a day to see your solutions.',
     onPick: openDay,
     draw: drawProfile,
     onHistory() {
       followPlayer();
-      if (!$('profile').open || !SavedHistory.results || !SavedHistory.solutionsFor(historyDay)) return;
+      if (!$('profile').open || !SavedHistory.results || !SavedHistory.solutionsFor(profileDay)) return;
       solutionsProblem = false;
       describeDay();
     },
@@ -110,7 +110,7 @@ function createProfile(state, dialogs, calendar, motion) {
       return;
     }
     followPlayer();
-    historyDay = '';
+    profileDay = '';
     showDay(false);
     calendar.open(host, state.month);
     dialogs.open('profile');
@@ -123,7 +123,7 @@ function createProfile(state, dialogs, calendar, motion) {
     uid = SavedHistory.uid;
     solutions = null;
     solutionsProblem = false;
-    historyDay = '';
+    profileDay = '';
     signInProblem = '';
     if (SavedHistory.isThere) showDay(false); // Or else it's about to close, and shouldn't change on its way out.
   }
@@ -132,7 +132,7 @@ function createProfile(state, dialogs, calendar, motion) {
   function showDay(value) {
     motion.stop();
     $('profile').classList.toggle('on-day', value);
-    $('profile').setAttribute('aria-labelledby', value ? 'day-name' : 'profile-title');
+    $('profile').setAttribute('aria-labelledby', value ? 'day-title' : 'profile-title');
   }
 
   function openDay(dayKey) {
@@ -146,31 +146,31 @@ function createProfile(state, dialogs, calendar, motion) {
       loadDay();
       showDay(true);
       $('profile').scrollTop = 0;
-      $('day-name').focus({ preventScroll: true });
+      $('day-title').focus({ preventScroll: true });
     });
   }
-  const isOnDay = () => Boolean(historyDay) && $('profile').open && $('profile').classList.contains('on-day');
+  const isOnDay = () => Boolean(profileDay) && $('profile').open && $('profile').classList.contains('on-day');
   // To the day that's this many days later, or earlier if it's negative.
   function turnDay(by) {
     if (!isOnDay()) return; // The strip can be let go of after the profile closed, or the player signed out.
     badge.close();
     motion.turnDay(by, () => {
-      pickDay(Dates.near(historyDay, by));
-      calendar.follow(historyDay);
+      pickDay(Dates.near(profileDay, by));
+      calendar.follow(profileDay);
       // Everything that's read counts, so a day is only asked for once the player stays on it. One that isn't here yet
       // may still come in with its month before that.
       refresh = setTimeout(() => { if (isOnDay()) loadDay(); }, 500);
-      $('day-turned').textContent = $('day-name').ariaLabel; // for screen readers
+      $('day-turned').textContent = $('day-title').ariaLabel; // for screen readers
     });
   }
   function closeDay() {
     badge.close();
     motion.stop(); // The copies can't have it halfway.
-    motion.turnPage(historyDay, false, () => {
+    motion.turnPage(profileDay, false, () => {
       showDay(false);
       $('profile').scrollTop = scrolled;
-      const button = $('history-month').querySelector('.current');
-      if (historyDay !== opened) button?.scrollIntoView({ block: 'nearest' }); // It may be further up or down.
+      const button = $('calendar-grid').querySelector('.current');
+      if (profileDay !== opened) button?.scrollIntoView({ block: 'nearest' }); // It may be further up or down.
       button?.focus({ preventScroll: true });
     });
   }
@@ -178,7 +178,7 @@ function createProfile(state, dialogs, calendar, motion) {
   // The stats, without anything in them yet. They're as big as they're going to be, so nothing moves later.
   // A wave passes over them, from the corner, and on over the days. `--steps` is how far along each one is.
   function drawBlankStats() {
-    const stats = $('history-stats');
+    const stats = $('profile-stats');
     if (stats.classList.contains('loading')) return; // Drawing them again would start their wave over.
     drawFigures(stats, { solved: 0, streak: 0, longest: 0, best: null });
     [0, 3.5, 1, 4.5].forEach((steps, i) => stats.children[i].style.setProperty('--steps', steps));
@@ -190,7 +190,7 @@ function createProfile(state, dialogs, calendar, motion) {
     const today = Dates.today();
     if (counted?.results === results && counted.today === today) return;
     counted = { results, today };
-    drawFigures($('history-stats'), {
+    drawFigures($('profile-stats'), {
       solved: results.length,
       ...Store.streaks(new Set(results.map((result) => result.dateKey))),
       best: Records.bestTime(results),
@@ -200,7 +200,7 @@ function createProfile(state, dialogs, calendar, motion) {
   // The labels go beside their numbers, on two lines if they have to. If one still doesn't fit, they all go under them.
   // That can only be measured while the profile is open.
   function placeLabels() {
-    const stats = $('history-stats');
+    const stats = $('profile-stats');
     stats.classList.remove('stacked');
     const isTooWide = (card) => {
       const [box, label, number] = [card, ...card.children].map((element) => element.getBoundingClientRect());
@@ -224,11 +224,11 @@ function createProfile(state, dialogs, calendar, motion) {
     $('player-name').textContent = player?.name ?? 'Connecting…';
     $('player-status').textContent = playerStatus();
     $('sign-out').hidden = !Account.user;
-    $('history').hidden = !hasArrived && !isWaiting;
-    $('history-day').hidden = !hasArrived;
+    $('profile-content').hidden = !hasArrived && !isWaiting;
+    $('profile-day').hidden = !hasArrived;
     if (!hasArrived) showDay(false);
     if (isWaiting) drawBlankStats();
-    $('history-stats').classList.toggle('loading', isWaiting);
+    $('profile-stats').classList.toggle('loading', isWaiting);
     if (!hasArrived) return;
     drawStatsOf(results);
     drawDay();
@@ -238,7 +238,7 @@ function createProfile(state, dialogs, calendar, motion) {
   function pickDay(dayKey) {
     clearTimeout(refresh);
     for (const id of ['day-turned', 'day-news']) $(id).textContent = ''; // so that the same text is said again
-    historyDay = dayKey;
+    profileDay = dayKey;
     solutions = null;
     solutionsProblem = false;
     shown = 0;
@@ -248,9 +248,9 @@ function createProfile(state, dialogs, calendar, motion) {
 
   // Whatever is on show stays there until this is done, and if it doesn't work.
   async function loadDay() {
-    const dayKey = historyDay;
+    const dayKey = profileDay;
     const isLoaded = await SavedHistory.loadDay(dayKey);
-    if (isLoaded === null || dayKey !== historyDay || !SavedHistory.results) return;
+    if (isLoaded === null || dayKey !== profileDay || !SavedHistory.results) return;
     solutionsProblem = !SavedHistory.solutionsFor(dayKey);
     describeDay();
     calendar.draw();
@@ -259,7 +259,7 @@ function createProfile(state, dialogs, calendar, motion) {
   // Stays on the same solution, even if others were added.
   function describeDay() {
     const owners = solutions?.[shown]?.owners;
-    solutions = describe(historyDay);
+    solutions = describe(profileDay);
     shown = Math.max(0, solutions.findIndex((solution) => solution.owners === owners));
   }
 
@@ -306,19 +306,19 @@ function createProfile(state, dialogs, calendar, motion) {
 
   let drawnDay = ''; // the day that its page has now
   function drawDay() {
-    for (const button of $('history-month').children) {
-      const picked = button.dataset.day === historyDay;
+    for (const button of $('calendar-grid').children) {
+      const picked = button.dataset.day === profileDay;
       button.classList.toggle('current', picked);
       button.ariaPressed = picked;
     }
-    if (!historyDay) return;
-    const isOnShow = drawnDay === historyDay && $('profile').classList.contains('on-day');
+    if (!profileDay) return;
+    const isOnShow = drawnDay === profileDay && $('profile').classList.contains('on-day');
     if (isOnShow && motion.isPageMoving) {
       motion.oncePageStops(drawDay); // What has loaded meanwhile comes in once the page has.
       return;
     }
     const isArriving = isOnShow && solutions && $('day-about').classList.contains('loading');
-    drawnDay = historyDay;
+    drawnDay = profileDay;
     if (isArriving) motion.revealDay(fillDay);
     else fillDay();
     motion.joinWave();
@@ -327,15 +327,15 @@ function createProfile(state, dialogs, calendar, motion) {
   // Until the day's solutions have loaded, all of it is blank, with the same wave passing over it as in the profile.
   function fillDay() {
     const isLoading = !solutions;
-    strip.draw(historyDay);
-    const { month, day } = Dates.monthAndDay(historyDay);
+    strip.draw(profileDay);
+    const { month, day } = Dates.monthAndDay(profileDay);
     const total = countSolutions(month, day);
-    const results = Records.onDay(SavedHistory.results, historyDay);
-    $('day-name').textContent = MONTHS[month];
-    $('day-name').ariaLabel = `${MONTHS[month]} ${day}`; // The strip shows which day it is, but only to those who see it.
+    const results = Records.onDay(SavedHistory.results, profileDay);
+    $('day-title').textContent = MONTHS[month];
+    $('day-title').ariaLabel = `${MONTHS[month]} ${day}`; // The strip shows which day it is, but only to those who see it.
     $('day-best').textContent = bestText(results);
     $('day-found').textContent = `${solutions?.length ?? 0} of ${total}`;
-    $('day-bar').style.setProperty('--found', (solutions?.length ?? 0) / total);
+    $('day-found-bar').style.setProperty('--found', (solutions?.length ?? 0) / total);
 
     const solution = solutions?.[shown];
     const news = solutionNews(results);
@@ -352,7 +352,7 @@ function createProfile(state, dialogs, calendar, motion) {
   function bestText(results) {
     if (!solutions) return '—';
     // Some old results don't say which solution they were, but they still have a time.
-    const best = Records.bestTime([...results, ...withoutHints(SavedHistory.solutionsFor(historyDay) ?? [])]);
+    const best = Records.bestTime([...results, ...withoutHints(SavedHistory.solutionsFor(profileDay) ?? [])]);
     return best === null ? '—' : clockText(best);
   }
 
@@ -369,13 +369,13 @@ function createProfile(state, dialogs, calendar, motion) {
     const count = solutions.length;
     const dateText = when.on ? Dates.shortTextOf(when.on) : '';
     const clock = when.at && Dates.clockOf(when.at);
-    Board.draw($('day-board'), { ...Dates.monthAndDay(historyDay), placements: locate(owners) });
-    $('day-number').textContent = solutionLabel(number);
+    Board.draw($('day-board'), { ...Dates.monthAndDay(profileDay), placements: locate(owners) });
+    $('day-solution-number').textContent = solutionLabel(number);
     const badgeText = badge.draw(look);
-    $('day-time').textContent = clockText(time);
-    $('day-hints').textContent = hintText(hints).replace('no', 'No');
-    $('day-date').textContent = dateText;
-    $('day-solved').textContent = dateText && (clock ? `Solved${NBSP}@ ${clock}` : 'Solved');
+    $('day-solution-time').textContent = clockText(time);
+    $('day-solution-hints').textContent = hintText(hints).replace('no', 'No');
+    $('day-solution-date').textContent = dateText;
+    $('day-solution-solved-at').textContent = dateText && (clock ? `Solved${NBSP}@ ${clock}` : 'Solved');
     // The same for screen readers, in one go.
     tell([
       news, count > 1 && `${shown + 1} of ${count}.`, `Solution ${solutionLabel(number)},`,
@@ -383,7 +383,7 @@ function createProfile(state, dialogs, calendar, motion) {
       dateText && `Solved ${dateText}${clock ? ` at ${clock}` : ''}.`, `${badgeText}.`,
     ].filter(Boolean).join(' '));
 
-    for (const id of ['solution-back', 'solution-next']) $(id).disabled = count < 2;
+    for (const id of ['day-solution-back', 'day-solution-next']) $(id).disabled = count < 2;
     $('day-dots').replaceChildren();
     if (count > MOST_DOTS) $('day-dots').textContent = `${shown + 1} of ${count}`;
     else if (count > 1) solutions.forEach((_, i) => add($('day-dots'), 'span', i === shown ? 'current' : ''));
@@ -407,7 +407,7 @@ function createProfile(state, dialogs, calendar, motion) {
   });
   Account.onChange(() => {
     followPlayer();
-    if ($('profile').open && historyDay && Account.state !== accountState) {
+    if ($('profile').open && profileDay && Account.state !== accountState) {
       loadDay(); // The day was picked before it was connected.
     }
     accountState = Account.state;
@@ -423,8 +423,8 @@ function createProfile(state, dialogs, calendar, motion) {
   for (const id of ['login-sign-in', 'saving-sign-in']) $(id).addEventListener('click', signIn);
   $('stats-profile').addEventListener('click', open);
   $('sign-out').addEventListener('click', () => Account.signOut());
-  $('solution-back').addEventListener('click', () => turnSolution(-1));
-  $('solution-next').addEventListener('click', () => turnSolution(1));
+  $('day-solution-back').addEventListener('click', () => turnSolution(-1));
+  $('day-solution-next').addEventListener('click', () => turnSolution(1));
   $('day-previous').addEventListener('click', () => turnDay(-1));
   $('day-next').addEventListener('click', () => turnDay(1));
   listenForSwipes($('day-cards'), turnDay);

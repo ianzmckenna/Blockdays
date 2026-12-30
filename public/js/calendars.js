@@ -69,7 +69,7 @@ function createCalendar(state, motion) {
     host = nextHost;
     month = firstMonth;
     $(host.parent).append($('calendar'));
-    $('history-month').replaceChildren(); // The days start over, without anything the other dialog did to them.
+    $('calendar-grid').replaceChildren(); // The days start over, without anything the other dialog did to them.
     SavedHistory.loadResults();
     loadMonths();
     draw();
@@ -132,11 +132,11 @@ function createCalendar(state, motion) {
     const hasLooks = arrived || !host.needsAccount;
     if (!hasLooks) key.close();
     $('key-open').hidden = !hasLooks; // There's nothing to explain yet.
-    const grid = $('history-month');
+    const grid = $('calendar-grid');
     grid.classList.toggle('loading', isWaiting());
     grid.inert = isWaiting();
-    $('history-name').textContent = MONTHS[month];
-    $('history-note').textContent = noteNow();
+    $('calendar-month-name').textContent = MONTHS[month];
+    $('calendar-note').textContent = noteNow();
     drawMonth(grid, month, {
       lookOf: hasLooks ? looksNow() : () => '',
       onPick: (dayKey) => host.onPick(dayKey),
@@ -191,7 +191,7 @@ function createCalendar(state, motion) {
   function goToToday() {
     const next = monthOfToday();
     turnTo(next, (next - month + 12) % 12 <= 6 ? 1 : -1);
-    $('history-month').querySelector('.today').focus({ preventScroll: true }); // The button is gone now.
+    $('calendar-grid').querySelector('.today').focus({ preventScroll: true }); // The button is gone now.
   }
 
   SavedHistory.onChange(() => {
@@ -202,8 +202,8 @@ function createCalendar(state, motion) {
     draw();
   });
 
-  $('history-back').addEventListener('click', () => turnBy(-1));
-  $('history-next').addEventListener('click', () => turnBy(1));
+  $('calendar-back').addEventListener('click', () => turnBy(-1));
+  $('calendar-next').addEventListener('click', () => turnBy(1));
   listenForSwipes($('calendar'), (by) => {
     key.close(); // A click on an arrow does this too.
     turnBy(by);

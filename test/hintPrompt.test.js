@@ -20,7 +20,7 @@ function open({ server } = {}) {
     answer: (id) => $(`hint-prompt-${id}`).click(),
     pick: (day) => {
       $('splash-archive').click();
-      $('history-month').children[day - 1].click();
+      $('calendar-grid').children[day - 1].click();
     },
     hints: () => state.game.hints,
   };

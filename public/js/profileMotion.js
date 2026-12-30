@@ -61,7 +61,7 @@ function createProfileMotion() {
   // Parts of the day page go blank at different times. This has them all go by when the first of them did.
   function joinWave() {
     if (Settings.calm) return;
-    const waves = $('history-day').getAnimations({ subtree: true })
+    const waves = $('profile-day').getAnimations({ subtree: true })
       .filter(({ animationName }) => animationName === 'wave');
     const start = Math.min(...waves.map(({ startTime }) => startTime ?? document.timeline.currentTime));
     waves.forEach((animation) => { animation.startTime = start; });
@@ -79,7 +79,7 @@ function createProfileMotion() {
   // --- Between the profile and a day ------------------------------------------------------
   // Where a day is in the calendar, from the corner of the dialog, and a copy of it.
   function placeOf(dayKey) {
-    const button = $('history-month').querySelector(`[data-day="${dayKey}"]`);
+    const button = $('calendar-grid').querySelector(`[data-day="${dayKey}"]`);
     const { left, top, width, height } = button.getBoundingClientRect();
     const corner = $('profile').getBoundingClientRect();
     return { left: left - corner.left, top: top - corner.top, width, height, face: button.cloneNode(true) };
@@ -126,7 +126,7 @@ function createProfileMotion() {
       return;
     }
     const dialog = $('profile');
-    const pane = () => dialog.querySelector(dialog.classList.contains('on-day') ? '.history-day' : '.profile-main');
+    const pane = () => dialog.querySelector(dialog.classList.contains('on-day') ? '.profile-day' : '.profile-main');
     // As tall as it is now, since the space in a day's page depends on that.
     const copyPane = (copyOf = (element) => element.cloneNode(true)) => {
       const copy = copyOf(pane());
@@ -214,7 +214,7 @@ function createProfileMotion() {
   let flips = []; // when each day has one month make way for the next, for the latest wave, by performance.now
   let wave = null; // that wave: when it began, and `by`
   function playMonth(build) {
-    const mark = () => $('history-month').classList.toggle('turning', month.isPlaying);
+    const mark = () => $('calendar-grid').classList.toggle('turning', month.isPlaying);
     month.play((move, after) => {
       mark();
       after(mark);
@@ -298,8 +298,8 @@ function createProfileMotion() {
       change();
       return;
     }
-    const grid = $('history-month');
-    const statsNow = () => [...dialog.querySelectorAll('#history-stats > div')];
+    const grid = $('calendar-grid');
+    const statsNow = () => [...dialog.querySelectorAll('#profile-stats > div')];
     const wasBlank = grid.classList.contains('loading');
     const oldGrid = grid.cloneNode(true);
     const dayColors = wasBlank ? [...grid.children].map(colorNow) : [];
@@ -317,7 +317,7 @@ function createProfileMotion() {
       turnDays(move, oldGrid, grid, 1, (i) => ((i % 7) + Math.floor(i / 7)) * WAVE_STEP);
       raiseStats(move, statsNow(), statColors);
       if (!wasBlank) return;
-      for (const id of ['key-open', 'history-note']) move($(id), { opacity: [0, 1] }, 240, { easing: 'linear' });
+      for (const id of ['key-open', 'calendar-note']) move($(id), { opacity: [0, 1] }, 240, { easing: 'linear' });
     });
   }
 
@@ -340,8 +340,8 @@ function createProfileMotion() {
       change();
       return;
     }
-    const grid = $('history-month');
-    const name = $('history-name');
+    const grid = $('calendar-grid');
+    const name = $('calendar-month-name');
     const keyButton = $('key-open'); // It's right beside the name.
     const isFollowing = month.isPlaying; // right behind another wave
     if (isFollowing && performance.now() - wave.start < WAVE_GAP) {
@@ -417,7 +417,7 @@ function createProfileMotion() {
     page.stop();
     solution.stop();
     arrival.stop();
-    const name = $('day-name');
+    const name = $('day-title');
     const about = $('day-about');
     const boxes = [...$('day-cards').children];
     const cards = boxes.map((card) => [...card.children]);
@@ -510,7 +510,7 @@ function createProfileMotion() {
       return;
     }
     const board = $('day-board');
-    const texts = [$('day-label'), $('day-text')];
+    const texts = [$('day-solution-label'), $('day-solution-text')];
     const dots = $('day-dots');
     const isMoving = ({ o, at }, i) => {
       const old = from[i];

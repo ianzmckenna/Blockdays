@@ -22,9 +22,9 @@ function reopen({ server, storages }, { isSlow = false } = {}) {
 }
 const openElsewhere = ({ server }) => reopen({ server });
 
-const isBlank = ({ $ }) => $('history-month').classList.contains('loading');
-const solved = ({ $ }) => $('history-stats').children[0].children[1].textContent;
-const isStarred = ({ $ }, day = 22) => $('history-month').children[day - 1].classList.contains('starred');
+const isBlank = ({ $ }) => $('calendar-grid').classList.contains('loading');
+const solved = ({ $ }) => $('profile-stats').children[0].children[1].textContent;
+const isStarred = ({ $ }, day = 22) => $('calendar-grid').children[day - 1].classList.contains('starred');
 const savedIn = ({ storages }) => JSON.parse(storages.localStorage.getItem(KEY));
 const stamp = (...date) => ({ toMillis: () => new Date(...date).getTime() });
 const addResult = ({ server }, dateKey, completedAt) => server.records
@@ -48,7 +48,7 @@ test('after a refresh, the profile is there before the account can be reached', 
   assert.ok(isStarred(page));
 
   // The day it's on stays there once it's connected.
-  page.$('history-month').children[21].click();
+  page.$('calendar-grid').children[21].click();
   assert.match(page.$('day-found').textContent, /^1 of /);
   const news = page.$('day-news').textContent;
   await page.server.signIn('ann');
@@ -63,12 +63,12 @@ test('a day that was opened before the account was connected still works after',
   await before.play(1);
   const page = await reopen(before, { isSlow: true });
   page.profile.open();
-  page.$('history-month').children[21].click();
-  const first = page.$('day-number').textContent;
+  page.$('calendar-grid').children[21].click();
+  const first = page.$('day-solution-number').textContent;
   await page.server.signIn('ann');
-  assert.ok(page.$('history-month').children[21].classList.contains('current'));
-  page.$('solution-next').click();
-  assert.notEqual(page.$('day-number').textContent, first);
+  assert.ok(page.$('calendar-grid').children[21].classList.contains('current'));
+  page.$('day-solution-next').click();
+  assert.notEqual(page.$('day-solution-number').textContent, first);
 });
 
 test('a solve that was sent but couldn’t be read back is asked for again', async () => {
@@ -89,7 +89,7 @@ test('a solve that was sent but couldn’t be read back is asked for again', asy
   page.profile.open();
   await settle();
   assert.equal(savedIn(page).solutions['12-10'].length, 1);
-  assert.ok(page.$('history-month').children[9].classList.contains('beaten'));
+  assert.ok(page.$('calendar-grid').children[9].classList.contains('beaten'));
   assert.equal(page.$('player-status').textContent.includes('couldn’t'), false);
 });
 
@@ -100,7 +100,7 @@ test('a day that couldn’t be loaded says so only until its solutions are there
   await page.play(0);
   page.profile.open();
   await settle();
-  page.$('history-month').children[9].click();
+  page.$('calendar-grid').children[9].click();
   await settle();
   assert.match(page.$('day-empty').textContent, /couldn’t be loaded/);
   page.server.online = true;
@@ -222,7 +222,7 @@ test('the months on either side are there before they’re turned to', async () 
   page.profile.open();
   await settle();
   page.server.hold = new Promise(() => {});
-  page.$('history-back').click();
+  page.$('calendar-back').click();
   assert.ok(isStarred(page, 3));
 });
 
@@ -347,7 +347,7 @@ test('a tab that never connected drops a player’s history even if someone else
   const page = await reopen(before);
   before.server.firebase.initializeApp = initializeApp;
   page.profile.open();
-  page.$('history-month').children[21].click();
+  page.$('calendar-grid').children[21].click();
   await settle();
   assert.ok(page.$('profile').classList.contains('on-day'));
 
@@ -386,9 +386,9 @@ test('a month that’s asked for again doesn’t show the last problem', async (
   await page.SavedHistory.loadMonth(9);
   page.server.online = true;
   page.server.hold = new Promise(() => {});
-  page.$('history-back').click();
-  page.$('history-back').click();
-  assert.equal(page.$('history-name').textContent, 'October');
+  page.$('calendar-back').click();
+  page.$('calendar-back').click();
+  assert.equal(page.$('calendar-month-name').textContent, 'October');
   assert.ok(!page.$('player-status').textContent.includes('couldn’t'));
 });
 
@@ -431,7 +431,7 @@ for (const [name, isSlow] of [['is still connecting', true], ['can’t be reache
     assert.ok(isStarred(page, 20));
     page.profile.open();
     assert.equal(solved(page), '2');
-    page.$('history-month').children[21].click();
+    page.$('calendar-grid').children[21].click();
     assert.match(page.$('day-found').textContent, /^1 of /);
 
     // It's still there after a refresh, and isn't counted twice once it's sent.
@@ -471,7 +471,7 @@ test('a solve shows without a connection even if its month was never loaded', as
   await page.play(0, { hints: 1 });
   page.archive.open();
   assert.equal(page.SavedHistory.solutionsFor('07-04'), null);
-  assert.ok(page.$('history-month').children[3].classList.contains('beaten'));
+  assert.ok(page.$('calendar-grid').children[3].classList.contains('beaten'));
 });
 
 test('a solve that couldn’t be sent isn’t shown to the next player', async () => {
@@ -495,8 +495,8 @@ test('an unsent solve doesn’t change how a solution was first found', async ()
   page.server.online = false;
   await page.play(0);
   page.profile.open();
-  page.$('history-month').children[21].click();
+  page.$('calendar-grid').children[21].click();
   await settle();
   assert.match(page.$('day-found').textContent, /^1 of /);
-  assert.match(page.$('day-hints').textContent, /^2 hints$/);
+  assert.match(page.$('day-solution-hints').textContent, /^2 hints$/);
 });

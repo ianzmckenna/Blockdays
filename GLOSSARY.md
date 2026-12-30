@@ -19,7 +19,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Puzzle** | What there is to solve for one date. | `Puzzle` | `game`, `day` |
 | **Game** | One go at a puzzle: where the pieces are, the time and the hints. | `state.game`, `Rules.blank` | `Store.day`, `setDay`, "unfinished puzzle", "new attempt" |
 | **Date** | A day in one year, such as `2026-12-22`. | `state.key`, `dateKey` | `key`, "day" |
-| **Day** | A day in any year, such as `12-22`. | `dayKey` | `puzzleDayKey`, `historyDay`, `data-day`, "date" ("Found for this date") |
+| **Day** | A day in any year, such as `12-22`. | `dayKey` | `puzzleDayKey`, `profileDay`, `data-day`, "date" ("Found for this date") |
 | **Board** | The 3D calendar that the pieces go on. | `buildBoardGeometry` | "the calendar", "calendar board", "tray" |
 | **Square** | One of the board's 43 places: 12 months and 31 days. | `Puzzle.squares` | `cell`, `cells`, `cellLabel` |
 | **Piece** | One of the eight blocks. | `PIECES` | `actor` (a piece or a date tile that moves), `shapes` |
@@ -27,7 +27,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Solution** | An arrangement of all eight pieces that solves a day. | `listSolutions`, `solutions` | `owners`, `owner`, `board`, `found`, `discoveries`, `solutionDiscoveries`, `answer` |
 | **Solve** | One time that a player finished a puzzle. | `addSolve`, `pending` | `record`, `first`, "completion", "attempts" |
 | **Result** | The account's record of a player's first solve of a puzzle on its own day, without hints. | `dailyResults`, `Account.results` | `daily`, `wins`, "the day's result" |
-| **History** | Everything an account has saved, and the browser's copy of it. | `SavedHistory`, `#history` | "past solves", "player history" |
+| **History** | Everything an account has saved, and the browser's copy of it. | `SavedHistory` | "past solves", "player history" |
 | **Hint** | Places a piece, or points out one in the way. | `#hint`, `Rules.hint` | — |
 | **Player** | Whoever is playing, signed in or not. | `.player` | `user`, `uid` |
 
@@ -159,11 +159,11 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 | --- | --- | --- | --- |
 | **Results** | The Solved! dialog. | `#results`, `createResults` | — |
 | **Solve block** | The board picture, the solution number and its badge. | `.solve`, `#results-board`, `#results-badge` | — |
-| **Found cards** | The time with its hints, and how many solutions were found. The day page has them too, with the best time. | `.found-cards`, `#results-time`, `#results-hints` | `.stat-cards` |
-| **Solution number** | Such as #047. | `#results-number`, `solutionLabel` | `number` |
+| **Found cards** | The time with its hints, and how many solutions were found. The day page has them too, with the best time. | `.found-cards`, `#results-solution-time`, `#results-solution-hints` | `.stat-cards` |
+| **Solution number** | Such as #047. | `#results-solution-number`, `solutionLabel` | `number` |
 | **Order** | The colors of the pieces, in the order they were placed. | `#order`, `game.order` | `swatch` |
 | **Found** | How many of a day's solutions the player has found. | `#results-found`, `foundCount` | `foundFor`, "counts" |
-| **Found bar** | The yellow bar under it. | `.found-bar`, `#found-bar` | `#day-bar` (on the day page) |
+| **Found bar** | The yellow bar under it. | `.found-bar`, `#results-found-bar` | `#day-found-bar` (on the day page) |
 | **Saving** | Whether the solve reached the account, and Save with Google. | `#saving`, `drawSaving` | `status` |
 | **Countdown** | The time until the next puzzle. | `#results-countdown` | `untilTomorrow` |
 
@@ -191,43 +191,43 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | --- | --- | --- | --- |
 | **Profile main** | Everything except the day page. | `.profile-main` | "the profile", "the rest of the profile" |
 | **Player row** | The player's name, their email and Sign out. | `.player`, `#player-name`, `#player-status` | — |
-| **Stats** | The four **stat cards** at the top: Solved, Current streak, Best time and Best streak. Each label is beside its number, or they're all under them if one doesn't fit. | `#history-stats`, `.stat-cards`, `.stacked` | `drawFigures`, "the figures", "The numbers at the top of the profile" |
+| **Stats** | The four **stat cards** at the top: Solved, Current streak, Best time and Best streak. Each label is beside its number, or they're all under them if one doesn't fit. | `#profile-stats`, `.stat-cards`, `.stacked` | `drawFigures`, "the figures", "The numbers at the top of the profile" |
 
 **Calendar**, which the archive shares
 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
-| **Calendar** | The days of one month, with the pager and the key. | `#calendar`, `createCalendar` | `history-` in most of its ids |
-| **Pager** | The month's name, with an arrow on either side. | `.pager`, `#history-back`, `#history-next` | `.month-title`, `#history-name`, `turnMonth`, `turnTo` |
-| **Month** | The grid of days. | `.month`, `#history-month`, `drawMonth` | `grid` |
-| **Day**, or **day cell** | One day in the grid. | `#history-month button` | "day buttons", "the cell", "calendar page" |
+| **Calendar** | The days of one month, with the pager and the key. | `#calendar`, `createCalendar` | — |
+| **Pager** | The month's name, with an arrow on either side. | `.pager`, `#calendar-back`, `#calendar-next` | `.month-title`, `#calendar-month-name`, `turnMonth`, `turnTo` |
+| **Month** | The grid of days. | `.month`, `#calendar-grid`, `drawMonth` | `grid` |
+| **Day**, or **day cell** | One day in the grid. | `#calendar-grid button` | "day buttons", "the cell", "calendar page" |
 | **Today** | The day with its number in a circle. | `.today`, `Dates.today` | "today's circle" |
 | **Playing** | The day with a border, whose puzzle is open. | `.playing` | "the day being played" |
 | **Today button** | Goes to today's month. It's only there in other months. | `#go-today`, `goToToday` | "Go to today" |
 | **Key** | The bubble that explains today, playing and the days' looks. | `#month-key`, `createBubble` | `#month-looks`, `.mark` (today and playing), "bubble" |
 | **Key button** | The question mark that opens it. | `#key-open` | "question mark" |
-| **Note** | The line under the days. | `#history-note` | — |
+| **Note** | The line under the days. | `#calendar-note` | — |
 | **Wave** | The shimmer over the days and stats while they load, here and on the day page. | `wave`, `.loading` | `isWaiting`, "blank" |
 
 **Day page**, which opens when a day is picked
 
 | Term | What it is | In the code | Other names |
 | --- | --- | --- | --- |
-| **Day page** | Everything about the picked day. | `#history-day`, `.on-day`, `openDay` | "the day's page", "A day in the profile", `turnPage` |
-| **Picked day** | The day it's about. In the calendar, it looks like the others. | `historyDay` | `.current`, "the day that was open" |
+| **Day page** | Everything about the picked day. | `#profile-day`, `.on-day`, `openDay` | "the day's page", "A day in the profile", `turnPage` |
+| **Picked day** | The day it's about. In the calendar, it looks like the others. | `profileDay` | `.current`, "the day that was open" |
 | **Back button** | Goes back to profile main. | `#day-back` | — |
-| **Day title** | The picked day's month. Screen readers get the day too. | `#day-name` | — |
+| **Day title** | The picked day's month. Screen readers get the day too. | `#day-title` | — |
 | **Day strip** | The picked day, a bit bigger, with the days around it on either side. The outermost ones fade out. As in the calendar, the day being played has a border, and today's number is in a circle. | `#day-strip`, `createDayStrip` | "strip of days" |
 | **Day arrows** | Go to the day before or after, from right above the solution's arrows. | `#day-previous`, `#day-next`, `turnDay` | — |
 | **Pull** | Dragging the strip along, to the day that ends up in the middle. | `pullStrip`, `--pulled` | "swipe" |
 | **Day cards** | Best time, which leaves out solves with hints, and how many of the day's solutions were found, with the found bar. They're the results' found cards. | `.found-cards`, `#day-best`, `#day-found` | `.stat-cards` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
-| **Solution label** | The solution number and its badge, above the picture. | `#day-label`, `#day-number` | — |
+| **Solution label** | The solution number and its badge, above the picture. | `#day-solution-label`, `#day-solution-number` | — |
 | **Badge** | The square beside its number, and under it in the results, with the looks of a day. It's empty for a solution found with hints on another day. | `#day-badge`, `#results-badge`, `drawBadge`, `Records.lookOfSolution` | — |
 | **Badge bubble** | Says what the badge is for, once it's pressed. An empty badge has none. | `#day-bubble`, `#results-bubble`, `createBadge`, `Records.KEY_TEXTS` | "bubble" |
-| **Solution time** | How long the solution took, with its hints, under the picture. | `#day-time`, `#day-hints` | — |
-| **Solved date** | When the solution was first solved. The time is when it was saved, and it's left out if that was on a later date. | `#day-date`, `#day-solved`, `Records.whenSolved` | — |
+| **Solution time** | How long the solution took, with its hints, under the picture. | `#day-solution-time`, `#day-solution-hints` | — |
+| **Solved date** | When the solution was first solved. The time is when it was saved, and it's left out if that was on a later date. | `#day-solution-date`, `#day-solution-solved-at`, `Records.whenSolved` | — |
 | **Day outline** | The board's outer and inner walls in dots, in place of the day solution while there's none to show. "No solutions yet" is above it, and what's going on is under it. | `#day-outline`, `#day-empty` | "no solutions", "empty state" |
 | **Day blank** | Gray shapes in place of the day solution until it has loaded, with the wave passing over them. | `#day-blank` | "blank" |
 | **Dots** | Which solution is on show. | `#day-dots` | Words, such as 2 of 9, for more than `MOST_DOTS` |
@@ -283,7 +283,7 @@ Say which one you mean.
 | **Done**, **solved**, **beaten** | All mean solved: `done` for the game, `'solved'` for the screen, `beaten` for a day |
 | **First** | The first solve of a date (`first`); solution #001 (`first` in rules.js) |
 | **Hint** | The hint button; a tooltip in the admin panels (`hint`) |
-| **History** | What an account has saved; the browser's copy of that (`SavedHistory`); parts of the profile and calendar (`history-…` ids) |
+| **History** | What an account has saved; the browser's copy of that (`SavedHistory`) |
 | **Hover** | A held piece over the board; the pieces on the intro; the mouse over a button |
 | **Key** | The calendar's key; the Reset key; a date (`state.key`); a keyboard key (`#keys`, `.keys`) |
 | **Lift** | Starting to drag a piece (`lift`); holding a piece with the keyboard, in the help |
@@ -295,7 +295,7 @@ Say which one you mean.
 | **Row** | The waiting pieces; a line of the board (`ROW_LENGTHS`) |
 | **Spin** | The player turning the intro; a date tile turning in the celebration (`tile.spin`) |
 | **Stage** | Where the selected piece lies; a set of animations (`createStage` in profileMotion.js) |
-| **Stats** | The profile's cards (`#history-stats`); the statistics dialog (`#stats`) |
+| **Stats** | The profile's cards (`#profile-stats`); the statistics dialog (`#stats`) |
 | **Title** | "Blockdays" on the splash; the whole splash, in comments; the heading of a dialog; the calendar's month (`.month-title`) |
 | **Turn** | Rotating a piece; rotating or flipping one (`TURNS`, `.turns`); going to another month, day page, day or solution (`turnMonth`, `turnPage`, `turnDay`, `turnSolution`) |
 | **View** | The whole scene (`view` in game.js, moves.js and input.js); only the camera (`view` in scene.js, motion.js and resetKey.js) |

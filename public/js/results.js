@@ -23,7 +23,7 @@ function createResults(state, dialogs, profile, motion) {
     const total = Puzzle.countSolutions(state.month, state.day);
     const draw = (found) => {
       $('results-found').textContent = `${found ?? '…'} of ${total}`;
-      $('found-bar').style.setProperty('--found', (found ?? 0) / total);
+      $('results-found-bar').style.setProperty('--found', (found ?? 0) / total);
     };
     const isRetry = hasFailed;
     hasFailed = false;
@@ -50,9 +50,9 @@ function createResults(state, dialogs, profile, motion) {
     const { game } = state;
     $('results-date').textContent = Dates.textOf(state.key);
     Board.draw($('results-board'), { month: state.month, day: state.day, placements: game.pieces });
-    $('results-time').textContent = clockText(game.elapsed);
-    $('results-hints').textContent = hintText(game.hints).replace('no', 'No');
-    $('results-number').textContent = number();
+    $('results-solution-time').textContent = clockText(game.elapsed);
+    $('results-solution-hints').textContent = hintText(game.hints).replace('no', 'No');
+    $('results-solution-number').textContent = number();
     // Games from before `on` was saved only have the date of the first solve.
     const isOnTime = (game.on ?? game.first?.on) === state.key;
     badge.close();
