@@ -37,6 +37,8 @@ function createMotion(layout, rendering, view, wake) {
   // When every piece moves at once, seconds until the row makes room, and until the next selected piece steps up.
   const ALL_MOVE = { row: 0.14, stage: 0.24 };
 
+  const GHOST_OPACITY = 0.35;
+
   // --- Pieces and date tiles --------------------------------------------------------
   function makeActor(shape, cells = null) {
     return {
@@ -70,7 +72,8 @@ function createMotion(layout, rendering, view, wake) {
     actor.write = rendering.addLabel(actor.part, 'JAN', { z: PIECE_HALF + 0.002, paint: 'blockedLabel' });
     return actor;
   });
-  const drawGhost = rendering.addGhosts(PIECES.map((piece) => Shapes.buildFootprint(piece.rows, paintsOf(piece))), 0.6);
+  const footprints = PIECES.map((piece) => Shapes.buildFootprint(piece.rows, paintsOf(piece)));
+  const drawGhost = rendering.addGhosts(footprints, GHOST_OPACITY);
 
   // --- Sending pieces to their places ---------------------------------------------------
   // Each turn plays out in full on top of the ones before it, so quick presses all go the right way.
@@ -123,6 +126,7 @@ function createMotion(layout, rendering, view, wake) {
       if (spot !== 'intro') actor.trip = 0;
       else if (isOff(actor.spot)) actor.trip = Math.max(distanceLeft(actor), SHORTEST_TRIP);
       actor.spot = spot;
+      if (spot !== 'held' && spot !== 'board') showGhost(i, null, null);
       actor.targetScale = scale;
       actor.isStill = false;
       if (Settings.calm) {
@@ -236,14 +240,15 @@ function createMotion(layout, rendering, view, wake) {
     wake();
   }
 
-  // Shows where a piece would land. Hides that if `at` is null.
-  let ghost = null; // what it shows now, in words
+  // Shows where a piece would land. Hides that if `at` is null. Once the piece is let go of there, it stays until the
+  // piece has landed.
+  const ghosts = PIECES.map(() => null); // what each one shows now, in words
   const ghostMatrix = new THREE.Matrix4();
   const mirrored = new THREE.Matrix4().makeScale(-1, 1, 1); // the same as flipped over, for something flat
   function showGhost(i, o, at) {
-    const next = at && [i, o.turns, o.flipped, at.x, at.y].join();
-    if (next === ghost) return;
-    ghost = next;
+    const next = at && [o.turns, o.flipped, at.x, at.y].join();
+    if (next === ghosts[i]) return;
+    ghosts[i] = next;
     if (at) {
       ghostMatrix.makeRotationZ((-Math.PI / 2) * o.turns);
       if (o.flipped) ghostMatrix.multiply(mirrored);
@@ -453,6 +458,7 @@ function createMotion(layout, rendering, view, wake) {
       if (turned) holdBack(actor, turned);
       if (turned && actor.isStill && actor.isApart) draw(actor); // so it doesn't turn along
       if (moveOn(actor, dt)) moving = true;
+      if (actor.spot === 'board' && actor.position.equals(actor.target)) showGhost(i, null, null);
     });
     for (const tile of tiles) if (moveOn(tile, dt)) moving = true;
     return moving;

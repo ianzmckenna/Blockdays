@@ -99,12 +99,13 @@ function createInput(state, view, moves, canvas, hintPrompt) {
       moves.show();
       return;
     }
+    if (spot && !cancelled) {
+      moves.put(piece, spot);
+      return;
+    }
     view.showGhost(piece, null, null);
     if (cancelled) {
       if (moves.undoLift(piece, before)) return;
-    } else if (spot) {
-      moves.put(piece, spot);
-      return;
     } else if (at) {
       moves.shakeBlockers(piece, Rules.lineUp(piece, state.game.pieces[piece].o, view.dropPoint(at)));
     }

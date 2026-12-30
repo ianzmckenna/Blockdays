@@ -69,7 +69,6 @@ function createMoves(state, view, timer, onSolved) {
     state.game.pieces[piece].at = at;
     state.game.order.push(piece);
     selectNext();
-    view.showGhost(piece, null, null);
     if (state.game.order.length === PIECES.length) finish();
     show();
   }
@@ -247,7 +246,6 @@ function createMoves(state, view, timer, onSolved) {
     state.carried = null;
     document.body.classList.remove('dragging');
     lastSpots = [];
-    view.showGhost(0, null, null);
   }
 
   // Not during a drag, which has already looked for where its piece fits.
