@@ -86,32 +86,28 @@ function createProfileMotion() {
   }
 
   // A copy of the profile or the day's page, over the dialog, as it was at that width and when scrolled down that far.
+  // Each has a close button of its own, so that one page covers the other's.
   function addCopy(parent, pane, { width, scrolled }, height) {
     const copy = add(parent, 'div', 'profile-copy');
     copy.inert = true;
     copy.style.height = `${height}px`;
-    const inside = add(copy, 'div');
+    const inside = add(copy, 'div', 'profile-inside');
     inside.style.width = `${width}px`;
     inside.style.padding = getComputedStyle($('profile')).padding;
     inside.style.marginTop = `${-scrolled}px`;
-    inside.append(pane);
+    inside.append(pane, $('profile').querySelector('.close').cloneNode(true));
     return copy;
   }
 
   // What moves goes in a layer over what the dialog shows now, until the end.
   function addLayer(after) {
     const dialog = $('profile');
-    const closeButton = dialog.querySelector('.close');
-    // The scroll bar is gone while everything moves, and the button stays where it is once the bar is back.
-    const scrollBar = dialog.offsetWidth - dialog.clientWidth;
-    closeButton.style.right = `${parseFloat(getComputedStyle(closeButton).right) + scrollBar}px`;
     dialog.classList.add('moving');
     const layer = add(dialog, 'div', 'profile-layer');
     layer.style.top = `${dialog.scrollTop}px`;
     after(() => {
       layer.remove();
       dialog.classList.remove('moving');
-      closeButton.style.right = '';
     });
     return layer;
   }
