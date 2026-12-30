@@ -95,7 +95,7 @@ function createInput(state, view, moves, canvas, hintPrompt) {
         return;
       }
       if (state.selected === piece) moves.selectNext();
-      else state.selected = piece;
+      else moves.select(piece);
       moves.show();
       return;
     }
@@ -113,7 +113,7 @@ function createInput(state, view, moves, canvas, hintPrompt) {
     } else if (at) {
       moves.shakeBlockers(piece, Rules.lineUp(piece, state.game.pieces[piece].o, view.dropPoint(at)));
     }
-    state.selected = piece;
+    moves.select(piece, before.at);
     moves.show();
   }
   canvas.addEventListener('pointerup', (e) => endDrag(e, false));
