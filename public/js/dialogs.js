@@ -56,10 +56,7 @@ function createDialogs(state, timer) {
     }
   }
   for (const input of settingInputs) {
-    input.addEventListener('change', () => {
-      if (input.name === 'view') close(); // It would be in the way of seeing one turn into the other.
-      Settings.set(input.name, input.type === 'radio' ? input.value : input.checked);
-    });
+    input.addEventListener('change', () => Settings.set(input.name, input.type === 'radio' ? input.value : input.checked));
   }
   // Also when the device changes, for the settings that follow it.
   Settings.onChange(drawSettings);
