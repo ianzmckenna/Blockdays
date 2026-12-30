@@ -10,10 +10,12 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   const ABOVE_AT = 0.84;
   const FADE_AT = 0.6;
   const LONGEST_FRAME = 1 / 15; // seconds; a slower one, such as the first in 3D, holds it up, so no part is skipped
+  const LONGEST_WAIT = 2; // seconds, in case the graphics card never says that it's ready
   const LONG_LENS = 3; // degrees; so little that height hardly makes a difference, as in 2D
   const HOVER = 0.9; // how high the opening screen's pieces come down to, since in 2D they're beside the board
   const HOVER_STEP = 0.03; // between one and the next, for the same ones to be on top
   const TURN = 2 * Math.PI;
+  const NO_STYLE = { opacity: '', mixBlendMode: '', visibility: '' };
   const SPOTS = ['toolsSpot', 'resultsSpot', 'resetArea'];
 
   let isRunning = false;
@@ -23,6 +25,9 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   let last = null; // when the last frame was
   let moves = 0; // goes up with every frame
   let spots = {}; // where the buttons are now
+  let drawnAt = null; // how far along the way the view was when 3D was last drawn
+  let isFlatDrawn = false; // whether 2D has been drawn as it is now
+  let waited = 0; // seconds until 3D could be drawn
 
   const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
   // In equal ratios rather than equal steps, for sizes.
@@ -70,20 +75,33 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     });
   }
 
-  function draw() {
+  // Only draws what looks different from the last frame, since drawing takes much longer than everything else here.
+  function draw({ hasSolidMoved, hasFlatMoved }) {
     const t = ease(Math.min(through / ABOVE_AT, 1));
     // Before the camera leaves its own place.
     spots = Object.fromEntries(SPOTS.map((name) => [name, mix(solid[name](), flat[name](), t)]));
     placePieces(t, aim(t));
-    // Added up, so that what's the same in both stays as it is.
-    Object.assign(solid.canvas.style, { opacity: 1 - faded, mixBlendMode: 'plus-lighter' });
-    flat.canvas.style.opacity = faded;
-    if (faded < 1) solid.rendering.draw(solid.view.camera, false);
-    if (faded > 0) flat.rendering.draw(flat.view.camera);
-    else flat.rendering.clear();
+    // Added up, so that what's the same in both stays as it is. That takes the browser longer, so only while fading.
+    const isFading = faded > 0 && faded < 1;
+    Object.assign(solid.canvas.style, { opacity: 1 - faded, mixBlendMode: isFading ? 'plus-lighter' : '' });
+    Object.assign(flat.canvas.style, { opacity: faded, visibility: faded > 0 ? '' : 'hidden' });
+    if (faded < 1 && (hasSolidMoved || t !== drawnAt)) {
+      solid.rendering.draw(solid.view.camera, false);
+      drawnAt = t;
+    }
+    if (hasFlatMoved) isFlatDrawn = false;
+    if (faded > 0 && !isFlatDrawn) {
+      flat.rendering.draw(flat.view.camera);
+      isFlatDrawn = true;
+    }
   }
 
   function step(dt) {
+    // The first time in 3D, the graphics card needs a moment to get ready. Until then, everything stays in 2D.
+    if (faded === 1 && !goal && !solid.rendering.isReady() && waited < LONGEST_WAIT) {
+      waited += dt;
+      return;
+    }
     through = goal ? Math.min(through + dt / SECONDS, 1) : Math.max(through - dt / SECONDS, 0);
     // The images may still be loading, the first time. Then it fades later, but no faster.
     const wanted = flat.rendering.isReady() ? clamp((through - FADE_AT) / (1 - FADE_AT), 0, 1) : 0;
@@ -97,10 +115,10 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     last = now;
     if (gap && gap <= LONGEST_FRAME) solid.rendering.keepPace(gap, 1 / 60);
     const dt = clamp(gap, 0.001, LONGEST_FRAME);
-    solid.moveAll(now, dt);
-    flat.moveAll(now, dt);
+    const hasSolidMoved = solid.moveOn(now, dt);
+    const hasFlatMoved = flat.moveOn(now, dt);
     step(dt);
-    draw();
+    draw({ hasSolidMoved, hasFlatMoved });
     moves++;
     onFrame();
     if (through !== goal || faded !== goal) {
@@ -109,7 +127,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     }
     isRunning = false;
     onEnd();
-    for (const { canvas } of [solid, flat]) Object.assign(canvas.style, { opacity: '', mixBlendMode: '' });
+    for (const { canvas } of [solid, flat]) Object.assign(canvas.style, NO_STYLE);
   }
 
   // Goes to 2D or 3D. If it's still on its way to the other one, it turns around.
@@ -121,6 +139,9 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     faded = through;
     last = null;
     spots = {};
+    drawnAt = null;
+    isFlatDrawn = false;
+    waited = 0;
     requestAnimationFrame(frame);
   }
 

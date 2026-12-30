@@ -231,6 +231,7 @@ function createRendering(canvas, layout, wake) {
   };
   const DARK_SHADOWS = 3; // how much darker those are in the dark theme, where they'd hardly show
   const SHADOW_PIXELS = 1024; // each way, over the whole table
+  const SAME_PLACE = 1e-5; // in squares; too small a change to see
   const SHADOW_REACH = 11; // how far from the middle of the table there are shadows, in squares
   // Pixels drawn per CSS pixel, each way. It starts at the first, and moves along while the device can't keep up.
   const SHARPNESS = [2, 1.5, 1.2];
@@ -275,7 +276,9 @@ function createRendering(canvas, layout, wake) {
   // Has a part drawn where its matrix says, or another one.
   function place({ index, matrix: own, center, half, at, reach }, matrix = own) {
     const e = matrix.elements;
-    places.set(e, index * 16);
+    const first = index * 16;
+    if (e.every((value, i) => Math.abs(value - places[first + i]) < SAME_PLACE)) return; // or it'd need new shadows
+    places.set(e, first);
     at.copy(center).applyMatrix4(matrix);
     const along = (row) => Math.abs(e[row]) * half.x + Math.abs(e[row + 4]) * half.y + Math.abs(e[row + 8]) * half.z;
     reach.set(along(0), along(1), along(2));
@@ -600,8 +603,11 @@ function createRendering(canvas, layout, wake) {
     labels.forEach(fillLabel);
     if (ghosts) buildGhosts();
     // Has the graphics card get the shaders ready all at once, while the rest of the game starts up.
-    for (const each of [sunScene, scene]) renderer.compile(each, sun);
+    Promise.all([sunScene, scene].map((each) => renderer.compileAsync(each, sun))).then(() => { hasShaders = true; });
   }
+  // Whether it can draw right away. Drawing sooner works too, but the page stops until the shaders are there.
+  let hasShaders = false;
+  const isReady = () => hasShaders;
 
   // --- Sharpness ----------------------------------------------------------------
   const pace = createPace(SHARPNESS.length);
@@ -627,7 +633,7 @@ function createRendering(canvas, layout, wake) {
 
   return {
     scene, LIGHTING, addPart, place, addLabel, addGhosts, build, mixed, setPaint, onFade,
-    setLighting, placeSun, fade, keepPace: pace.take, resize, draw, clear,
+    setLighting, placeSun, fade, keepPace: pace.take, resize, draw, clear, isReady,
   };
 }
 

@@ -41,9 +41,10 @@ function createPictures({ mode = 'play' } = {}) {
     motion.settle();
     return {
       canvas, layout, rendering, view, motion, placed,
-      moveAll(_now, dt) {
-        view.move(dt, dt);
-        motion.move(dt, dt);
+      moveOn(_now, dt) {
+        const isTurning = view.move(dt, dt);
+        const isMoving = motion.move(dt, dt);
+        return mode === 'intro' || isTurning || isMoving;
       },
       toolsSpot: () => view.spotOf(layout.toolsAt()),
       resultsSpot: () => view.spotOf(layout.resultsAt()),
@@ -150,6 +151,33 @@ test('3D stays until the images for 2D are there', () => {
   assert.ok(solid.canvas.style.opacity > 0.9); // It still fades, rather than jumping there.
   for (let i = 0; i < 25; i++) step();
   assert.equal(ended.length, 1);
+});
+
+test('2D stays until the graphics card is ready for 3D, or for two seconds', () => {
+  const { solid, flat, crossing, ended, step } = createPictures();
+  solid.rendering.isLoaded = false;
+  crossing.start(false);
+  for (let i = 0; i < 60; i++) step();
+  assert.equal(solid.rendering.drawn, 0);
+  assert.equal(flat.canvas.style.opacity, 1);
+  solid.rendering.isLoaded = true;
+  step();
+  assert.equal(solid.rendering.drawn, 1);
+  while (!ended.length) step();
+
+  solid.rendering.isLoaded = false;
+  crossing.start(false);
+  for (let i = 0; i < 180; i++) step();
+  assert.equal(ended.length, 2);
+});
+
+test('nothing is drawn again while it looks the same', () => {
+  const { solid, flat, crossing, ended, step } = createPictures();
+  crossing.start(true);
+  let frames = 0;
+  for (; !ended.length; frames++) step();
+  assert.equal(flat.rendering.drawn, 1); // The pieces lie still.
+  assert.ok(solid.rendering.drawn < frames - 5, `${solid.rendering.drawn} of ${frames}`); // The view has arrived.
 });
 
 test('with reduced motion, it’s over in one frame', () => {

@@ -34,7 +34,9 @@ function createPicture(canvas, isFlat, onFrame) {
   let last = 0;
   let liveliness = 1; // how fast time goes by for the opening screen's swaying, from 0 to 1, so it can slow to a stop
   let touched = performance.now(); // when the player last did something
+  let isStale = true; // whether anything has changed that isn't drawn yet, other than by moving; for crossing.js
   function wake() {
+    isStale = true;
     if (resting) starting = true;
     resting = false;
     if (running || !isShown) return;
@@ -144,7 +146,13 @@ function createPicture(canvas, isFlat, onFrame) {
     get trips() { return view.trips; },
     restyle: wake,
     // For crossing.js.
-    canvas, layout, rendering, view, motion, moveAll,
+    canvas, layout, rendering, view, motion,
+    // Moves everything forward. Returns whether it looks any different.
+    moveOn(now, dt) {
+      const isDifferent = moveAll(now, dt) || isStale;
+      isStale = false;
+      return isDifferent;
+    },
     // For the controls in admin.
     studio: {
       scene: rendering.scene,
