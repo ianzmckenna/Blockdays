@@ -515,7 +515,7 @@ function createMotion(layout, rendering, view, wake) {
     const turned = view.yaw - lastYaw;
     lastYaw = view.yaw;
     pieces.forEach((actor, i) => {
-      if (isBobbing) {
+      if (isBobbing && actor.place) { // It has none until the first sync.
         bob(i, actor.place);
         actor.isStill = false;
       }

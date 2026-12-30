@@ -20,6 +20,7 @@ function createIntro({ isFlat }) {
   };
   const motion = createMotion(layout, rendering, view, () => {});
   const states = Puzzle.PIECES.map((_, i) => ({ o: { turns: 0, flipped: false }, at: { x: i - 4, y: 0 } }));
+  motion.move(1 / 60, 1 / 60); // The page can draw a frame before it says where the pieces are.
   motion.sync(states);
   motion.settle();
   // Where each piece has been over some seconds.
