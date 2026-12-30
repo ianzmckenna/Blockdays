@@ -160,8 +160,8 @@ function createRendering(canvas, layout, wake) {
   // A surface facing straight up gets sunBrightness + skyBrightness. Those add up to exactly 1,
   // so the tops of the pieces show their true colors. Other sides are shaded by how far they face away.
   const LIGHTING = {
-    sunDirection: 325, // where the sun is, in degrees clockwise from the top of the screen
-    sunHeight: 70, // degrees above the table
+    sunDirection: 330,
+    sunHeight: 75,
     sunBrightness: 0.25,
     sunColor: '#ffffff',
     skyBrightness: 0.75, // soft light from above
