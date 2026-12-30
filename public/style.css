@@ -1182,19 +1182,29 @@ label.setting { cursor: pointer; }
   .month .beaten:not(.playing):hover { border-color: color-mix(in srgb, var(--on-yellow) 38%, var(--page-color)); }
 }
 
+/* A label that doesn't fit beside its number goes on two lines. All four are as tall as if one did, so that nothing moves
+   once the numbers are there. If one doesn't fit like that either, profile.js has all of them under their numbers. */
+@media (max-width: 480px) { .stat-cards:not(.found-cards) div { min-height: calc(2 * 1.2 * 13.5px + 18px); } }
+.stat-cards.stacked div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; }
+.stat-cards.stacked dt { white-space: nowrap; } /* or Safari can keep them on two lines */
 @media (max-width: 480px) {
   dialog { padding: 26px 22px 24px; }
   .solve { --cell: clamp(12px, (100vw - 218px) / 8, 26px); } /* leaves room beside the board for the number */
   /* These shrink with the board, for the text to never be taller than it. */
   .solve-text strong { font-size: min(40px, 2.8 * var(--cell)); }
   .solve-text .badge-box { --size: min(34px, 2.7 * var(--cell)); margin-top: min(8px, 0.6 * var(--cell)); }
-  .stat-cards div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; }
   .found-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } /* room for the bar */
-  .found-cards div { align-items: stretch; padding-inline: 12px; }
+  .found-cards div { padding-inline: 12px; }
 }
 /* The day's page can't need more space than the profile, which is shortest for its width right above 480px. */
 @media (max-width: 500px) { .day-picture, .day-outline svg { margin-bottom: 14px; } }
 @media (min-width: 480.02px) and (max-width: 500px) { .day-picture, .day-outline svg { margin-block: 11px; } }
+/* On phones, the day's page takes some of the space under it too. What it still needs goes under the profile's note: the
+   most at 426px, where the day's board is as big as it gets, and nothing below 378px or above 445px. */
+@media (max-width: 480px) {
+  .history-day { margin-bottom: -8px; }
+  .profile-main { padding-bottom: max(0px, min(28.6vw - 108px, 318.5px - 71.5vw)); }
+}
 @media (max-width: 359.98px) {
   .found-cards dd { font-size: 22px; } /* so that a day with hundreds of solutions fits */
 }

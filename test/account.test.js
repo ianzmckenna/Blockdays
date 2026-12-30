@@ -846,6 +846,28 @@ test('turning to another month shows its days, and back again', async () => {
   assert.equal(labelOf(page, 22), 'December 22, today, playing, solved on the day without hints');
 });
 
+test('the labels of the stats all go under their numbers if one doesn’t fit beside its own', async () => {
+  const page = await openSignedIn();
+  await page.play(0);
+  page.profile.open();
+  await settle();
+  const stats = page.$('history-stats');
+  // Each card is 100px wide, with 10px of padding. `right` is where its label ends.
+  const measure = async (rights) => {
+    stats.children.forEach((card, i) => {
+      const [label, number] = card.children;
+      card.getBoundingClientRect = () => ({ left: 0, right: 100 });
+      label.getBoundingClientRect = () => ({ left: 50, right: rights[i] });
+      number.getBoundingClientRect = () => ({ left: 10, right: 40 });
+    });
+    await page.fire('resize');
+    return stats.classList.contains('stacked');
+  };
+  assert.equal(await measure([70, 90, 60, 90]), false);
+  assert.equal(await measure([70, 95, 60, 90]), true);
+  assert.equal(await measure([70, 90, 60, 90]), false);
+});
+
 test('swiping over the calendar turns to another month, and closes its key', async () => {
   const page = await openSignedIn();
   await openCalendar(page);
