@@ -76,17 +76,34 @@ function createMoves(state, view, timer, onSolved) {
     show();
   }
 
+  function trade(a, b) {
+    const others = { [a]: b, [b]: a };
+    state.game.row = state.game.row.map((i) => others[i] ?? i);
+  }
+
+  // Selects a piece. If it was waiting in the row, the one on the stage takes its place there. `from` is where it was
+  // on the board, if it was there.
+  function select(piece, from = state.game.pieces[piece].at) {
+    const { selected } = state;
+    if (!from && selected >= 0 && !state.game.pieces[selected].at) trade(piece, selected);
+    state.selected = piece;
+  }
+
   function pick(piece) {
     dropCarried();
-    state.selected = piece;
+    select(piece);
     show();
   }
 
-  // Goes to the next piece that isn't on the board, in the order they're lined up, and around at the ends.
+  // Goes to the next piece that isn't on the board, in the order they're lined up, and around at the ends. They keep
+  // that order: if they traded places, the next one would always be the one before.
   function pickBeside(by) {
     const waiting = state.game.row.filter((i) => !state.game.pieces[i].at);
     const { length } = waiting;
-    if (length > 1) pick(waiting[(waiting.indexOf(state.selected) + by + length) % length]);
+    if (length < 2) return;
+    dropCarried();
+    state.selected = waiting[(waiting.indexOf(state.selected) + by + length) % length];
+    show();
   }
 
   // Shakes whatever is in the way of a piece.
@@ -133,8 +150,7 @@ function createMoves(state, view, timer, onSolved) {
   // piece came from, on the stage or in the row, or to the stage if it came from the board. If it was let go of where
   // it was in the row, `other` is the piece itself, and it just goes back. The last parameter is `drag.before`.
   function putInRow(piece, other, { at, selected }) {
-    const trade = { [piece]: other, [other]: piece };
-    state.game.row = state.game.row.map((i) => trade[i] ?? i);
+    trade(piece, other);
     if (at || selected === piece) state.selected = other;
     show();
   }
@@ -245,7 +261,7 @@ function createMoves(state, view, timer, onSolved) {
     } else if (state.carried || target.at) {
       turnOnBoard(piece);
     } else {
-      state.selected = piece;
+      select(piece);
     }
     show({ turned: { piece, axis, angle: backward ? -angle : angle } });
   }
@@ -331,7 +347,8 @@ function createMoves(state, view, timer, onSolved) {
   }
 
   return {
-    TURNS, isBehind, show, frameBoard, selectNext, put, pick, pickBeside, shakeBlockers, lift, undoLift, moveDrag,
-    putInRow, dropCarried, carry, overBoard, backToStage, place, toggleHover, reorient, begin, hint, resetGame,
+    TURNS, isBehind, show, frameBoard, selectNext, put, select, pick, pickBeside, shakeBlockers, lift, undoLift,
+    moveDrag, putInRow, dropCarried, carry, overBoard, backToStage, place, toggleHover, reorient, begin, hint,
+    resetGame,
   };
 }

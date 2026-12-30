@@ -194,6 +194,43 @@ test('a piece dragged from the board onto one in the row takes its place, and th
   assert.deepEqual(waitingIn(game), [2, 3, 4, 0, 6, 7]);
 });
 
+test('a piece picked from the row trades places with the one on the stage', () => {
+  const game = openGame({ clock: { now: at(22, 8) } });
+  const { state, moves } = game;
+  game.$('play').click();
+  moves.pick(4);
+  assert.equal(state.selected, 4);
+  assert.deepEqual(waitingIn(game), [1, 2, 3, 0, 5, 6, 7]);
+  moves.reorient('turn-right', { piece: 6 }); // Turning one picks it too.
+  assert.equal(state.selected, 6);
+  assert.deepEqual(waitingIn(game), [1, 2, 3, 0, 5, 4, 7]);
+  moves.pick(6); // It's there already.
+  assert.deepEqual(waitingIn(game), [1, 2, 3, 0, 5, 4, 7]);
+  // The arrow keys go along the row, and leave its order alone.
+  const { row } = state.game;
+  for (const next of [1, 2, 3, 0, 5, 4, 7, 6]) {
+    moves.pickBeside(1);
+    assert.equal(state.selected, next);
+  }
+  assert.equal(state.game.row, row);
+});
+
+test('a piece picked from the board leaves the order of the row alone', () => {
+  const game = openGame({ clock: { now: at(22, 8) } });
+  const { state, moves } = game;
+  game.$('play').click();
+  game.place(2);
+  const { row } = state.game;
+  moves.select(0);
+  moves.select(5); // The one before is on the board, so there's nothing to trade with.
+  assert.equal(state.game.row, row);
+  const { at: from } = state.game.pieces[1];
+  state.game.pieces[1].at = null; // dragged off it
+  moves.select(1, from);
+  assert.equal(state.selected, 1);
+  assert.equal(state.game.row, row);
+});
+
 test('a finger that slips on a piece in the row doesn’t trade it with its neighbor', () => {
   const { $, state, moves, view } = openGame({ clock: { now: at(22, 8) } });
   $('play').click();
