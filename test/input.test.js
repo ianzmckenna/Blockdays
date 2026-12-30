@@ -8,7 +8,7 @@ const CODE = fs.readFileSync(path.join(__dirname, '../public/js/input.js'), 'utf
 const TURNS = ['turn-left', 'flip-sideways', 'flip-over', 'turn-right'];
 
 // The buttons around the board, with a stand-in for the page. The buttons are 50 apart, and a finger only finds one right at its `x`.
-function openButtons() {
+function openButtons({ state = { playing: true, game: {} } } = {}) {
   const listeners = { true: {}, false: {} }; // the document's, by whether they capture
   const createElement = (id) => ({
     id, style: {}, own: {}, classList: { add() {}, remove() {} },
@@ -24,15 +24,16 @@ function openButtons() {
     querySelector: () => ({ ...createElement(), contains: (other) => row.includes(other) }),
     elementFromPoint: (x) => row[x / 50] ?? null,
   };
-  const context = vm.createContext({ document, Page: { $, isDialogOpen: () => false }, Settings: { hints: true } });
-  vm.runInContext(CODE, context);
   const done = [];
+  const Settings = { hints: true, set: (name, value) => done.push(`${name} ${value}`) };
+  const context = vm.createContext({ document, Page: { $, isDialogOpen: () => false }, Settings });
+  vm.runInContext(CODE, context);
   const moves = {
     TURNS: Object.fromEntries(TURNS.map((id) => [id, {}])),
-    reorient: (id) => done.push(id), resetGame: () => done.push('reset'),
+    reorient: (id) => done.push(id), resetGame: () => done.push('reset'), pick: (piece) => done.push(`pick ${piece}`),
   };
   const hintPrompt = { request: () => done.push('hint') };
-  context.createInput({ playing: true, game: {} }, { touchReset() {}, tapReset() {} }, moves, createElement('scene'), hintPrompt);
+  context.createInput(state, { touchReset() {}, tapReset() {} }, moves, createElement('scene'), hintPrompt);
 
   let now = 1000;
   function send(type, target, details) {
@@ -47,7 +48,7 @@ function openButtons() {
     send(type, $(id), { pointerId, pointerType, clientX: xOf(at) + by, clientY: 0 });
   return {
     done, down: pointer('pointerdown'), up: pointer('pointerup'), cancel: pointer('pointercancel'),
-    click: (id) => send('click', $(id)), key: () => send('keydown', $('scene'), { key: 'x' }), wait: (ms) => { now += ms; },
+    click: (id) => send('click', $(id)), key: (details = { key: 'x' }) => send('keydown', $('scene'), details), wait: (ms) => { now += ms; },
   };
 }
 
@@ -136,4 +137,24 @@ test('a tap on something else right after one of these buttons isn’t ignored',
   up('reset');
   click('reset');
   assert.deepEqual(done, ['flip-over', 'reset']);
+});
+
+test('Shift+2 and Shift+3 go to 2D and 3D, on the opening screen too, and the numbers alone still pick pieces', () => {
+  const two = { key: '@', code: 'Digit2', shiftKey: true };
+  const three = { key: '#', code: 'Digit3', shiftKey: true };
+  const playing = openButtons();
+  playing.key(two);
+  playing.key({ ...two, repeat: true });
+  playing.key(three);
+  playing.key({ ...three, ctrlKey: true });
+  playing.key({ key: '2', code: 'Digit2' });
+  playing.key({ key: '3', code: 'Digit3', shiftKey: true }); // a French keyboard
+  assert.deepEqual(playing.done, ['view 2d', 'view 3d', 'pick 1', 'pick 2']);
+  const intro = openButtons({ state: { playing: false } });
+  intro.key(two);
+  intro.key({ key: '2', code: 'Digit2' });
+  assert.deepEqual(intro.done, ['view 2d']);
+  const dragging = openButtons({ state: { playing: true, game: {}, drag: {} } });
+  dragging.key(two);
+  assert.deepEqual(dragging.done, []);
 });

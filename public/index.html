@@ -31,7 +31,7 @@
 <body class="intro">
   <canvas id="flat-scene" aria-hidden="true"></canvas>
   <canvas id="scene" tabindex="0" role="application" aria-label="Puzzle board" aria-describedby="keys"></canvas>
-  <p id="keys" class="visually-hidden">Press 1 to 8, or the left and right arrow keys, to pick a piece. Press Q or E to rotate it, A or D to flip it left or right, and W or S to flip it forward or backward. Press Space to hold it over the board, the arrow keys to move it, and Enter to place it. Press Space again or Escape to put it back. Press H for a hint, and R to reset the game.</p>
+  <p id="keys" class="visually-hidden">Press 1 to 8, or the left and right arrow keys, to pick a piece. Press Q or E to rotate it, A or D to flip it left or right, and W or S to flip it forward or backward. Press Space to hold it over the board, the arrow keys to move it, and Enter to place it. Press Space again or Escape to put it back. Press H for a hint, and R to reset the game. Press Shift and 2 to see it in 2D, or Shift and 3 for 3D.</p>
 
   <section id="splash">
     <h1>Blockdays</h1>
@@ -166,7 +166,7 @@
           <kbd><svg viewBox="0 0 24 24" role="img" aria-label="Right"><path id="right-arrow" d="M4 12h15.5M13 5l7 7-7 7"/></svg></kbd>
         </span>Pick a piece
       </div>
-      <div><span class="keys"><kbd>Space</kbd></span>Lift</div>
+      <div><span class="keys"><kbd class="wide">Space</kbd></span>Lift</div>
       <div>
         <span class="keys"><kbd><svg viewBox="0 0 24 24" role="img" aria-label="Up"><path d="M12 20V4.5M5 11l7-7 7 7"/></svg></kbd></span>
         <span class="keys">
@@ -175,8 +175,9 @@
           <kbd><svg viewBox="0 0 24 24" role="img" aria-label="Right"><use href="#right-arrow"/></svg></kbd>
         </span>Move
       </div>
-      <div><span class="keys"><kbd>Enter</kbd></span>Place</div>
+      <div><span class="keys"><kbd class="wide">Enter</kbd></span>Place</div>
       <div><span class="keys"><kbd>R</kbd></span>Reset</div>
+      <div><span class="keys"><kbd class="wide">Shift</kbd></span><span class="keys"><kbd>2</kbd><kbd>3</kbd></span>2D or 3D</div>
     </div>
   </dialog>
 

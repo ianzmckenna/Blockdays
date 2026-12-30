@@ -149,8 +149,16 @@ function createInput(state, view, moves, canvas, hintPrompt) {
     e.preventDefault(); // Some browsers press the focused button now, not on the way down.
     spaceTaken = false;
   });
+  // Shift+2 and Shift+3 go by where the key is, since what they type depends on the keyboard. On some, such as French
+  // ones, it's the number itself, which picks a piece.
+  const VIEWS = { Digit2: '2d', Digit3: '3d' };
   document.addEventListener('keydown', (e) => {
-    if (!state.playing || e.ctrlKey || e.metaKey || e.altKey || Page.isDialogOpen()) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || Page.isDialogOpen()) return;
+    if (e.shiftKey && VIEWS[e.code] && !/\d/.test(e.key)) {
+      if (!e.repeat && !state.drag) Settings.set('view', VIEWS[e.code]);
+      return;
+    }
+    if (!state.playing) return;
     if (e.key.toLowerCase() === 'r') {
       if (!e.repeat) $('reset').click(); // Also works once solved.
     } else if (!state.game.done) {
