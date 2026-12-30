@@ -846,6 +846,26 @@ test('turning to another month shows its days, and back again', async () => {
   assert.equal(labelOf(page, 22), 'December 22, today, playing, solved on the day without hints');
 });
 
+test('swiping over the calendar turns to another month, and closes its key', async () => {
+  const page = await openSignedIn();
+  await openCalendar(page);
+  const { $ } = page;
+  const swipe = (x) => {
+    const send = (type, clientX) => $('calendar').listeners[type].forEach((listener) => listener(
+      { pointerId: 1, isPrimary: true, pointerType: 'touch', button: 0, clientX, clientY: 0, timeStamp: 0 }));
+    send('pointerdown', 0);
+    send('pointermove', x);
+    send('pointerup', x);
+  };
+  $('key-open').click();
+  swipe(-60);
+  assert.equal($('history-name').textContent, 'January');
+  assert.equal($('month-key').hidden, true);
+  swipe(60);
+  swipe(60);
+  assert.equal($('history-name').textContent, 'November');
+});
+
 test('only one solution that was both gets a star, not two that were one each', async () => {
   const page = await openSignedIn();
   await page.play(0, { hints: 1 });

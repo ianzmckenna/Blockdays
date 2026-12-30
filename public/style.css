@@ -806,7 +806,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 /* The space that's left goes above and below the solution, or what's in its place. */
 #day-about { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; }
 /* The sideways swipes over these are for swipes.js. */
-#day-cards, #day-about { touch-action: pan-y pinch-zoom; }
+#calendar, #day-cards, #day-about { touch-action: pan-y pinch-zoom; }
 /* The cards stay where they are, and cut off what slides past their edges. */
 #day-cards > div { position: relative; overflow: clip; }
 #day-cards .old-text { inset: 0; background: none; }

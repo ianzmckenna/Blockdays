@@ -96,7 +96,7 @@ The scripts share names instead of importing them, so that the game opens from a
 - [public/js/bubbles.js](public/js/bubbles.js) - the bubbles that explain the calendar and the badges.
 - [public/js/calendars.js](public/js/calendars.js) - the calendar that the profile and the archive share, and the archive.
 - [public/js/dayStrip.js](public/js/dayStrip.js) - the strip of days that goes from one day's solutions to another's.
-- [public/js/swipes.js](public/js/swipes.js) - swiping over a day's stats or its solution, instead of pressing the arrows.
+- [public/js/swipes.js](public/js/swipes.js) - swiping over the calendar, a day's stats or its solution, instead of pressing the arrows.
 - [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the profile with the solutions for each day, and the statistics.
 - [public/js/profileMotion.js](public/js/profileMotion.js) - how the profile and the calendar move once they've loaded, when a day or the calendar's key opens and closes, and between months, days, and a day's solutions.
 - [public/js/page.js](public/js/page.js) - small helpers for adding to the page and wording times.
