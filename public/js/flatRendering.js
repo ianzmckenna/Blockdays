@@ -128,12 +128,14 @@ function createFlatRendering(canvas, layout, wake) {
     g.fillText(text, x * pixels, g.measureText('H').actualBoundingBoxAscent / 2 - y * pixels);
   }
 
-  const still = new THREE.Matrix4().setPosition(0, 0, 0);
+  // Where the board is, along with what's on it. It only sways on the opening screen.
+  const boardMatrix = new THREE.Matrix4();
+  const onBoard = (matrix) => boardMatrix.clone().multiply(matrix);
   function drawBoard() {
-    moveTo(still);
+    moveTo(boardMatrix);
     drawLook(board);
     for (const { label, x, y } of squares) {
-      write(label.toUpperCase(), still, { squaresTall: LABEL_SIZE, paint: 'cellLabel', x, y });
+      write(label.toUpperCase(), boardMatrix, { squaresTall: LABEL_SIZE, paint: 'cellLabel', x, y });
     }
   }
 
@@ -144,7 +146,7 @@ function createFlatRendering(canvas, layout, wake) {
     const grown = 0.85 + 0.15 * out;
     const edge = 0.04;
     const [wide, tall] = [KEY.width - edge, KEY.height - edge];
-    const flat = still.clone().setPosition(KEY.x, KEY.y, 0);
+    const flat = onBoard(new THREE.Matrix4().setPosition(KEY.x, KEY.y, 0));
     moveTo(flat, { grown });
     g.beginPath();
     g.roundRect(-wide / 2, -tall / 2, wide, tall, 0.14);
@@ -156,7 +158,8 @@ function createFlatRendering(canvas, layout, wake) {
     write(key.label.text, flat, { squaresTall: KEY_LABEL_SIZE, paint: key.label.paint, grown });
   }
 
-  function drawPart({ is, matrix, label }) {
+  function drawPart({ is, matrix: own, label }) {
+    const matrix = is === 'date' ? onBoard(own) : own;
     const { elements } = matrix;
     const look = looks.get(is);
     // From 0, lying on the board or the table, to 1.
@@ -180,6 +183,7 @@ function createFlatRendering(canvas, layout, wake) {
     clear();
     g.imageSmoothingQuality = 'high'; // Changing the canvas's size resets these.
     g.textAlign = 'center';
+    boardMatrix.makeRotationZ(view.turn);
     drawBoard();
     drawKey();
     for (const [piece, matrix] of ghosts) {

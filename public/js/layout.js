@@ -28,10 +28,12 @@ function createLayout(isFlat = false) {
     swaySeconds: 18, // there and back
   };
   // The same in 2D, for as much of it as there is. The pieces are above the board on the screen, where they lie as far
-  // apart as their heights. A square of height is a square up. Instead of the board swaying, each piece turns a little.
+  // apart as their heights. A square of height is a square up. Each piece turns a little by itself, more than the board
+  // sways.
   const FLAT_INTRO = {
     pieceHeight: 7.6, pieceStep: 0, pieceSpread: 1.14, bobHeight: 0.3, bobSeconds: 10,
     turnAngle: 5, // degrees each piece turns to either side while it bobs
+    swayAngle: 2, swaySeconds: 10,
   };
   // Off the board, the selected piece lies on the stage at full size, with room for four squares either way.
   // The other pieces wait in a row under it, small enough to fit whichever way they're turned.
@@ -75,9 +77,11 @@ function createLayout(isFlat = false) {
     if (isFlat) {
       // How far turning takes the end of a long piece.
       const turned = 2 * Math.sin(THREE.MathUtils.degToRad(intro.turnAngle));
-      const right = Math.max(BOARD.right, reach + turned);
+      // The same for swaying and the board's corners.
+      const swayed = BOARD.right * Math.sin(THREE.MathUtils.degToRad(intro.swayAngle));
+      const right = Math.max(BOARD.right + swayed, reach + turned);
       const top = reach + intro.pieceHeight - PIECE_HALF + intro.bobHeight + turned;
-      return { left: -right, right, bottom: BOARD.bottom, top };
+      return { left: -right, right, bottom: BOARD.bottom - swayed, top };
     }
     return {
       left: -Math.max(4.4, reach),

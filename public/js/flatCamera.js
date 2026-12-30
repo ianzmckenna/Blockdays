@@ -9,8 +9,9 @@ function createFlatCamera(canvas, layout, rendering, wake) {
 
   // What's in the middle of the screen, and how many pixels a square is. `rise` is how far up the screen things are for
   // each unit of height, which puts the pieces over the board on the opening screen, rather than on it.
-  const view = { x: 0, y: 0, square: 40, rise: 1 };
-  const goal = { ...view };
+  const goal = { x: 0, y: 0, square: 40, rise: 1 };
+  const view = { ...goal, turn: 0 }; // `turn` is how far the board sways to the left now, in radians
+  let swayed = 0; // how far through its swaying the opening screen is, in radians
   let page = { width: 1, height: 1 }; // how big the canvas is
   let mode = 'intro'; // or 'play', or 'solved'
   let insets = { top: 0, bottom: 0, left: 0, right: 0 }; // in pixels, how much of the screen's edges to stay clear of
@@ -55,10 +56,22 @@ function createFlatCamera(canvas, layout, rendering, wake) {
     return instant ? 0 : CENTER_MS;
   }
 
-  // Moves forward in time. Returns whether it's still moving.
-  function move(dt) {
+  // Sways the board on the opening screen, and brings it back upright after that. Returns whether it's still on its way
+  // back. The swaying itself doesn't count, since it never ends.
+  function sway(blend, lively) {
+    const { swayAngle, swaySeconds } = layout.intro;
+    const sways = mode === 'intro' && !Settings.calm;
+    swayed += (lively * 2 * Math.PI) / swaySeconds;
+    const turn = sways ? Math.sin(swayed) * THREE.MathUtils.degToRad(swayAngle) : 0;
+    const gap = turn - view.turn;
+    view.turn = Settings.calm || Math.abs(gap) < 0.0001 ? turn : view.turn + gap * blend;
+    return !sways && view.turn !== 0;
+  }
+
+  // Moves forward in time. Returns whether it's still moving. The swaying goes by `lively`, its own seconds.
+  function move(dt, lively) {
     const blend = 1 - Math.exp(-CAMERA_SPEED * dt);
-    let moving = false;
+    let moving = sway(blend, lively);
     for (const part of PARTS) {
       const gap = goal[part] - view[part];
       if (gap === 0) continue;

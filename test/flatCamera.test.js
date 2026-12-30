@@ -54,6 +54,23 @@ test('in 2D, the view gets to where it said it would', () => {
   view.setView('play', { top: 66, bottom: 10 });
   const end = view.onArrival(() => view.spotOf(layout.toolsAt()));
   assert.notDeepEqual(view.spotOf(layout.toolsAt()), end);
-  while (view.move(1 / 60));
+  while (view.move(1 / 60, 1 / 60));
   assert.deepEqual(view.spotOf(layout.toolsAt()), end);
+});
+
+test('in 2D, the board sways a little on the opening screen, and is upright after it', () => {
+  const { layout, view } = createView(SCREENS[0]);
+  const { swayAngle, swaySeconds } = layout.intro;
+  view.setView('intro', { top: 16, bottom: 200 }, { jump: true });
+  const turns = [];
+  for (let i = 0; i < 2 * swaySeconds * 60; i++) {
+    assert.equal(view.move(1 / 60, 1 / 60), false);
+    turns.push((view.camera.turn * 180) / Math.PI);
+  }
+  for (const most of [Math.max(...turns), -Math.min(...turns)]) {
+    assert.ok(most > 0.95 * swayAngle && most <= swayAngle, `${most} degrees`);
+  }
+  view.setView('play', { top: 66, bottom: 10 });
+  while (view.move(1 / 60, 1 / 60));
+  assert.equal(view.camera.turn, 0);
 });
