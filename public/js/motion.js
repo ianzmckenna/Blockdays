@@ -31,6 +31,9 @@ function createMotion(layout, rendering, view, wake) {
   const HOP = 24; // how fast a piece jumps when it has others to cross
   const STEP_OUT = { hop: 44, wait: 0.08 }; // a piece leaving the row clears the one it trades places with
   const STEP_IN = { hop: 10, pull: 0.4 }; // a piece joining the row comes down gently, so the others make room first
+  // A trip to the opening screen counts as at least this long. Right after Play, a piece has hardly left when it goes
+  // back. If what's left counted as a whole trip, just lagging behind the board would keep it from turning along.
+  const SHORTEST_TRIP = 5;
   // When every piece moves at once, seconds until the row makes room, and until the next selected piece steps up.
   const ALL_MOVE = { row: 0.14, stage: 0.24 };
 
@@ -46,6 +49,7 @@ function createMotion(layout, rendering, view, wake) {
       // Whether it stays where it is for the player while the board turns, rather than turning along. If so, its
       // position, velocity and target are as the player sees them. That's the same once the board is upright.
       isApart: false,
+      trip: 0, // how far it had to go to the opening screen from off the board, or 0 for any other trip
       facing: { value: 0, velocity: 0, target: 0 }, // how far from upright a change of that left it
       lift: 0, // clear of the board, while turning
       shake: { value: 0, velocity: 0, target: 0 },
@@ -108,14 +112,17 @@ function createMotion(layout, rendering, view, wake) {
   function sync(pieceStates, { held = -1, heldAt = null, selected = -1, stagger = 0, turned = null } = {}) {
     const places = placesFor(pieceStates, { mode: view.mode, held, heldAt, selected });
     pieceStates.forEach(({ o }, i) => setOrientation(i, o, turned?.piece === i ? turned : null));
-    pieces.forEach((actor, i) => setApart(actor, places[i].spot === 'row' || places[i].spot === 'stage'));
+    const isOff = (spot) => spot === 'row' || spot === 'stage';
+    pieces.forEach((actor, i) => setApart(actor, isOff(places[i].spot)));
     if (!Settings.calm) setOff(places, held, stagger);
     pieces.forEach((actor, i) => {
       const { spot, x, y, z, scale } = places[i];
       actor.joining = spot === 'row' && (actor.spot !== 'row' || actor.joining);
       actor.held = i === held;
-      actor.spot = spot;
       actor.target.set(x, y, spot === 'intro' ? bobbedHeight(i) : z);
+      if (spot !== 'intro') actor.trip = 0;
+      else if (isOff(actor.spot)) actor.trip = Math.max(distanceLeft(actor), SHORTEST_TRIP);
+      actor.spot = spot;
       actor.targetScale = scale;
       actor.isStill = false;
       if (Settings.calm) {
@@ -134,6 +141,18 @@ function createMotion(layout, rendering, view, wake) {
     for (const vector of [actor.position, actor.velocity, actor.target]) vector.applyAxisAngle(Z_AXIS, angle);
     actor.facing.value += angle;
     actor.isApart = isApart;
+  }
+
+  // How far a piece still has to go, seen from above.
+  const distanceLeft = ({ position, target }) => Math.hypot(target.x - position.x, target.y - position.y);
+
+  // The opening screen starts swaying while the pieces are still on their way there. They only turn along with the
+  // board as they get close to it, or else the row would swing around it, and they'd come in from the side.
+  function holdBack(actor, turned) {
+    if (!actor.trip) return;
+    const part = Math.min(distanceLeft(actor) / actor.trip, 1);
+    for (const vector of [actor.position, actor.velocity]) vector.applyAxisAngle(Z_AXIS, turned * part);
+    actor.facing.value += turned * part;
   }
 
   // Decides when each piece leaves for its new place, and which ones hop on the way.
@@ -199,6 +218,7 @@ function createMotion(layout, rendering, view, wake) {
       actor.turning = [];
       actor.quaternion.copy(rotationFor(actor.orientation));
       Object.assign(actor.facing, { value: 0, velocity: 0 });
+      actor.trip = 0;
       actor.wait = 0; // It's only drawn there once it isn't waiting.
       actor.isStill = false;
     }
@@ -275,7 +295,7 @@ function createMotion(layout, rendering, view, wake) {
     if (actor.wait > 0) {
       actor.wait -= dt;
       if (actor.wait >= 0) {
-        if (actor.isApart) draw(actor);
+        if (actor.isApart || actor.trip) draw(actor);
         return true;
       }
       time = -actor.wait; // The wait ended partway through this frame, so move for the rest of it.
@@ -423,14 +443,15 @@ function createMotion(layout, rendering, view, wake) {
     let moving = false;
     if (!Settings.calm) bobbed += (lively * 2 * Math.PI) / layout.intro.bobSeconds;
     const isBobbing = view.mode === 'intro' && !Settings.calm;
-    const hasTurned = view.yaw !== lastYaw;
+    const turned = view.yaw - lastYaw;
     lastYaw = view.yaw;
     pieces.forEach((actor, i) => {
       if (isBobbing) {
         actor.target.z = bobbedHeight(i);
         actor.isStill = false;
       }
-      if (hasTurned && actor.isStill && actor.isApart) draw(actor); // so it doesn't turn along
+      if (turned) holdBack(actor, turned);
+      if (turned && actor.isStill && actor.isApart) draw(actor); // so it doesn't turn along
       if (moveOn(actor, dt)) moving = true;
     });
     for (const tile of tiles) if (moveOn(tile, dt)) moving = true;
