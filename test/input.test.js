@@ -27,12 +27,17 @@ function openButtons() {
   const context = vm.createContext({ document, Page: { $, isDialogOpen: () => false }, Settings: { hints: true } });
   vm.runInContext(CODE, context);
   const done = [];
+  const state = { playing: true, game: {}, drag: null };
+  const spot = { isOverBoard: false }; // where the selected piece is
   const moves = {
     TURNS: Object.fromEntries(TURNS.map((id) => [id, {}])),
     reorient: (id) => done.push(id), resetGame: () => done.push('reset'),
+    overBoard: () => spot.isOverBoard,
+    ...Object.fromEntries(['carry', 'pick', 'pickBeside', 'liftOrPlace', 'undo', 'backToStage']
+      .map((name) => [name, (...details) => done.push([name, ...details].join(' '))])),
   };
   const hintPrompt = { request: () => done.push('hint') };
-  context.createInput({ playing: true, game: {} }, { touchReset() {}, tapReset() {} }, moves, createElement('scene'), hintPrompt);
+  context.createInput(state, { touchReset() {}, tapReset() {} }, moves, createElement('scene'), hintPrompt);
 
   let now = 1000;
   function send(type, target, details) {
@@ -46,8 +51,9 @@ function openButtons() {
   const pointer = (type) => (id, pointerId = 1, { at = id, by = 0, pointerType = 'touch' } = {}) =>
     send(type, $(id), { pointerId, pointerType, clientX: xOf(at) + by, clientY: 0 });
   return {
-    done, down: pointer('pointerdown'), up: pointer('pointerup'), cancel: pointer('pointercancel'),
-    click: (id) => send('click', $(id)), key: () => send('keydown', $('scene'), { key: 'x' }), wait: (ms) => { now += ms; },
+    done, state, spot, down: pointer('pointerdown'), up: pointer('pointerup'), cancel: pointer('pointercancel'),
+    click: (id) => send('click', $(id)), wait: (ms) => { now += ms; },
+    key: (key, { on = 'scene', repeat = false } = {}) => send('keydown', $(on), { key, repeat }),
   };
 }
 
@@ -105,7 +111,7 @@ test('a key or the mouse can click right after a touch', () => {
   const { done, down, up, click, key } = openButtons();
   down('flip-over');
   up('flip-over');
-  key();
+  key('g');
   click('reset');
   down('flip-over');
   up('flip-over');
@@ -136,4 +142,47 @@ test('a tap on something else right after one of these buttons isn’t ignored',
   up('reset');
   click('reset');
   assert.deepEqual(done, ['flip-over', 'reset']);
+});
+
+// --- Keyboard ---------------------------------------------------------------------------
+
+test('on the stage, the keys turn the piece, lift it, pick another one, or undo', () => {
+  const { done, key } = openButtons();
+  for (const name of ['q', 'e', 'w', 'a', 's', 'D', 'x', 'c', '3', ' ', 'z', 'Z']) key(name);
+  assert.deepEqual(done, [
+    'turn-left', 'turn-right', 'flip-over', 'flip-sideways', 'flip-over', 'flip-sideways', 'pickBeside -1', 'pickBeside 1',
+    'pick 2', 'liftOrPlace', 'undo', 'undo',
+  ]);
+});
+
+test('over the board, WASD moves the piece, and Q, E, X and C do nothing', () => {
+  const { done, spot, key } = openButtons();
+  spot.isOverBoard = true;
+  for (const name of ['q', 'e', 'x', 'c', 'w', 'a', 's', 'd', '3', ' ', 'z']) key(name);
+  assert.deepEqual(done, ['carry 0 1', 'carry -1 0', 'carry 0 -1', 'carry 1 0', 'pick 2', 'liftOrPlace', 'undo']);
+});
+
+test('the arrow keys and Enter do nothing', () => {
+  const { done, spot, key } = openButtons();
+  for (const isOverBoard of [false, true]) {
+    spot.isOverBoard = isOverBoard;
+    for (const name of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter']) key(name);
+  }
+  assert.deepEqual(done, []);
+});
+
+test('while a piece is dragged, the keys only turn it', () => {
+  const { done, state, key } = openButtons();
+  state.drag = { lifted: true };
+  for (const name of ['q', 'w', 'x', 'z', ' ', '3']) key(name);
+  assert.deepEqual(done, ['turn-left', 'flip-over']);
+});
+
+test('holding down Z or Space only counts once', () => {
+  const { done, key } = openButtons();
+  for (const name of ['z', ' ']) {
+    key(name);
+    key(name, { repeat: true });
+  }
+  assert.deepEqual(done, ['undo', 'liftOrPlace']);
 });

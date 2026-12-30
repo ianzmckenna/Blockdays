@@ -160,15 +160,10 @@ function createMoves(state, view, timer, onSolved) {
     }
   }
 
-  // Puts a hovering piece down. If it doesn't fit, it stays where it is.
+  // Puts a hovering piece down, which makes it the newest on the board. If it doesn't fit, it stays where it is.
   function place() {
     if (!overBoard()) return;
-    if (!state.carried) {
-      selectNext();
-      show();
-      return;
-    }
-    const { piece, at } = state.carried;
+    const { piece, at } = state.carried ?? { piece: state.selected, at: state.game.pieces[state.selected].at };
     if (Rules.fits(state, piece, state.game.pieces[piece].o, at)) {
       state.carried = null;
       put(piece, at);
@@ -177,9 +172,19 @@ function createMoves(state, view, timer, onSolved) {
     }
   }
 
-  function toggleHover() {
-    if (overBoard()) backToStage();
+  function liftOrPlace() {
+    if (overBoard()) place();
     else carry(0, 0);
+  }
+
+  // Brings the hovering piece back to the stage, or else the newest one on the board. Again and again, that takes the
+  // pieces off in the opposite order that they were placed in.
+  function undo() {
+    if (!overBoard()) {
+      if (!state.game.order.length) return;
+      state.selected = state.game.order.at(-1);
+    }
+    backToStage();
   }
 
   // --- Turning and flipping ----------------------------------------------------------------
@@ -314,6 +319,6 @@ function createMoves(state, view, timer, onSolved) {
 
   return {
     TURNS, isBehind, show, frameBoard, selectNext, put, pick, pickBeside, shakeBlockers, lift, undoLift, moveDrag,
-    dropCarried, carry, overBoard, backToStage, place, toggleHover, reorient, begin, hint, resetGame,
+    dropCarried, carry, overBoard, backToStage, place, liftOrPlace, undo, reorient, begin, hint, resetGame,
   };
 }

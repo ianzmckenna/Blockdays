@@ -30,7 +30,7 @@
 </head>
 <body class="intro">
   <canvas id="scene" tabindex="0" role="application" aria-label="Puzzle board" aria-describedby="keys"></canvas>
-  <p id="keys" class="visually-hidden">Press 1 to 8, or the left and right arrow keys, to pick a piece. Press Q or E to rotate it, A or D to flip it left or right, and W or S to flip it forward or backward. Press Space to hold it over the board, the arrow keys to move it, and Enter to place it. Press Space again or Escape to put it back. Press H for a hint, and R to reset the game.</p>
+  <p id="keys" class="visually-hidden">Press 1 to 8, or X or C, to pick a piece. Press Q or E to rotate it, A or D to flip it left or right, and W or S to flip it forward or backward. Press Space to hold it over the board, W, A, S or D to move it, and Space again to place it. Press Z or Escape to put it back. Press Z again to take back the last piece you placed. Press H for a hint, and R to reset the game.</p>
 
   <section id="splash">
     <h1>Blockdays</h1>
@@ -160,21 +160,14 @@
     <div class="shortcuts">
       <div>
         <span class="keys"><kbd>1</kbd>–<kbd>8</kbd></span>
-        <span class="keys">
-          <kbd><svg viewBox="0 0 24 24" role="img" aria-label="Left"><path id="left-arrow" d="M20 12H4.5M11 5l-7 7 7 7"/></svg></kbd>
-          <kbd><svg viewBox="0 0 24 24" role="img" aria-label="Right"><path id="right-arrow" d="M4 12h15.5M13 5l7 7-7 7"/></svg></kbd>
-        </span>Pick a piece
+        <span class="keys"><kbd>X</kbd><kbd>C</kbd></span>Pick a piece
       </div>
-      <div><span class="keys"><kbd>Space</kbd></span>Lift</div>
+      <div><span class="keys"><kbd>Space</kbd></span>Lift &amp; Place</div>
       <div>
-        <span class="keys"><kbd><svg viewBox="0 0 24 24" role="img" aria-label="Up"><path d="M12 20V4.5M5 11l7-7 7 7"/></svg></kbd></span>
-        <span class="keys">
-          <kbd><svg viewBox="0 0 24 24" role="img" aria-label="Left"><use href="#left-arrow"/></svg></kbd>
-          <kbd><svg viewBox="0 0 24 24" role="img" aria-label="Down"><path d="M12 4v15.5M5 13l7 7 7-7"/></svg></kbd>
-          <kbd><svg viewBox="0 0 24 24" role="img" aria-label="Right"><use href="#right-arrow"/></svg></kbd>
-        </span>Move
+        <span class="keys"><kbd>W</kbd></span>
+        <span class="keys"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>Move
       </div>
-      <div><span class="keys"><kbd>Enter</kbd></span>Place</div>
+      <div><span class="keys"><kbd>Z</kbd></span>Undo</div>
       <div><span class="keys"><kbd>R</kbd></span>Reset</div>
     </div>
   </dialog>
@@ -302,7 +295,7 @@
       </div>
     </div>
     <div id="history-day" class="history-day">
-      <button class="icon" id="day-back" aria-label="Back to the profile"><svg viewBox="0 0 24 24"><use href="#left-arrow"/></svg></button>
+      <button class="icon" id="day-back" aria-label="Back to the profile"><svg viewBox="0 0 24 24"><path d="M20 12H4.5M11 5l-7 7 7 7"/></svg></button>
       <h2 id="day-name" tabindex="-1"><span id="day-name-text"></span></h2>
       <dl class="stat-cards found-cards">
         <div><dt>Best time<span class="visually-hidden"> without hints</span></dt><dd id="day-best"></dd></div>

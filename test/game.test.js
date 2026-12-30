@@ -134,6 +134,57 @@ test('turning a piece shows the way it goes, even once it looks the same again',
   assert.deepEqual(shown, [right, right, flip, { ...flip, angle: -Math.PI }]);
 });
 
+// --- Undo -------------------------------------------------------------------------------
+
+test('undo takes pieces off from the newest to the oldest, onto the stage', () => {
+  const { $, state, moves, place } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  moves.undo(); // Nothing's on the board yet.
+  assert.equal(state.selected, 0);
+  place(3);
+  assert.equal(state.selected, 3);
+  for (const piece of [2, 1, 0]) {
+    moves.undo();
+    assert.equal(state.selected, piece);
+    assert.equal(state.game.pieces[piece].at, null);
+    assert.equal(state.game.order.length, piece);
+  }
+  moves.undo();
+  assert.equal(state.selected, 0);
+});
+
+test('a piece taken off from the middle leaves the others in order to undo', () => {
+  const { $, state, moves, place } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  place(4);
+  moves.pick(1); // It's on the board, so it hovers there, and goes back first.
+  moves.undo();
+  assert.equal(state.selected, 1);
+  assert.deepEqual([...state.game.order], [0, 2, 3]);
+  moves.undo();
+  assert.deepEqual([...state.game.order], [0, 2]);
+});
+
+test('lifting and placing with the keyboard makes a piece the newest', () => {
+  const { $, state, moves, place } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  place(3);
+  moves.pick(0);
+  moves.liftOrPlace(); // It's already hovering, right where it was.
+  assert.deepEqual([...state.game.order], [1, 2, 0]);
+  assert.equal(state.selected, 3);
+  moves.undo();
+  moves.liftOrPlace(); // up, over its last place
+  assert.equal(state.carried.piece, 0);
+  assert.deepEqual([...state.game.order], [1, 2]);
+  moves.undo(); // only sends it back
+  assert.equal(state.carried, null);
+  assert.deepEqual([...state.game.order], [1, 2]);
+  moves.liftOrPlace();
+  moves.liftOrPlace();
+  assert.deepEqual([...state.game.order], [1, 2, 0]);
+});
+
 // --- Accounts ---------------------------------------------------------------------------
 
 async function openWithAccounts() {

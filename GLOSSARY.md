@@ -94,8 +94,9 @@ Up to 700px wide, the header is tighter, with the date under the name. The code 
 | **Row** | The small pieces waiting under the stage. | `ROW`, spot `'row'` | `waiting`, `line`, "lined up" |
 | **Held** | Over the board but not placed, by either of the next two. | spot `'held'`, `heldAt` | `overBoard`, `HELD_Z`, "hovering", "floats" |
 | **Dragged** | Held with a mouse or finger. | `state.drag`, `body.dragging` | `lifted`, `lift` |
-| **Carried** | Held with the keyboard. | `state.carried`, `carry` | `toggleHover`, "Lift" (in the help) |
+| **Carried** | Held with the keyboard. | `state.carried`, `carry` | `liftOrPlace`, "Lift" (in the help) |
 | **Placed** | On its squares on the board. | `put`, `placedPieces`, spot `'board'` | `place`, "land" |
+| **Undo** | Bringing the held piece back to the stage, or else the newest placed one. | `undo`, `game.order` | `backToStage` |
 | **Ghost** | The outline that shows where a held piece would land. | `showGhost` | `footprint`, `buildFootprintGeometry` |
 | **Turn** | Rotating a piece a quarter turn. | `turnLeft`, `turnRight`, `#turn-left`, `#turn-right` | `reorient`, "Rotate" (in the help), "Rotate left", "Rotate right" |
 | **Flip sideways** | Turning a piece over, left to right. | `flipSideways`, `#flip-sideways` | "Flip" (in the help), "flip it left or right" |
@@ -144,7 +145,7 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 | **Example calendar** | The empty board under the example's pieces, with every month and day. | `#example-calendar` | "The calendar" |
 | **Pointer** | The arrow that drags the red piece in, or a finger on touchscreens. | `.pointer` | `.cursor`, `.finger` |
 | **Turns** | The pictures of the tools under Rotate, Flip and Hint, with their keys. | `.turns` | "Pictures of the buttons" |
-| **Shortcuts** | The rest of the keyboard keys: Pick a piece, Lift, Move, Place and Reset. Touchscreens don't show any keys. | `.shortcuts` | `.keys`, `#keys` (all the keys, for screen readers) |
+| **Shortcuts** | The rest of the keyboard keys: Pick a piece, Lift & Place, Move, Undo and Reset. Touchscreens don't show any keys. | `.shortcuts` | `.keys`, `#keys` (all the keys, for screen readers) |
 
 ### Hint prompt
 

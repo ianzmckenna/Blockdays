@@ -129,12 +129,14 @@ function createInput(state, view, moves, canvas, hintPrompt) {
     w: ['flip-over'], s: ['flip-over', { backward: true }],
     d: ['flip-sideways'], a: ['flip-sideways', { backward: true }],
   };
-  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  // Over the board, these move the piece instead, and Q, E, X and C do nothing.
+  const STEPS = { a: [-1, 0], d: [1, 0], w: [0, 1], s: [0, -1] };
+  const NEIGHBORS = { x: -1, c: 1 };
   // Outline the board only when it was reached with Tab, not on every key press.
   document.addEventListener('keyup', (e) => { if (e.key === 'Tab') canvas.classList.add('tabbed'); });
   canvas.addEventListener('blur', () => canvas.classList.remove('tabbed'));
-  // Space and Enter press a button reached with Tab. One that was clicked also keeps the focus, but then they're for
-  // the piece.
+  // Space and Enter press a button reached with Tab. One that was clicked also keeps the focus, but then Space is for
+  // the piece, and Enter does nothing.
   let tabbing = false;
   let spaceTaken = false;
   document.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabbing = true; }, true);
@@ -155,34 +157,35 @@ function createInput(state, view, moves, canvas, hintPrompt) {
 
   function pressKey(e) {
     const pressed = e.key.toLowerCase();
-    if (KEYS[pressed]) {
-      moves.reorient(...KEYS[pressed]);
+    if (KEYS[pressed] || NEIGHBORS[pressed]) {
+      pressPieceKey(pressed);
       return;
     }
     if (state.drag) return;
-    if (ARROWS[e.key]) pressArrow(e);
+    if (pressed === 'z' && !e.repeat) moves.undo(); // Holding it down would clear the board.
     else if (e.key === ' ' || e.key === 'Enter') pressMainKey(e);
     else if (e.key === 'Escape') moves.backToStage();
     else if (/^[1-8]$/.test(e.key)) moves.pick(Number(e.key) - 1);
     else if (pressed === 'h' && !e.repeat && Settings.hints) hintPrompt.request(); // Not while the button is hidden.
   }
 
-  function pressArrow(e) {
-    e.preventDefault();
-    const [dx, dy] = ARROWS[e.key];
-    if (moves.overBoard()) moves.carry(dx, dy);
-    else if (dx) moves.pickBeside(dx);
+  // The keys that depend on where the piece is. A piece that's being dragged can still be turned.
+  function pressPieceKey(pressed) {
+    if (!state.drag && moves.overBoard()) {
+      if (STEPS[pressed]) moves.carry(...STEPS[pressed]);
+    } else if (KEYS[pressed]) {
+      moves.reorient(...KEYS[pressed]);
+    } else if (!state.drag) {
+      moves.pickBeside(NEIGHBORS[pressed]);
+    }
   }
 
-  // Space lifts a piece or sends it back, and Enter puts it down.
   function pressMainKey(e) {
     if (tabbing && e.target.closest('button')) return;
     e.preventDefault();
-    const isSpace = e.key === ' ';
-    if (isSpace) spaceTaken = true;
-    if (e.repeat) return;
-    if (isSpace) moves.toggleHover();
-    else moves.place();
+    if (e.key !== ' ') return;
+    spaceTaken = true;
+    if (!e.repeat) moves.liftOrPlace();
   }
 
   // --- Buttons --------------------------------------------------------------------------------
