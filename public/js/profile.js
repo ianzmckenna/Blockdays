@@ -303,6 +303,7 @@ function createProfile(state, dialogs, calendar, motion) {
     if ($('day-news').textContent !== text) $('day-news').textContent = text;
   }
 
+  let drawnDay = ''; // the day that its page has now
   function drawDay() {
     for (const button of $('history-month').children) {
       const picked = button.dataset.day === historyDay;
@@ -310,6 +311,21 @@ function createProfile(state, dialogs, calendar, motion) {
       button.ariaPressed = picked;
     }
     if (!historyDay) return;
+    const isOnShow = drawnDay === historyDay && $('profile').classList.contains('on-day');
+    if (isOnShow && motion.isPageMoving) {
+      motion.oncePageStops(drawDay); // What has loaded meanwhile comes in once the page has.
+      return;
+    }
+    const isArriving = isOnShow && solutions && $('day-about').classList.contains('loading');
+    drawnDay = historyDay;
+    if (isArriving) motion.revealDay(fillDay);
+    else fillDay();
+    motion.joinWave();
+  }
+
+  // Until the day's solutions have loaded, all of it is blank, with the same wave passing over it as in the profile.
+  function fillDay() {
+    const isLoading = !solutions;
     strip.draw(historyDay);
     const { month, day } = Dates.monthAndDay(historyDay);
     const total = countSolutions(month, day);
@@ -322,12 +338,14 @@ function createProfile(state, dialogs, calendar, motion) {
 
     const solution = solutions?.[shown];
     const news = solutionNews(results);
+    for (const id of ['day-cards', 'day-about']) $(id).classList.toggle('loading', isLoading);
+    $('day-blank').hidden = !isLoading;
     $('day-solution').hidden = !solution;
-    $('day-outline').hidden = Boolean(solution);
-    $('day-empty').hidden = !news;
+    $('day-outline').hidden = isLoading || Boolean(solution);
+    $('day-empty').hidden = isLoading || !news;
     $('day-empty').textContent = news;
     if (solution) drawSolution(solution, news);
-    else tell(`No solutions yet. ${news}`); // as it says above the outline
+    else tell(isLoading ? news : `No solutions yet. ${news}`); // as it says above the outline
   }
 
   function bestText(results) {

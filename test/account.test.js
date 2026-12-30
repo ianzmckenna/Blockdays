@@ -329,6 +329,22 @@ test('a day isn’t asked for once the player has left it', async () => {
   }
 });
 
+test('going past days whose month is still loading doesn’t ask for each of them too', async () => {
+  const page = await openSignedIn();
+  await openDay(page, '12-10');
+  let answer;
+  page.server.hold = new Promise((resolve) => { answer = resolve; });
+  const { reads } = page.server;
+  for (let i = 0; i < 60; i++) page.$('day-next').click(); // to February 8, whose month wasn't here yet
+  assert.equal(page.$('day-name').ariaLabel, 'February 8');
+  assert.deepEqual(partsOf(page), ['day-blank']);
+  answer();
+  await settle();
+  // It came in with its month. January was here already, and March is next to it.
+  assert.deepEqual(partsOf(page), ['day-outline', 'day-empty']);
+  assert.equal(page.server.reads, reads + 29 + 31);
+});
+
 test('a hint waits until a dragged piece is let go of, so pieces never overlap', async () => {
   const page = await openSignedIn();
   const { state, moves, Puzzle, Rules } = page;
@@ -509,6 +525,48 @@ test('a day without solutions says so, until there is one', async () => {
   await openDay(page);
   assert.equal(page.$('day-empty').textContent, '');
   assert.deepEqual(['day-outline', 'day-solution'].map((id) => page.$(id).hidden), [true, false]);
+});
+
+// Which parts of the day page are on show, and the days of its strip that are blank.
+const partsOf = (page) => ['day-blank', 'day-solution', 'day-outline', 'day-empty'].filter((id) => !page.$(id).hidden);
+const blankDaysOf = (page) => page.$('day-strip').children.filter((day) => day.classList.contains('loading'))
+  .map((day) => day.dataset.day);
+
+test('the day page is blank until its solutions have loaded, instead of saying there are none', async () => {
+  const page = await openPage({ date: TODAY });
+  await page.server.signIn('ann');
+  page.profile.open();
+  await settle();
+  let answer;
+  page.server.hold = new Promise((resolve) => { answer = resolve; });
+  for (let i = 0; i < 4; i++) page.$('history-back').click(); // The months next to today's are here already.
+  page.$('history-month').children[14].click();
+  await settle();
+  assert.deepEqual(partsOf(page), ['day-blank']);
+  assert.ok(['day-cards', 'day-about'].every((id) => page.$(id).classList.contains('loading')));
+  assert.doesNotMatch(page.$('day-news').textContent, /No solutions/);
+  assert.ok(blankDaysOf(page).includes('08-15'));
+
+  answer();
+  await settle();
+  assert.deepEqual(partsOf(page), ['day-outline', 'day-empty']);
+  assert.ok(!['day-cards', 'day-about'].some((id) => page.$(id).classList.contains('loading')));
+  assert.match(page.$('day-news').textContent, /No solutions yet/);
+  assert.deepEqual(blankDaysOf(page), []);
+});
+
+test('no day stays blank if its month can’t be loaded', async () => {
+  const page = await openPage({ date: TODAY });
+  await page.server.signIn('ann');
+  page.profile.open();
+  await settle();
+  page.server.online = false;
+  for (let i = 0; i < 4; i++) page.$('history-back').click();
+  page.$('history-month').children[0].click(); // The strip has days of the month before it too.
+  await settle();
+  assert.match(page.$('day-empty').textContent, /couldn’t be loaded/);
+  assert.deepEqual(partsOf(page), ['day-outline', 'day-empty']);
+  assert.deepEqual(blankDaysOf(page), []);
 });
 
 test('a result without a time doesn’t stop the day from loading', async () => {

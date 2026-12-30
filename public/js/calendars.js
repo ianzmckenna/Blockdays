@@ -153,11 +153,20 @@ function createCalendar(state, motion) {
     host.draw?.();
   }
 
-  // Gives days that are elsewhere the same looks. Each button has its `data-day`.
+  // Whether a day's look may still change once its month has loaded. If the month on show doesn't load, the ones around
+  // it aren't asked for either: see loadMonths.
+  const isUnknown = (dayKey, look) => !look && !SavedHistory.solutionsFor(dayKey)
+    && ![month, Dates.monthAndDay(dayKey).month].some(SavedHistory.hasFailed);
+  // Gives days that are elsewhere the same looks, or none while those are unknown. Each button has its `data-day`.
   function drawDays(buttons) {
     const lookOf = looksNow();
     const marks = { today: Dates.dayOf(Dates.today()), playing: Dates.dayOf(state.key) };
-    for (const button of buttons) drawDayButton(button, lookOf(button.dataset.day), textOfLook, marks);
+    for (const button of buttons) {
+      const look = lookOf(button.dataset.day);
+      const isLoading = isUnknown(button.dataset.day, look);
+      drawDayButton(button, look, textOfLook, isLoading ? {} : marks);
+      button.classList.toggle('loading', isLoading);
+    }
   }
 
   // `by` is 1 if it's a later month, or -1 if it's an earlier one.

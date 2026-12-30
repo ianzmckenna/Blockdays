@@ -825,7 +825,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 .day-solution { margin-top: 14px; }
 .day-solution p { margin: 0; }
 .day-picture { margin-block: 14px 24px; }
-.day-picture .board, .day-outline { --cell: clamp(24px, (100vw - 154px) / 8, 34px); }
+.day-picture .board, .day-outline, .day-blank { --cell: clamp(24px, (100vw - 154px) / 8, 34px); }
 #day-label { display: flex; align-items: center; gap: 10px; width: max-content; margin: 0 auto; }
 #day-label .badge-box { --size: 36px; }
 #day-number { font-family: var(--label); font-size: 20px; }
@@ -862,6 +862,36 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 /* Under a solution, it goes in the room for the dots, which make way for it. */
 .day-solution:not([hidden]) ~ #day-empty { margin: -14px 0 0; line-height: 14px; text-align: center; }
 .day-solution:has(~ #day-empty:not([hidden])) .dots { visibility: hidden; }
+/* Blank shapes in place of a solution that's still loading. They're where its parts are going to be. */
+.day-blank { margin-top: 14px; }
+.day-blank span { position: relative; height: 14px; border-radius: 6px; background: var(--soft); }
+.blank-label { display: flex; align-items: center; justify-content: center; gap: 10px; height: 36px; }
+.blank-label span { width: 50px; height: 18px; --steps: 5; }
+.blank-label span:last-child { width: 36px; height: 36px; border-radius: 22%; --steps: 5.5; }
+/* The shape is the outer line of the outline above. */
+.day-blank .blank-board {
+  --steps: 7;
+  display: block;
+  width: calc(8 * var(--cell));
+  height: calc(8 * var(--cell));
+  margin: 14px auto 24px;
+  border-radius: 0;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800'%3E%3Cpath d='M40 4H660a36 36 0 0 1 36 36V200a4 4 0 0 0 4 4H760a36 36 0 0 1 36 36V660a36 36 0 0 1-36 36H400a4 4 0 0 0-4 4V760a36 36 0 0 1-36 36H40a36 36 0 0 1-36-36V40a36 36 0 0 1 36-36z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+}
+.blank-text {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(1.3 * 17px + 2px + 1.3 * 15px); /* the solution's two lines of text */
+  margin-bottom: 22px; /* its dots */
+  padding: 0 16px;
+}
+.blank-text span { width: 36px; --steps: 9; }
+.blank-text span:nth-child(2) { width: 92px; }
+.blank-text span:nth-child(3) { width: 56px; }
+.blank-text span:nth-child(4) { width: 112px; }
+.blank-text span:nth-child(even) { justify-self: end; --steps: 9.5; }
 .solve-text .badge-box, #day-label:not(.old-text) { position: relative; } /* what the bubble is under */
 .badge { display: block; width: var(--size); height: var(--size); padding: 0; border: 0; border-radius: 22%; background: none; }
 .badge:disabled { pointer-events: none; } /* an empty one */
@@ -1065,12 +1095,15 @@ label.setting { cursor: pointer; }
 }
 .badge.starred { background-position: calc(-0.5 * var(--size)) calc(-0.92 * var(--size)); background-size: 200% 200%; }
 
-/* The profile before it has loaded: the same boxes and days, but blank, with a wave passing over them. */
-.stat-cards.loading div > * { visibility: hidden; }
-.month.loading button { border-color: transparent; background: var(--soft); color: transparent; }
+/* The profile before it has loaded: the same boxes and days, but blank, with a wave passing over them. The day page is
+   the same, but in its strip, only the days that aren't known yet are blank. */
+.stat-cards.loading > div > :not(.old-text), .stat-cards .old-text.loading > * { visibility: hidden; }
+#day-cards { --steps: 3; }
+#day-cards > :last-child { --steps: 4.5; }
+.month.loading button, .month .loading { border-color: transparent; background: var(--soft); color: transparent; }
 /* The wave is another color over each of them, which comes and goes. Browsers can do that without drawing them again. */
 .loading:is(.stat-cards, .month) > * { position: relative; }
-.loading:is(.stat-cards, .month) > *::after {
+.loading:is(.stat-cards, .month) > *::after, .month .loading::after, .day-blank span::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -1078,8 +1111,9 @@ label.setting { cursor: pointer; }
   background: var(--line);
   opacity: 0;
 }
-.month.loading > *::after { inset: -1px; } /* over the border too */
-:root:not(.calm) .loading:is(.stat-cards, .month):not(.still) > *::after {
+.month.loading > *::after, .month .loading::after { inset: -1px; } /* over the border too */
+:root:not(.calm) .loading:is(.stat-cards, .month):not(.still) > :not(.still)::after,
+:root:not(.calm) :is(.month .loading, .day-blank span):not(.still)::after {
   animation: wave 1.8s ease-in-out calc(var(--steps) * 0.1s) infinite;
 }
 @keyframes wave { 0%, 42%, 100% { opacity: 0; } 20% { opacity: 1; } }
@@ -1197,8 +1231,8 @@ label.setting { cursor: pointer; }
   .found-cards div { padding-inline: 12px; }
 }
 /* The day's page can't need more space than the profile, which is shortest for its width right above 480px. */
-@media (max-width: 500px) { .day-picture, .day-outline svg { margin-bottom: 14px; } }
-@media (min-width: 480.02px) and (max-width: 500px) { .day-picture, .day-outline svg { margin-block: 11px; } }
+@media (max-width: 500px) { .day-picture, .day-outline svg, .day-blank .blank-board { margin-bottom: 14px; } }
+@media (min-width: 480.02px) and (max-width: 500px) { .day-picture, .day-outline svg, .day-blank .blank-board { margin-block: 11px; } }
 /* On phones, the day's page takes some of the space under it too. What it still needs goes under the profile's note: the
    most at 426px, where the day's board is as big as it gets, and nothing below 378px or above 445px. */
 @media (max-width: 480px) {

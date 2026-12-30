@@ -207,7 +207,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Key** | The bubble that explains today, playing and the days' looks. | `#month-key`, `createBubble` | `#month-looks`, `.mark` (today and playing), "bubble" |
 | **Key button** | The question mark that opens it. | `#key-open` | "question mark" |
 | **Note** | The line under the days. | `#history-note` | — |
-| **Wave** | The shimmer over the days and stats while they load. | `wave`, `.loading` | `isWaiting`, "blank" |
+| **Wave** | The shimmer over the days and stats while they load, here and on the day page. | `wave`, `.loading` | `isWaiting`, "blank" |
 
 **Day page**, which opens when a day is picked
 
@@ -229,6 +229,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Solution time** | How long the solution took, with its hints, under the picture. | `#day-time`, `#day-hints` | — |
 | **Solved date** | When the solution was first solved. The time is when it was saved, and it's left out if that was on a later date. | `#day-date`, `#day-solved`, `Records.whenSolved` | — |
 | **Day outline** | The board's outer and inner walls in dots, in place of the day solution while there's none to show. "No solutions yet" is above it, and what's going on is under it. | `#day-outline`, `#day-empty` | "no solutions", "empty state" |
+| **Day blank** | Gray shapes in place of the day solution until it has loaded, with the wave passing over them. | `#day-blank` | "blank" |
 | **Dots** | Which solution is on show. | `#day-dots` | Words, such as 2 of 9, for more than `MOST_DOTS` |
 | **Swipe** | Moving a finger sideways over the calendar, the day cards or the day solution. It's the same as pressing an arrow beside the month's name, a day arrow, or an arrow beside the picture. | `listenForSwipes` | — |
 
