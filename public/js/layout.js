@@ -33,7 +33,7 @@ function createLayout(isFlat = false) {
   const FLAT_INTRO = {
     pieceHeight: 7.6, pieceStep: 0, pieceSpread: 1.14, bobHeight: 0.3, bobSeconds: 10,
     turnAngle: 5, // degrees each piece turns to either side while it bobs
-    swayAngle: 1, swaySeconds: 10,
+    swayAngle: 2, swaySeconds: 10,
   };
   // Off the board, the selected piece lies on the stage at full size, with room for four squares either way.
   // The other pieces wait in a row under it, small enough to fit whichever way they're turned.
