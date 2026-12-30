@@ -333,6 +333,49 @@ test('signing in keeps a solve made while signed out on the board, and signing o
   assert.equal(game.state.game.order.length, 3);
 });
 
+for (const [name, next] of [['switching accounts', 'bob'], ['signing out', null]]) {
+  test(`a puzzle that was reset before ${name} stays on the board once it’s solved again`, async () => {
+    const game = await openWithAccounts();
+    await game.server.signIn('ann');
+    game.$('play').click();
+    game.place(8);
+    await settle();
+    game.moves.resetGame();
+    await game.server.signIn(next);
+    game.wait(10);
+    game.place(8);
+    await settle();
+    assert.equal(game.state.game.done, true);
+    assert.equal(game.state.game.order.length, 8);
+    assert.equal(game.state.game.first.uid, next ?? undefined);
+    assert.equal(game.state.game.first.time, 10);
+    // Signed out, it's only kept for the visit.
+    assert.equal(savedDay(game)?.done, next ? true : undefined);
+  });
+}
+
+test('a puzzle solved again after midnight with another account leaves the new day’s result to its own solve', async () => {
+  const game = await openWithAccounts();
+  await game.server.signIn('ann');
+  game.$('play').click();
+  game.place(8);
+  await settle();
+  game.moves.resetGame();
+  await game.server.signIn('bob');
+  game.clock.now = at(23, 0);
+  game.place(8);
+  await settle();
+  assert.equal(game.state.key, TODAY);
+  assert.equal(game.state.game.done, true);
+  game.$('go-back').click();
+  game.$('play').click();
+  assert.equal(game.state.key, '2026-12-23');
+  assert.equal(game.state.game.first, undefined);
+  game.place(8);
+  await settle();
+  assert.ok(game.server.records.has('users/bob/dailyResults/2026-12-23'));
+});
+
 // --- More than one tab ------------------------------------------------------------------
 
 test('a tab without any moves shows what another tab solved', () => {

@@ -328,12 +328,13 @@ function createMoves(state, view, timer, onSolved) {
     // With hints, it only counts as a solution found, and leaves the day's result to a later solve without any.
     // Each player who shares this browser has a first solve of their own.
     const isFirst = !first || (first.uid && first.uid !== uid) || (first.hints > 0 && !hints);
-    Account.record({ key: state.key, owner, time, hints, on, daily: isFirst && !hints && state.key === on });
     state.game.on = on;
     state.game.first = isFirst ? { time, hints, on, ...(uid && { uid }) } : first;
     if (!uid) Store.addSolve({ dateKey: state.key, solvedOn: on, hints });
     Store.setDay(state.key, state.game);
     known = savedCopy();
+    // Only now, since it tells the other parts, and game.js clears a solve that still has another account's `first`.
+    Account.record({ key: state.key, owner, time, hints, on, daily: isFirst && !hints && state.key === on });
     const puzzle = state.key;
     // Let the last piece land and the board reach the middle of the screen before the ripple.
     const isStillSolved = () => state.playing && state.key === puzzle && state.game.done;
