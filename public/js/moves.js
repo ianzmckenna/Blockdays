@@ -117,7 +117,7 @@ function createMoves(state, view, timer, onSolved) {
   function moveDrag() {
     const p = view.pointAt(state.drag.x, state.drag.y);
     if (!p) return;
-    state.drag.at = { x: p.x + state.drag.grip.x, y: p.y + state.drag.grip.y + (state.drag.touch ? 0.9 : 0) };
+    state.drag.at = { x: p.x + state.drag.grip.x, y: p.y + state.drag.grip.y };
     const { o } = state.game.pieces[state.drag.piece];
     state.drag.spot = Rules.closestFit(state, state.drag.piece, o, view.dropPoint(state.drag.at));
     view.showGhost(state.drag.piece, o, state.drag.spot);

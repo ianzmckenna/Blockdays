@@ -52,7 +52,7 @@ function createInput(state, view, moves, canvas, hintPrompt) {
     const center = view.piecePosition(piece);
     const scale = view.pieceScale(piece);
     state.drag = {
-      piece, id: e.pointerId, touch: e.pointerType === 'touch',
+      piece, id: e.pointerId,
       startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY,
       grip: { x: (center.x - p.x) / scale, y: (center.y - p.y) / scale },
       lifted: false, spot: null,
