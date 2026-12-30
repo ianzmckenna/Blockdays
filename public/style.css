@@ -11,6 +11,7 @@
 
 /* The colors that differ between the themes. Browsers can only fade a variable if they know its type. */
 @property --page { syntax: '<color>'; inherits: true; initial-value: #fcfcfc; }
+@property --page-dimmed { syntax: '<color>'; inherits: true; initial-value: #fefefe; }
 @property --card { syntax: '<color>'; inherits: true; initial-value: #fff; }
 @property --ink { syntax: '<color>'; inherits: true; initial-value: #121212; }
 @property --on-ink { syntax: '<color>'; inherits: true; initial-value: #fff; }
@@ -46,12 +47,14 @@
   --darkness: 0; /* 1 in the dark theme. rendering.js follows it, to fade along with the page. */
   transition: var(--fade);
   /* "all" would leave variables out. */
-  transition-property: --darkness, --page, --card, --ink, --on-ink, --ink-hover, --muted, --line, --soft, --hover,
-    --tool-hover, --beaten, --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line, --shade;
+  transition-property: --darkness, --page, --page-dimmed, --card, --ink, --on-ink, --ink-hover, --muted, --line, --soft,
+    --hover, --tool-hover, --beaten, --hint, --hint-hover, --pill-off, --pill-off-line, --tool-off, --tool-off-line,
+    --shade;
   /* For .bar: --page, and what it looks like under --shade. */
   --bar: #fcfcfc;
   --bar-dimmed: #fefefe;
   --page: #fcfcfc;
+  --page-dimmed: var(--bar-dimmed);
   --card: #fff; /* dialogs and buttons */
   --ink: #121212;
   --on-ink: #fff;
@@ -115,9 +118,12 @@ html, body { height: 100%; margin: 0; }
 html, dialog { touch-action: manipulation; }
 body.dragging { touch-action: none; }
 
+/* Zooming all the way out on an iPhone shows what's around the page for a moment, and so does swiping past the edge while
+   zoomed in. That has this color, but not the shading of a dialog, so it dims by itself. #scene covers it on the page. */
 body {
   overflow: hidden;
-  background: var(--page);
+  background: color-mix(in srgb, var(--page-dimmed) calc(100% * var(--dimmed)), var(--page));
+  transition: --dimmed 0.22s ease-in;
   color: var(--ink);
   font: 16px/1.45 var(--body);
   -webkit-tap-highlight-color: transparent;
@@ -156,6 +162,7 @@ body:has(dialog[open]:not(#hint-prompt)) .bar { --dimmed: 1; transition-timing-f
   height: 100%;
   display: block;
   outline: none;
+  background: var(--page); /* It's see-through where there's nothing on the table. */
   touch-action: pinch-zoom; /* One finger is for the game. */
   user-select: none;
   -webkit-user-select: none;
@@ -437,6 +444,7 @@ body::after {
   transition: opacity 0.22s ease-in;
 }
 body:has(dialog[open]:not(#hint-prompt))::after { opacity: 1; transition-timing-function: ease-out; }
+body:has(dialog[open]:not(#hint-prompt)) { --dimmed: 1; transition-timing-function: ease-out; }
 /* Only iPhones and iPads support this. Both stay off the edges there, where Safari would find them instead of .bar,
    and leave its bars in the old colors. The shading's shadow covers the rest: Safari doesn't find those. */
 @supports (-webkit-touch-callout: none) {
