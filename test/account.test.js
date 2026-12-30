@@ -577,6 +577,18 @@ test('a result without a time doesn’t stop the day from loading', async () => 
   assert.equal(solveText(page), '0:00, No hints');
 });
 
+test('a day’s starred solutions come first, then the rest, each in order of their numbers', async () => {
+  const page = await openSignedIn();
+  for (const [index, hints] of [[5, 0], [2, 1], [3, 0], [0, 1]]) await page.play(index, { hints });
+  await openDay(page);
+  const shown = [0, 1, 2, 3].map(() => {
+    const number = page.$('day-number').textContent;
+    page.$('solution-next').click();
+    return number;
+  });
+  assert.deepEqual(shown, ['#004', '#006', '#001', '#003']);
+});
+
 test('the day stays on the same solution when the history loads late', async () => {
   const page = await openSignedIn();
   for (const index of [0, 1, 2]) await page.play(index);

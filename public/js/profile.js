@@ -264,7 +264,7 @@ function createProfile(state, dialogs, calendar, motion) {
   }
 
   // Puts together what the account has about each solution: when it was first found, and the days it was the result of.
-  // The ones found on the day itself without hints come first.
+  // Starred ones come first, then the rest, each in order of their numbers.
   function describe(dayKey) {
     const results = Records.onDay(SavedHistory.results, dayKey);
     const discovered = SavedHistory.solutionsFor(dayKey) ?? [];
@@ -287,7 +287,8 @@ function createProfile(state, dialogs, calendar, motion) {
         when: Records.whenSolved(first, wins.includes(first)),
         look: Records.lookOfSolution(hints, wins.length > 0 || found.some(Records.isOnTime)),
       };
-    }).filter(({ number }) => number).sort((a, b) => b.look.includes('starred') - a.look.includes('starred'));
+    }).filter(({ number }) => number).sort((a, b) => b.look.includes('starred') - a.look.includes('starred')
+      || a.number - b.number);
   }
   const withoutHints = (records) => records.filter((record) => !record.hints);
   const savedAt = (record) => record.completedAt ?? 0;
