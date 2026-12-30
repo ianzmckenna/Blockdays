@@ -603,11 +603,25 @@ function createRendering(canvas, layout, wake) {
     labels.forEach(fillLabel);
     if (ghosts) buildGhosts();
     // Has the graphics card get the shaders ready all at once, while the rest of the game starts up.
-    Promise.all([sunScene, scene].map((each) => renderer.compileAsync(each, sun))).then(() => { hasShaders = true; });
+    Promise.all([sunScene, scene].map((each) => renderer.compileAsync(each, sun))).then(() => {
+      hasShaders = true;
+      onReady?.();
+    });
   }
   // Whether it can draw right away. Drawing sooner works too, but the page stops until the shaders are there.
   let hasShaders = false;
   const isReady = () => hasShaders;
+  // Gets the first drawing over with, which takes longer than the others, before anyone sees it. Nothing shows of it.
+  let onReady = null;
+  function warmUp() {
+    onReady = () => {
+      if (size.width) return; // It has been shown already.
+      resize(1, 1);
+      draw(sun, true);
+      clear();
+    };
+    if (hasShaders) onReady();
+  }
 
   // --- Sharpness ----------------------------------------------------------------
   const pace = createPace(SHARPNESS.length);
@@ -633,7 +647,7 @@ function createRendering(canvas, layout, wake) {
 
   return {
     scene, LIGHTING, addPart, place, addLabel, addGhosts, build, mixed, setPaint, onFade,
-    setLighting, placeSun, fade, keepPace: pace.take, resize, draw, clear, isReady,
+    setLighting, placeSun, fade, keepPace: pace.take, resize, draw, clear, isReady, warmUp,
   };
 }
 

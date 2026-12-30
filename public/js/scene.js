@@ -187,6 +187,14 @@ function createScene(canvas) {
     }
     return pictures.get(isFlat);
   }
+  // Makes the one that isn't shown, since that takes a moment. Then it's there when the player picks it.
+  function prepare() {
+    const isFlat = !picture.isFlat;
+    if (pictures.has(isFlat)) return;
+    try {
+      pictureFor(isFlat).rendering.warmUp();
+    } catch { /* This browser can't draw in 3D. The player hears about it when picking that. */ }
+  }
   // Goes to 2D or 3D. Returns whether that's a change. The new picture doesn't know about the game yet. Once it does,
   // `cross` has to be called to show it.
   function setFlat(isFlat) {
@@ -258,7 +266,7 @@ function createScene(canvas) {
   });
   // Both count from 0, so these say which one it is too.
   const inPicture = (count) => `${picture.isFlat ? '2d' : '3d'} ${count}`;
-  return Object.defineProperties(Object.assign(api, { setFlat, cross }), {
+  return Object.defineProperties(Object.assign(api, { setFlat, cross, prepare }), {
     moves: { get: () => (crossing?.isRunning ? `crossing ${crossing.moves}` : inPicture(picture.moves)) },
     trips: { get: () => inPicture(picture.trips) },
     studio: { get: () => pictureFor(false).studio },

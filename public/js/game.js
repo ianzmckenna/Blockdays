@@ -248,7 +248,10 @@
   $('open-help').addEventListener('click', () => dialogs.open('help'));
   $('open-stats').addEventListener('click', profile.openStats);
   $('open-profile').addEventListener('click', profile.open);
-  $('open-settings').addEventListener('click', () => dialogs.open('settings'));
+  $('open-settings').addEventListener('click', () => {
+    dialogs.open('settings');
+    setTimeout(view.prepare, 300); // once the dialog has faded in
+  });
   for (const id of ['splash-archive', 'results-archive']) $(id).addEventListener('click', archive.open);
 
   // ?date=2026-07-04 opens a past puzzle.

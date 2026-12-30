@@ -204,6 +204,6 @@ function createFlatRendering(canvas, layout, wake) {
   return {
     addPart, addLabel, addGhosts, mixed, setPaint, onFade, fade, resize, draw, clear, isReady,
     // Only 3D has these to do.
-    place() {}, build() {}, keepPace() {},
+    place() {}, build() {}, keepPace() {}, warmUp() {},
   };
 }
