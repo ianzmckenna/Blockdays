@@ -836,10 +836,12 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 #profile.on-day { overflow-x: hidden; } /* for what slides in from the side */
 /* While one turns into the other, profileMotion.js puts copies of them over the dialog. */
 #profile.moving { overflow: hidden; }
-#profile.moving .close { z-index: 2; }
+/* The copies have close buttons too, but this is the one that works. It has to stay in front of the page to be clicked. */
+#profile.moving > form { z-index: 1; opacity: 0; }
 .profile-layer { position: absolute; z-index: 1; left: 0; width: 100%; pointer-events: none; }
 .profile-layer > * { position: absolute; top: 0; width: 100%; }
 .profile-copy { overflow: hidden; will-change: opacity; }
+.profile-inside { position: relative; } /* for the buttons in the corners, which scroll along */
 .profile-box { background: var(--card); }
 .profile-box .profile-copy { transform-origin: 0 0; will-change: transform; }
 .profile-front { position: absolute; inset: 0; will-change: opacity; }
