@@ -206,6 +206,8 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* Opening screen */
 #splash {
+  --unit: max(1px, min(100vw / 720, 100vh / 1280)); /* A pixel, until a big screen makes everything here bigger. */
+  --gap: calc(24 * var(--unit)); /* above and below the buttons */
   position: fixed;
   inset: auto 0 0;
   padding: 0 24px max(5vh, 24px);
@@ -214,12 +216,21 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 }
 #splash h1 {
   margin: 0;
-  font: 700 clamp(44px, min(9.5vh, 16vw), 76px)/1 var(--display);
+  font: 700 clamp(44px, min(9.5vh, 16vw), 76 * var(--unit))/1 var(--display);
 }
-.tagline { margin: 10px 0 24px; font-size: clamp(17px, min(2.9vh, 5vw), 24px); line-height: 1.25; }
-.splash-buttons { display: flex; justify-content: center; gap: 10px; }
-.splash-buttons .pill { min-width: 138px; }
-.splash-date { margin: 24px 0 0; font-size: 15px; }
+.tagline {
+  margin: calc(10 * var(--unit)) 0 var(--gap);
+  font-size: clamp(17px, min(2.9vh, 5vw), 24 * var(--unit));
+  line-height: 1.25;
+}
+.splash-buttons { display: flex; justify-content: center; gap: calc(10 * var(--unit)); }
+.splash-buttons .pill {
+  min-width: calc(138 * var(--unit));
+  min-height: calc(46 * var(--unit));
+  padding: 0 calc(22 * var(--unit));
+  font-size: calc(16 * var(--unit));
+}
+.splash-date { margin: var(--gap) 0 0; font-size: calc(15 * var(--unit)); }
 .splash-date strong, .splash-date span { display: block; }
 body:not(.intro) #splash {
   opacity: 0;
@@ -227,11 +238,15 @@ body:not(.intro) #splash {
   pointer-events: none;
   transition: opacity 0.25s, visibility 0s 0.25s;
 }
+/* A very short screen needs the room for the board. */
+@media (max-height: 500px) { #splash { --gap: 12px; } }
 /* On a wide screen, the title is on the left, and the board is on the right. Their sizes go by the height, so a wider
    screen only moves them apart a little. game.js measures this to place the board: it gets what's on the right of this,
    except for as much space as there is on the left. layout.js and the footer go by the same rule. */
 @media (min-aspect-ratio: 5/4) and (min-width: 560px) {
   #splash {
+    --unit: max(1px, 100dvh / 900);
+    --gap: calc(24 * var(--unit)); /* The board is beside it, so it can stay this big. */
     --title: max(310px, 52.5dvh); /* These two fill the narrowest wide screen, which is 125dvh. */
     --board: min(72.5dvh, 100vw - var(--title));
     --spare: calc(100vw - var(--title) - var(--board));
@@ -246,7 +261,7 @@ body:not(.intro) #splash {
     transition: opacity 0.35s 0.15s, transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
   }
   #splash h1 { font-size: max(56px, 10dvh); }
-  .tagline { font-size: clamp(18px, 2.5dvh, 30px); }
+  .tagline { font-size: max(18px, 2.5dvh); }
   /* It leaves the way the board pushes it. */
   body:not(.intro) #splash {
     transform: translateX(-80px);
