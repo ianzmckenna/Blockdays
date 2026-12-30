@@ -81,6 +81,15 @@ function createScene(canvas) {
     return swaying || cameraMoving || piecesMoving || fading || keyMoving;
   }
 
+  // The window can go to a screen with more or fewer pixels without changing size.
+  function followPixels() {
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => {
+      wake();
+      followPixels();
+    }, { once: true });
+  }
+  followPixels();
+
   // Whatever this does has to call setView, which fits everything to the page's new size.
   new ResizeObserver(() => api.onLayout?.()).observe(canvas);
 
