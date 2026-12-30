@@ -119,7 +119,7 @@ html, dialog { touch-action: manipulation; }
 body.dragging { touch-action: none; }
 
 /* Zooming all the way out on an iPhone shows what's around the page for a moment, and so does swiping past the edge while
-   zoomed in. That has this color, but not the shading of a dialog, so it dims by itself. #flat-scene covers it otherwise. */
+   zoomed in. That has this color, but not the shading of a dialog, so it dims by itself. body::before covers it otherwise. */
 body {
   overflow: hidden;
   background: color-mix(in srgb, var(--page-dimmed) calc(100% * var(--dimmed)), var(--page));
@@ -156,8 +156,10 @@ body:has(dialog[open]:not(#hint-prompt)) .bar { --dimmed: 1; transition-timing-f
 .recolor-bars #keys { position: fixed; }
 
 /* In 2D, it's drawn on the canvas behind this one, which is empty then, but still what the player touches. Both are
-   see-through where there's nothing on the table. */
-#flat-scene { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; background: var(--page); }
+   see-through where there's nothing on the table, so this is the table. */
+body::before { content: ''; position: fixed; inset: 0; background: var(--page); }
+#scenes { isolation: isolate; } /* While one fades into the other, they're added up without the page behind them. */
+#flat-scene { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #scene {
   position: fixed;
   inset: 0;

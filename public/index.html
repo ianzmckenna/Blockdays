@@ -29,8 +29,10 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="intro">
-  <canvas id="flat-scene" aria-hidden="true"></canvas>
-  <canvas id="scene" tabindex="0" role="application" aria-label="Puzzle board" aria-describedby="keys"></canvas>
+  <div id="scenes">
+    <canvas id="flat-scene" aria-hidden="true"></canvas>
+    <canvas id="scene" tabindex="0" role="application" aria-label="Puzzle board" aria-describedby="keys"></canvas>
+  </div>
   <p id="keys" class="visually-hidden">Press 1 to 8, or the left and right arrow keys, to pick a piece. Press Q or E to rotate it, A or D to flip it left or right, and W or S to flip it forward or backward. Press Space to hold it over the board, the arrow keys to move it, and Enter to place it. Press Space again or Escape to put it back. Press H for a hint, and R to reset the game. Press Shift and 2 to see it in 2D, or Shift and 3 for 3D.</p>
 
   <section id="splash">

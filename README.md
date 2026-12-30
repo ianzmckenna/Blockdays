@@ -20,7 +20,7 @@ Drag or flick the opening screen to spin the board, in 3D. `SPIN` in [public/js/
 
 The gear icon opens the settings: 3D or 2D, theme, reduced motion, and whether to show the timer and the hint button. They're kept in the browser, separately from progress, and aren't part of an account. The theme and reduced motion follow the device until they're changed. The board changes between 3D and 2D right away, behind the settings. Shift+2 and Shift+3 go to 2D and 3D from the keyboard, on any screen.
 
-2D draws the same scene flat, with the images from the original. A browser that can't draw in 3D gets it too. That isn't saved, so the game is back in 3D once the browser can. `FLAT_INTRO` in [public/js/layout.js](public/js/layout.js) sets how its opening screen looks. Going from 3D to 2D, the player's view moves to straight above the board, where both look the same, and one fades into the other. Going to 3D is the same backwards. With reduced motion, it changes at once.
+2D draws the same scene flat, with the images from the original. A browser that can't draw in 3D gets it too. That isn't saved, so the game is back in 3D once the browser can. `FLAT_INTRO` in [public/js/layout.js](public/js/layout.js) sets how its opening screen looks. Going from 3D to 2D, the player's view moves to straight above the board, where both look the same, and one fades into the other on the last part of the way. Going to 3D is the same backwards. With reduced motion, it changes at once.
 
 Hints rule out the gold badge, so the first one in each game asks to be confirmed, on past dates too. It stops asking for a day that already has its star in the calendar.
 

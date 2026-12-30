@@ -110,6 +110,25 @@ test('the buttons go from their places in 3D to those in 2D', () => {
   assert.ok(Math.abs(crossing.spotOf('toolsSpot').top - flat.toolsSpot().top) < 1e-9);
 });
 
+test('3D starts fading into 2D while the view is still on its way, and they always add up to one', () => {
+  const { solid, flat, crossing, ended, step } = createPictures();
+  crossing.start(true);
+  let overlap = 0;
+  let before = null;
+  while (!ended.length) {
+    step();
+    if (ended.length) break;
+    const { opacity } = solid.canvas.style;
+    assert.ok(Math.abs(opacity + flat.canvas.style.opacity - 1) < 1e-9);
+    const { z } = solid.view.camera.position;
+    if (opacity < 1 && z !== before) overlap++;
+    before = z;
+  }
+  assert.ok(overlap >= 10 && overlap <= 16, `${overlap} frames`);
+  assert.equal(solid.canvas.style.opacity, '');
+  assert.equal(flat.canvas.style.opacity, '');
+});
+
 test('going back halfway turns around from there', () => {
   const { crossing, ended, step } = createPictures();
   crossing.start(true);
@@ -127,7 +146,9 @@ test('3D stays until the images for 2D are there', () => {
   assert.equal(ended.length, 0);
   assert.equal(solid.canvas.style.opacity, 1);
   flat.rendering.isLoaded = true;
-  for (let i = 0; i < 15; i++) step();
+  step();
+  assert.ok(solid.canvas.style.opacity > 0.9); // It still fades, rather than jumping there.
+  for (let i = 0; i < 25; i++) step();
   assert.equal(ended.length, 1);
 });
 
