@@ -1,6 +1,7 @@
 // How the profile and the calendar move: a day of the calendar grows into its page in the profile and back, the days
-// turn around once they've loaded and into those of another month, the pieces of a day's solution make way for the next
-// one's, and bubbles pop out of their arrows.
+// turn around once they've loaded and into those of another month, the day page slides on to another day and fills in
+// once that has loaded, the pieces of a day's solution make way for the next one's, and bubbles pop out of their
+// arrows.
 // With reduced motion, everything changes at once instead.
 function createProfileMotion() {
   const { $, add } = Page;
@@ -34,6 +35,46 @@ function createProfileMotion() {
   const month = createStage();
   const bubbles = createStage();
   const solution = createStage();
+  const strip = createStage();
+  const title = createStage(); // the month over the strip
+  const arrival = createStage(); // what has loaded for a day
+
+  // --- While something loads --------------------------------------------------------------
+  // The color of something blank, with the wave where it is now.
+  const colorNow = (element) => {
+    const share = getComputedStyle(element, '::after').opacity * 100;
+    return `color-mix(in srgb, var(--line) ${share}%, var(--soft))`;
+  };
+  // A copy that the wave has stopped in. A copy's own wave would start over.
+  const BLANK = '.stat-cards.loading > div, .month .loading, .day-blank span';
+  function freeze(element) {
+    const copy = element.cloneNode(true);
+    const all = (root) => [root, ...root.querySelectorAll('*')];
+    const copies = all(copy);
+    all(element).forEach((part, i) => {
+      if (!part.matches(BLANK)) return;
+      copies[i].classList.add('still');
+      copies[i].style.background = colorNow(part);
+    });
+    return copy;
+  }
+  // Parts of the day page go blank at different times. This has them all go by when the first of them did.
+  function joinWave() {
+    if (Settings.calm) return;
+    const waves = $('history-day').getAnimations({ subtree: true })
+      .filter(({ animationName }) => animationName === 'wave');
+    const start = Math.min(...waves.map(({ startTime }) => startTime ?? document.timeline.currentTime));
+    waves.forEach((animation) => { animation.startTime = start; });
+  }
+
+  // While the day page opens, or goes on to another day or solution, `oncePageStops` has something wait for that.
+  let waiting = null;
+  const isPageMoving = () => page.isPlaying || strip.isPlaying || solution.isPlaying;
+  function endWait() {
+    const change = waiting;
+    waiting = null;
+    change?.();
+  }
 
   // --- Between the profile and a day ------------------------------------------------------
   // Where a day is in the calendar, from the corner of the dialog, and a copy of it.
@@ -53,7 +94,6 @@ function createProfileMotion() {
     inside.style.width = `${width}px`;
     inside.style.padding = getComputedStyle($('profile')).padding;
     inside.style.marginTop = `${-scrolled}px`;
-    pane.style.display = 'block';
     inside.append(pane);
     return copy;
   }
@@ -81,24 +121,31 @@ function createProfileMotion() {
     page.stop();
     month.stop(); // The copies can't have these halfway.
     solution.stop();
+    strip.stop();
+    pullStrip(0); // The profile can close in the middle of a pull.
+    title.stop();
+    arrival.stop();
     if (Settings.calm) {
       change();
       return;
     }
     const dialog = $('profile');
     const pane = () => dialog.querySelector(dialog.classList.contains('on-day') ? '.history-day' : '.profile-main');
+    // As tall as it is now, since the space in a day's page depends on that.
+    const copyPane = (copyOf = (element) => element.cloneNode(true)) => {
+      const copy = copyOf(pane());
+      copy.style.height = getComputedStyle(pane()).height;
+      return copy;
+    };
     let day = opening && placeOf(dayKey);
-    const old = pane().cloneNode(true);
-    // Only one of the two may have a scroll bar, which leaves it less width.
+    const old = copyPane(freeze);
+    // If there's a scroll bar, it leaves them less width.
     const view = () => ({ width: dialog.clientWidth, scrolled: dialog.scrollTop });
-    // To the fraction of a pixel, so that nothing jumps at the end.
-    const heightNow = () => parseFloat(getComputedStyle(dialog).height);
-    const oldHeight = heightNow();
     const oldView = view();
     change();
     day ||= placeOf(dayKey);
-    const newHeight = heightNow();
-    const height = Math.max(oldHeight, newHeight);
+    // Both are as tall. It's to the fraction of a pixel, so that nothing jumps at the end.
+    const height = parseFloat(getComputedStyle(dialog).height);
     const newView = view();
 
     page.play((move, after) => {
@@ -113,21 +160,19 @@ function createProfileMotion() {
         Object.assign(element.style, styles);
         move(element, { '--grown': way(0, 1) }, duration);
       };
-      if (oldHeight !== newHeight) move(dialog, { height: [`${oldHeight}px`, `${newHeight}px`] }, duration);
-      const now = pane().cloneNode(true);
+      const now = copyPane();
       move(pane(), { opacity: [0, 0] }, duration); // The copies stand in for it.
       const [profile, dayPage] = opening ? [[old, oldView], [now, newView]] : [[now, newView], [old, oldView]];
       grow(addCopy(layer, ...profile, height), { opacity: mix(1, 0.35, '') });
 
-      // A window opens from the day's square to the whole page, which may be shorter than the profile.
+      // A window opens from the day's square to the whole page.
       const lifted = add(layer, 'div', 'profile-lifted');
       const right = layer.offsetWidth - day.left - day.width;
       const bottom = height - day.top - day.height;
-      const below = height - (opening ? newHeight : oldHeight);
       const addWindow = (className, above, smallRound, largeRound) => {
         const element = add(lifted, 'div', className);
         element.style.height = `${height}px`;
-        const sides = [mix(day.top - above, 0), mix(right, 0), mix(bottom, below), mix(day.left, 0)];
+        const sides = [mix(day.top - above, 0), mix(right, 0), mix(bottom, 0), mix(day.left, 0)];
         grow(element, { clipPath: `inset(${sides.join(' ')} round ${mix(smallRound, largeRound)})` });
         return element;
       };
@@ -158,6 +203,7 @@ function createProfileMotion() {
       const shadow = (strength) => `drop-shadow(0 2px 8px rgb(0 0 0 / ${strength}))`;
       const shadowDelay = opening ? 0 : duration * 0.7;
       move(lifted, { filter: way(shadow(0), shadow(0.3)) }, duration * 0.3, { delay: shadowDelay, easing: 'linear' });
+      after(endWait);
     });
   }
 
@@ -213,12 +259,31 @@ function createProfileMotion() {
   }
   const placeOver = (old, current) => Object.assign(old.style,
     { top: `${current.offsetTop}px`, left: `${current.offsetLeft}px`, width: `${current.offsetWidth}px` });
-  // One text slides away, and the next comes in from the side that `by` says.
-  function slideText(move, after, old, current, className, by) {
-    addOld(after, old, current, className);
-    move(old, { opacity: [1, 0], transform: ['none', `translateX(${-16 * by}px)`] }, 200);
-    const transform = [`translateX(${16 * by}px)`, 'none'];
-    move(current, { opacity: [0, 1], transform }, 240, { delay: 100, easing: EASE_OUT });
+  // One text, or more than that, slides a bit and fades away, and the next comes in from the side that `by` says, or
+  // from below if `axis` is Y.
+  // `current` is an element, or a list of those that `old` has a copy of.
+  // The fades go by how far it has slid, not by time. Most of the slide is over so soon that fades of their own would
+  // leave nothing there for a moment, and then have the next text show up all at once.
+  const SLIDE = 320;
+  function slideText(move, after, old, current, className, by, axis = 'X') {
+    const parts = [current].flat();
+    const slide = (element, frames) => move(element, frames, SLIDE, { easing: EASE_OUT });
+    const aside = (x) => ({ transform: `translate${axis}(${x}px)`, opacity: 0 });
+    const here = { transform: 'none', opacity: 1 };
+    addOld(after, old, parts.at(-1), className);
+    slide(old, [here, { opacity: 0, offset: 0.6 }, aside(-16 * by)]);
+    for (const part of parts) slide(part, [aside(16 * by), { opacity: 0, offset: 0.3 }, here]);
+  }
+
+  // Stats come up in their cards, one card after another. `colors` are the cards' while they were blank, if they were.
+  function raiseStats(move, cards, colors) {
+    cards.forEach((card, i) => {
+      if (colors) move(card, { backgroundColor: [colors[i], 'var(--soft)'] }, 200, { easing: 'linear' });
+      for (const part of card.children) {
+        const frames = { opacity: [0, 1], transform: ['translateY(9px)', 'none'] };
+        move(part, frames, 260, { delay: i * 45, easing: EASE_OUT });
+      }
+    });
   }
 
   // --- Once the history has loaded ------------------------------------------------------------
@@ -241,13 +306,8 @@ function createProfileMotion() {
     const statsNow = () => [...dialog.querySelectorAll('#history-stats > div')];
     const wasBlank = grid.classList.contains('loading');
     const oldGrid = grid.cloneNode(true);
-    // How they look with the wave where it is now.
-    const colorsOf = (elements) => elements.map((element) => {
-      const share = getComputedStyle(element, '::after').opacity * 100;
-      return `color-mix(in srgb, var(--line) ${share}%, var(--soft))`;
-    });
-    const dayColors = wasBlank ? colorsOf([...grid.children]) : [];
-    const statColors = wasBlank ? colorsOf(statsNow()) : [];
+    const dayColors = wasBlank ? [...grid.children].map(colorNow) : [];
+    const statColors = wasBlank ? statsNow().map(colorNow) : null;
     change();
     placeOver(oldGrid, grid);
 
@@ -259,13 +319,7 @@ function createProfileMotion() {
       }
       addOld(after, oldGrid, grid, 'old-month');
       turnDays(move, oldGrid, grid, 1, (i) => ((i % 7) + Math.floor(i / 7)) * WAVE_STEP);
-      const stats = statsNow();
-      stats.forEach((stat, i) => {
-        if (wasBlank) move(stat, { backgroundColor: [statColors[i], 'var(--soft)'] }, 200, { easing: 'linear' });
-        for (const part of stat.children) {
-          move(part, { opacity: [0, 1], transform: ['translateY(9px)', 'none'] }, 260, { delay: i * 45, easing: EASE_OUT });
-        }
-      });
+      raiseStats(move, statsNow(), statColors);
       if (!wasBlank) return;
       for (const id of ['key-open', 'history-note']) move($(id), { opacity: [0, 1] }, 240, { easing: 'linear' });
     });
@@ -329,6 +383,118 @@ function createProfileMotion() {
     });
   }
 
+  // --- Between days ---------------------------------------------------------------------------
+  // The strip of days slides along until the new day is in the middle. The cards stay in place, and what they say makes
+  // way for the next day's, like everything below them. So does the title, but only for another month.
+  // --pulled is how many days it is to the right of where it belongs.
+  const pullStrip = (days) => $('day-strip').style.setProperty('--pulled', days);
+  // Has it stay where it is right now, and returns where that is.
+  function holdStrip() {
+    const pulled = Number(getComputedStyle($('day-strip')).getPropertyValue('--pulled'));
+    strip.stop();
+    pullStrip(pulled);
+    return pulled;
+  }
+  function slideStrip(move, pulled) {
+    pullStrip(0);
+    move($('day-strip'), { '--pulled': [pulled, 0] }, SLIDE, { easing: EASE_OUT });
+  }
+  // It wasn't pulled far enough for another day.
+  function settleStrip() {
+    const pulled = holdStrip();
+    if (Settings.calm) pullStrip(0);
+    else {
+      strip.play((move, after) => {
+        slideStrip(move, pulled);
+        after(endWait);
+      });
+    }
+  }
+  // `by` is how many days to go, and `change` shows the new one.
+  function turnDay(by, change) {
+    if (Settings.calm) {
+      pullStrip(0);
+      change();
+      return;
+    }
+    const pulled = holdStrip() + by;
+    page.stop();
+    solution.stop();
+    arrival.stop();
+    const name = $('day-name');
+    const about = $('day-about');
+    const boxes = [...$('day-cards').children];
+    const cards = boxes.map((card) => [...card.children]);
+    const wasBlank = $('day-cards').classList.contains('loading');
+    const colors = wasBlank ? boxes.map(colorNow) : [];
+    const [nameBefore, ...cardsBefore] = [name, ...boxes].map((element) => element.cloneNode(true));
+    const aboutBefore = freeze(about);
+    cardsBefore.forEach((card) => card.classList.toggle('loading', wasBlank)); // They're hidden then.
+    placeOver(nameBefore, name);
+    placeOver(aboutBefore, about);
+    aboutBefore.style.height = getComputedStyle(about).height; // It has space above and below what's in it.
+    change();
+    const way = Math.sign(by);
+    // It's apart from the rest, so that going on to another day of the new month doesn't cut it short.
+    if (name.textContent !== nameBefore.textContent) {
+      title.stop();
+      title.play((move, after) => slideText(move, after, nameBefore, name, 'old-text', way));
+    }
+    strip.play((move, after) => {
+      slideStrip(move, pulled);
+      slideText(move, after, aboutBefore, about, 'old-text', way);
+      cards.forEach((parts, i) => slideText(move, after, cardsBefore[i], parts, 'old-text', way));
+      if (wasBlank && !$('day-cards').classList.contains('loading')) {
+        boxes.forEach((card, i) => move(card, { backgroundColor: [colors[i], 'var(--soft)'] }, 200, { easing: 'linear' }));
+      }
+      after(endWait);
+    });
+  }
+
+  // --- Once a day has loaded ------------------------------------------------------------------
+  // The stats come up like the profile's, and the solution, or what's in its place, slides in from below.
+  function revealDay(change) {
+    if (Settings.calm) {
+      change();
+      return;
+    }
+    const about = $('day-about');
+    const cards = [...$('day-cards').children];
+    const colors = cards.map(colorNow);
+    const before = freeze(about);
+    placeOver(before, about);
+    before.style.height = getComputedStyle(about).height; // It has space above and below what's in it.
+    change();
+    arrival.play((move, after) => {
+      raiseStats(move, cards, colors);
+      slideText(move, after, before, about, 'old-text', 1, 'Y');
+    });
+  }
+  // The days of the strip turn around like the calendar's. `days` are the blank ones, and `change` shows what has
+  // loaded.
+  function turnLoaded(days, change) {
+    if (Settings.calm || !days.length) {
+      change();
+      return;
+    }
+    const before = days.map(freeze);
+    change();
+    const loaded = days.filter((day) => !day.classList.contains('loading'));
+    if (!loaded.length) return;
+    // Added to the transforms that put them in their places. Only one side of a day is ever there, since not every
+    // browser hides the backs of what it turns.
+    const turn = (degrees, visibility = 'visible') => ({ ...turned(degrees), composite: 'add', visibility });
+    arrival.play((move, after) => {
+      loaded.forEach((day, i) => {
+        const old = before[days.indexOf(day)];
+        const delay = i * WAVE_STEP;
+        addOld(after, old, day, 'old-day');
+        move(old, [turn(0), turn(-91, 'hidden')], TURN_AWAY, { delay, easing: 'ease-in' });
+        move(day, [turn(91, 'hidden'), turn(0)], TURN_UP, { delay: delay + TURN_AWAY, easing: EASE_OUT });
+      });
+    });
+  }
+
   // --- Between a day's solutions --------------------------------------------------------------
   // The keyframes of something that only changes for `duration` of the `total` milliseconds it takes. Browsers go over
   // the page again whenever an animation starts or ends. When they all do that together, that's only twice.
@@ -341,6 +507,7 @@ function createProfileMotion() {
   // them, and `by` is 1 for the next solution, or -1 for the previous one.
   function turnSolution(by, from, to, change) {
     page.stop();
+    strip.stop();
     solution.stop();
     if (Settings.calm) {
       change();
@@ -376,6 +543,7 @@ function createProfileMotion() {
       });
 
       texts.forEach((text, i) => slideText(move, after, oldTexts[i], text, 'old-text', by));
+      after(endWait);
       const newDot = [...dots.children].findIndex((dot) => dot.classList.contains('current'));
       if (oldDot < 0 || newDot < 0) return; // It's in words.
       const [on, off] = [newDot, oldDot].map((i) => getComputedStyle(dots.children[i]).backgroundColor);
@@ -403,8 +571,14 @@ function createProfileMotion() {
   }
 
   function stop() {
-    for (const stage of [page, month, bubbles, solution]) stage.stop();
+    for (const stage of [page, month, bubbles, solution, strip, title, arrival]) stage.stop();
   }
 
-  return { turnPage, turnMonth, turnSolution, reveal, showBubble, stop };
+  return {
+    turnPage, turnMonth, turnDay, turnSolution, reveal, showBubble, stop,
+    holdStrip, pullStrip, settleStrip,
+    revealDay, turnLoaded, joinWave,
+    oncePageStops(change) { waiting = change; },
+    get isPageMoving() { return isPageMoving(); },
+  };
 }

@@ -191,7 +191,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | --- | --- | --- | --- |
 | **Profile main** | Everything except the day page. | `.profile-main` | "the profile", "the rest of the profile" |
 | **Player row** | The player's name, their email and Sign out. | `.player`, `#player-name`, `#player-status` | — |
-| **Stats** | The four **stat cards** at the top: Solved, Current streak, Best time and Best streak. | `#history-stats`, `.stat-cards` | `drawFigures`, "the figures", "The numbers at the top of the profile" |
+| **Stats** | The four **stat cards** at the top: Solved, Current streak, Best time and Best streak. Each label is beside its number, or they're all under them if one doesn't fit. | `#history-stats`, `.stat-cards`, `.stacked` | `drawFigures`, "the figures", "The numbers at the top of the profile" |
 
 **Calendar**, which the archive shares
 
@@ -207,7 +207,7 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Key** | The bubble that explains today, playing and the days' looks. | `#month-key`, `createBubble` | `#month-looks`, `.mark` (today and playing), "bubble" |
 | **Key button** | The question mark that opens it. | `#key-open` | "question mark" |
 | **Note** | The line under the days. | `#history-note` | — |
-| **Wave** | The shimmer over the days and stats while they load. | `wave`, `.loading` | `isWaiting`, "blank" |
+| **Wave** | The shimmer over the days and stats while they load, here and on the day page. | `wave`, `.loading` | `isWaiting`, "blank" |
 
 **Day page**, which opens when a day is picked
 
@@ -216,6 +216,10 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Day page** | Everything about the picked day. | `#history-day`, `.on-day`, `openDay` | "the day's page", "A day in the profile", `turnPage` |
 | **Picked day** | The day it's about. In the calendar, it looks like the others. | `historyDay` | `.current`, "the day that was open" |
 | **Back button** | Goes back to profile main. | `#day-back` | — |
+| **Day title** | The picked day's month. Screen readers get the day too. | `#day-name` | — |
+| **Day strip** | The picked day, a bit bigger, with the days around it on either side. The outermost ones fade out. As in the calendar, the day being played has a border, and today's number is in a circle. | `#day-strip`, `createDayStrip` | "strip of days" |
+| **Day arrows** | Go to the day before or after, from right above the solution's arrows. | `#day-previous`, `#day-next`, `turnDay` | — |
+| **Pull** | Dragging the strip along, to the day that ends up in the middle. | `pullStrip`, `--pulled` | "swipe" |
 | **Day cards** | Best time, which leaves out solves with hints, and how many of the day's solutions were found, with the found bar. They're the results' found cards. | `.found-cards`, `#day-best`, `#day-found` | `.stat-cards` |
 | **Day solution** | One solution at a time, with arrows on either side. | `#day-solution`, `turnSolution` | `shown` |
 | **Day picture** | Its board picture and the arrows. | `.day-picture`, `#day-board` | — |
@@ -225,7 +229,9 @@ The profile shows either the **profile main** or the **day page**. Both are the 
 | **Solution time** | How long the solution took, with its hints, under the picture. | `#day-time`, `#day-hints` | — |
 | **Solved date** | When the solution was first solved. The time is when it was saved, and it's left out if that was on a later date. | `#day-date`, `#day-solved`, `Records.whenSolved` | — |
 | **Day outline** | The board's outer and inner walls in dots, in place of the day solution while there's none to show. "No solutions yet" is above it, and what's going on is under it. | `#day-outline`, `#day-empty` | "no solutions", "empty state" |
+| **Day blank** | Gray shapes in place of the day solution until it has loaded, with the wave passing over them. | `#day-blank` | "blank" |
 | **Dots** | Which solution is on show. | `#day-dots` | Words, such as 2 of 9, for more than `MOST_DOTS` |
+| **Swipe** | Moving a finger sideways over the calendar, the day cards or the day solution. It's the same as pressing an arrow beside the month's name, a day arrow, or an arrow beside the picture. | `listenForSwipes` | — |
 
 **Looks**, for a day or a badge, from `Records.lookOfDay` and `Records.lookOfSolution`
 
@@ -291,6 +297,6 @@ Say which one you mean.
 | **Stage** | Where the selected piece lies; a set of animations (`createStage` in profileMotion.js) |
 | **Stats** | The profile's cards (`#history-stats`); the statistics dialog (`#stats`) |
 | **Title** | "Blockdays" on the splash; the whole splash, in comments; the heading of a dialog; the calendar's month (`.month-title`) |
-| **Turn** | Rotating a piece; rotating or flipping one (`TURNS`, `.turns`); going to another month, day page or solution (`turnMonth`, `turnPage`, `turnSolution`) |
+| **Turn** | Rotating a piece; rotating or flipping one (`TURNS`, `.turns`); going to another month, day page, day or solution (`turnMonth`, `turnPage`, `turnDay`, `turnSolution`) |
 | **View** | The whole scene (`view` in game.js, moves.js and input.js); only the camera (`view` in scene.js, motion.js and resetKey.js) |
 | **Wave** | The shimmer while the days load; the days turning to another month, one after another (`wave` in profileMotion.js) |

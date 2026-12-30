@@ -1,10 +1,23 @@
 // The calendar of solved days, which the profile and the archive share, and the archive of every puzzle.
 
+// Gives a day's button its look, and says in words what it shows. `marks` are `today` and `playing`, as for a month.
+function drawDayButton(button, look, textOf, marks) {
+  const dayKey = button.dataset.day;
+  const { month, day } = Dates.monthAndDay(dayKey);
+  const isToday = dayKey === marks.today;
+  const isPlaying = dayKey === marks.playing;
+  button.className = look;
+  button.classList.toggle('today', isToday);
+  button.classList.toggle('playing', isPlaying);
+  button.ariaLabel = [
+    `${Puzzle.MONTHS[month]} ${day}`, isToday && 'today', isPlaying && 'playing', look && textOf(look),
+  ].filter(Boolean).join(', ');
+}
+
 // Fills in a month of day buttons, the same in any year. `lookOf` and `onPick` are given days
 // such as '12-22'. The look is the button's classes, and `textOf` puts it in words.
 // `today` and `playing` are the days to mark as those, if any.
 function drawMonth(grid, month, { lookOf, onPick, textOf, today, playing }) {
-  const { MONTHS } = Puzzle;
   const dayKeys = Dates.daysOf(month);
   // The same month keeps its buttons, and so the player's place, and any animation they're in. Days that are still
   // turning up keep them for another month too, since that's quicker: see turnMonth in profileMotion.js.
@@ -21,18 +34,7 @@ function drawMonth(grid, month, { lookOf, onPick, textOf, today, playing }) {
       button.dataset.day = dayKey;
     }
   }
-  for (const [i, dayKey] of dayKeys.entries()) {
-    const button = grid.children[i];
-    const look = lookOf(dayKey);
-    const isToday = dayKey === today;
-    const isPlaying = dayKey === playing;
-    button.className = look;
-    button.classList.toggle('today', isToday);
-    button.classList.toggle('playing', isPlaying);
-    button.ariaLabel = [
-      `${MONTHS[month]} ${i + 1}`, isToday && 'today', isPlaying && 'playing', look && textOf(look),
-    ].filter(Boolean).join(', ');
-  }
+  dayKeys.forEach((dayKey, i) => drawDayButton(grid.children[i], lookOf(dayKey), textOf, { today, playing }));
 }
 
 // --- The calendar -----------------------------------------------------------------------
@@ -103,6 +105,7 @@ function createCalendar(state, motion) {
     const daysWithResult = new Set(SavedHistory.results.map(({ dateKey }) => Dates.dayOf(dateKey)));
     return (dayKey) => Records.lookOfDay(SavedHistory.solutionsSoFar(dayKey), daysWithResult.has(dayKey));
   }
+  const textOfLook = (look) => Records.LOOK_TEXTS[look];
   function noteNow() {
     if (isWaiting()) return 'Loading your history…';
     return (hasProblem() && host.problemNote) || host.note;
@@ -137,7 +140,7 @@ function createCalendar(state, motion) {
     drawMonth(grid, month, {
       lookOf: hasLooks ? looksNow() : () => '',
       onPick: (dayKey) => host.onPick(dayKey),
-      textOf: (look) => Records.LOOK_TEXTS[look],
+      textOf: textOfLook,
       today: hasLooks && Dates.dayOf(Dates.today()),
       playing: hasLooks && Dates.dayOf(state.key),
     });
@@ -150,6 +153,22 @@ function createCalendar(state, motion) {
     host.draw?.();
   }
 
+  // Whether a day's look may still change once its month has loaded. If the month on show doesn't load, the ones around
+  // it aren't asked for either: see loadMonths.
+  const isUnknown = (dayKey, look) => !look && !SavedHistory.solutionsFor(dayKey)
+    && ![month, Dates.monthAndDay(dayKey).month].some(SavedHistory.hasFailed);
+  // Gives days that are elsewhere the same looks, or none while those are unknown. Each button has its `data-day`.
+  function drawDays(buttons) {
+    const lookOf = looksNow();
+    const marks = { today: Dates.dayOf(Dates.today()), playing: Dates.dayOf(state.key) };
+    for (const button of buttons) {
+      const look = lookOf(button.dataset.day);
+      const isLoading = isUnknown(button.dataset.day, look);
+      drawDayButton(button, look, textOfLook, isLoading ? {} : marks);
+      button.classList.toggle('loading', isLoading);
+    }
+  }
+
   // `by` is 1 if it's a later month, or -1 if it's an earlier one.
   function turnTo(nextMonth, by) {
     motion.turnMonth(by, () => {
@@ -157,6 +176,15 @@ function createCalendar(state, motion) {
       loadMonths(); // before it's drawn, so that it doesn't show a problem from the last time
       draw();
     });
+  }
+  const turnBy = (by) => turnTo((month + by + 12) % 12, by);
+  // Has a day's month there for when the calendar is back on show.
+  function follow(dayKey) {
+    const next = Dates.monthAndDay(dayKey).month;
+    if (next === month) return;
+    month = next;
+    loadMonths();
+    draw();
   }
   const monthOfToday = () => Dates.monthAndDay(Dates.dayOf(Dates.today())).month;
   // Goes the shorter way around the year.
@@ -174,12 +202,16 @@ function createCalendar(state, motion) {
     draw();
   });
 
-  $('history-back').addEventListener('click', () => turnTo((month + 11) % 12, -1));
-  $('history-next').addEventListener('click', () => turnTo((month + 1) % 12, 1));
+  $('history-back').addEventListener('click', () => turnBy(-1));
+  $('history-next').addEventListener('click', () => turnBy(1));
+  listenForSwipes($('calendar'), (by) => {
+    key.close(); // A click on an arrow does this too.
+    turnBy(by);
+  });
   $('go-today').addEventListener('click', goToToday);
 
   return {
-    open, draw,
+    open, draw, drawDays, follow,
     closeKey: key.close,
     get hasArrived() { return arrived; },
     get isWaiting() { return isWaiting(); },
