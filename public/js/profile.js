@@ -114,6 +114,7 @@ function createProfile(state, dialogs, calendar, motion) {
     showDay(false);
     calendar.open(host, state.month);
     dialogs.open('profile');
+    placeLabels();
   }
 
   // What's here from another player goes away.
@@ -182,6 +183,7 @@ function createProfile(state, dialogs, calendar, motion) {
     drawFigures(stats, { solved: 0, streak: 0, longest: 0, best: null });
     [0, 3.5, 1, 4.5].forEach((steps, i) => stats.children[i].style.setProperty('--steps', steps));
     counted = null;
+    placeLabels();
   }
   // The calendar draws the profile for every month the player turns to, and these stay the same.
   function drawStatsOf(results) {
@@ -193,6 +195,19 @@ function createProfile(state, dialogs, calendar, motion) {
       ...Store.streaks(new Set(results.map((result) => result.dateKey))),
       best: Records.bestTime(results),
     });
+    placeLabels();
+  }
+  // The labels go beside their numbers, on two lines if they have to. If one still doesn't fit, they all go under them.
+  // That can only be measured while the profile is open.
+  function placeLabels() {
+    const stats = $('history-stats');
+    stats.classList.remove('stacked');
+    const isTooWide = (card) => {
+      const [box, label, number] = [card, ...card.children].map((element) => element.getBoundingClientRect());
+      // Then there's less space after the label than before the number. Half a pixel is only from rounding.
+      return box.right - label.right < number.left - box.left - 0.5;
+    };
+    stats.classList.toggle('stacked', [...stats.children].some(isTooWide));
   }
 
   function playerStatus() {
@@ -396,6 +411,7 @@ function createProfile(state, dialogs, calendar, motion) {
   listenForSwipes($('day-cards'), turnDay);
   listenForSwipes($('day-about'), (by) => { if (solutions?.length > 1) turnSolution(by); });
   $('day-back').addEventListener('click', closeDay);
+  addEventListener('resize', placeLabels);
 
   return {
     open, openStats, drawSaving, foundFor,
