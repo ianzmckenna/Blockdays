@@ -8,7 +8,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   const SECONDS = 0.9;
   // How far through it, from 0 (3D) to 1 (2D), the view gets there, and the fading starts.
   const ABOVE_AT = 0.84;
-  const FADE_AT = 0.6;
+  const FADE_AT = 0.55;
   const LONGEST_FRAME = 1 / 15; // seconds; a slower one, such as the first in 3D, holds it up, so no part is skipped
   const LONGEST_WAIT = 2; // seconds, in case the graphics card never says that it's ready
   const LONG_LENS = 3; // degrees; so little that height hardly makes a difference, as in 2D

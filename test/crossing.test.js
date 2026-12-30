@@ -125,7 +125,7 @@ test('3D starts fading into 2D while the view is still on its way, and they alwa
     if (opacity < 1 && z !== before) overlap++;
     before = z;
   }
-  assert.ok(overlap >= 10 && overlap <= 16, `${overlap} frames`);
+  assert.ok(overlap >= 14 && overlap <= 18, `${overlap} frames`);
   assert.equal(solid.canvas.style.opacity, '');
   assert.equal(flat.canvas.style.opacity, '');
 });
