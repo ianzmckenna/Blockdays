@@ -18,9 +18,9 @@ Drag or flick the opening screen to spin the board, in 3D. `SPIN` in [public/js/
 
 ## Settings
 
-The gear icon opens the settings: 3D or 2D, theme, reduced motion, and whether to show the timer and the hint button. They're kept in the browser, separately from progress, and aren't part of an account. The theme and reduced motion follow the device until they're changed.
+The gear icon opens the settings: 3D or 2D, theme, reduced motion, and whether to show the timer and the hint button. They're kept in the browser, separately from progress, and aren't part of an account. The theme and reduced motion follow the device until they're changed. Choosing 3D or 2D also closes the settings, so that they aren't in the way of seeing the board change.
 
-2D draws the same scene flat, with the images from the original. A browser that can't draw in 3D gets it too. That isn't saved, so the game is back in 3D once the browser can. `FLAT_INTRO` in [public/js/layout.js](public/js/layout.js) sets how its opening screen looks.
+2D draws the same scene flat, with the images from the original. A browser that can't draw in 3D gets it too. That isn't saved, so the game is back in 3D once the browser can. `FLAT_INTRO` in [public/js/layout.js](public/js/layout.js) sets how its opening screen looks. Going from 3D to 2D, the player's view moves to straight above the board, where both look the same, and one fades into the other. Going to 3D is the same backwards. With reduced motion, it changes at once.
 
 Hints rule out the gold badge, so the first one in each game asks to be confirmed, on past dates too. It stops asking for a day that already has its star in the calendar.
 
@@ -53,7 +53,7 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 
 ## Tests
 
-The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, the 2D view, and the shadows, which are the ones from three.js, only faster. They need [Node.js](https://nodejs.org) 24 or newer, and nothing else installed. GitHub runs them with the version in [.node-version](.node-version) before every deploy:
+The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, the 2D view and the animation to and from it, and the shadows, which are the ones from three.js, only faster. They need [Node.js](https://nodejs.org) 24 or newer, and nothing else installed. GitHub runs them with the version in [.node-version](.node-version) before every deploy:
 
 ```sh
 npm test
@@ -84,6 +84,7 @@ The scripts share names instead of importing them, so that the game opens from a
 - [public/js/flatCamera.js](public/js/flatCamera.js) - for 2D: the player's view.
 - [public/js/motion.js](public/js/motion.js) - when and how the pieces move. The constants at the top change the feel.
 - [public/js/resetKey.js](public/js/resetKey.js) - the Reset Game key.
+- [public/js/crossing.js](public/js/crossing.js) - the animation between 3D and 2D.
 - [public/js/settings.js](public/js/settings.js) - the player's settings. It loads first, so the page never appears in the wrong colors.
 - [public/js/dates.js](public/js/dates.js) - dates as text, such as `2026-12-22`, and the number of each puzzle.
 - [public/js/store.js](public/js/store.js) - saved solves, streaks, and found solutions.

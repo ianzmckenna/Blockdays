@@ -39,7 +39,8 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Dialog** | A box that opens over a screen. | `dialog`, `createDialogs` | "page" ("a page to sign in"), "screens" ("the account screens") |
 | **Scene** | The board, the pieces and the table, in 3D or 2D. | `#scene`, `createScene` | `canvas`, `view`, "the picture", "Puzzle board" |
 | **2D** | The scene drawn flat, with the images from the original. | `Settings.flat`, `.flat`, `#flat-scene` | "flat", `view: '2d'` |
-| **Picture** | One way to draw the scene: 3D or 2D. Only one shows at a time. | `createPicture`, `pictureFor` | — |
+| **Picture** | One way to draw the scene: 3D or 2D. Only one shows at a time, except during a crossing. | `createPicture`, `pictureFor` | — |
+| **Crossing** | The animation from 3D to 2D or back. | `createCrossing`, `cross` | "one turns into the other" |
 | **Table** | The surface under the board, which only shows shadows. | `TABLE`, `fitTable` | — |
 | **Wide screen** | A window at least 560px wide and at least 5:4. | `WIDE` | "on wide screens" |
 | **Beside** | The layout on a wide screen: the splash or the pieces are to the left of the board. | `BESIDE` | `isBeside`, "on its left" |

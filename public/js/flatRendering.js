@@ -30,6 +30,8 @@ function createFlatRendering(canvas, layout, wake) {
     const light = load(name);
     return { wide, tall, light, dark: hasDark ? load(`${name}-dark`) : light, shadow: null };
   }
+  // Whether there's nothing left to wait for. An image that can't be loaded counts too.
+  const isReady = () => [board, ...looks.values()].every(({ light, dark }) => light.complete && dark.complete);
   const isLoaded = (image) => image.complete && image.naturalWidth > 0;
 
   // Both themes' images have the same outline, so while they fade, the dark one shows more and more over the light one.
@@ -200,7 +202,7 @@ function createFlatRendering(canvas, layout, wake) {
 
   const { mixed, onFade, fade } = paints;
   return {
-    addPart, addLabel, addGhosts, mixed, setPaint, onFade, fade, resize, draw, clear,
+    addPart, addLabel, addGhosts, mixed, setPaint, onFade, fade, resize, draw, clear, isReady,
     // Only 3D has these to do.
     place() {}, build() {}, keepPace() {},
   };

@@ -40,7 +40,8 @@ function createCamera(canvas, layout, rendering, wake) {
   let slow = false; // moving no faster than the opening screen sways
 
   // Yaw goes around the middle of the board, so the board turns in place wherever it is on the screen.
-  function aim(v) {
+  // Only what's between `near` and `far` is drawn.
+  function aim(v, { near = 1, far = 1000 } = {}) {
     const [sin, cos] = [Math.sin(v.yaw), Math.cos(v.yaw)];
     const x = v.x * cos - v.y * sin;
     const y = v.x * sin + v.y * cos;
@@ -48,7 +49,7 @@ function createCamera(canvas, layout, rendering, wake) {
     camera.position.set(x + sin * flat, y - cos * flat, Math.cos(v.tilt) * v.distance);
     camera.up.set(-sin, cos, 0);
     camera.lookAt(x, y, 0);
-    camera.fov = v.fov;
+    Object.assign(camera, { fov: v.fov, near, far });
     camera.setViewOffset(camera.aspect, 1, (-v.shift * camera.aspect) / 2, v.rise / 2, camera.aspect, 1);
     camera.updateMatrixWorld();
   }
@@ -275,6 +276,13 @@ function createCamera(canvas, layout, rendering, wake) {
     rendering.placeSun(playerYaw);
   }
 
+  // For crossing.js. Looks from somewhere else for one frame.
+  function aimAt(v) {
+    isAimed = false;
+    aim(v, { near: Math.max(v.distance - 40, 1), far: v.distance + 60 }); // From far away, depth is less exact.
+    rendering.placeSun(v.yaw);
+  }
+
   // For admin/lights.js. Returns which way the player looks from, for drawing the sun where it is for them.
   function setOverview(v) {
     overview = v;
@@ -333,7 +341,7 @@ function createCamera(canvas, layout, rendering, wake) {
   }
 
   return {
-    camera, setView, move, setOverview,
+    camera, now: view, setView, move, aimAt, setOverview,
     grabSpin, spinBy, flickSpin, endSpin,
     castFrom, pointAt, dropPoint, areaOf, spotOf, onArrival,
     get mode() { return mode; },

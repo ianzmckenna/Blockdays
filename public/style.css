@@ -155,8 +155,8 @@ body {
 body:has(dialog[open]:not(#hint-prompt)) .bar { --dimmed: 1; transition-timing-function: ease, ease, ease-out; }
 .recolor-bars #keys { position: fixed; }
 
-/* In 2D, it's drawn on the canvas behind this one, which is empty then, but still what the player touches. */
-/* It's behind #scene, and both are see-through where there's nothing on the table. */
+/* In 2D, it's drawn on the canvas behind this one, which is empty then, but still what the player touches. Both are
+   see-through where there's nothing on the table. */
 #flat-scene { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; background: var(--page); }
 #scene {
   position: fixed;

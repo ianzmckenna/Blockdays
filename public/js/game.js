@@ -9,7 +9,8 @@
   const parts = [
     () => THREE, () => Puzzle, () => Shapes, () => createLayout, () => createPaints, () => createRendering,
     () => createCamera, () => createFlatRendering, () => createFlatCamera, () => createResetKey,
-    () => createMotion, () => createScene, () => Settings, () => Dates, () => Store, () => Account,
+    () => createMotion, () => createCrossing, () => createScene,
+    () => Settings, () => Dates, () => Store, () => Account,
     () => SavedHistory, () => Rules, () => Page, () => Board, () => Records, () => createDialogs,
     () => createBubble, () => createResults, () => createCalendar, () => createArchive, () => createProfileMotion,
     () => createDayStrip, () => listenForSwipes, () => createProfile, () => createMoves, () => createHintPrompt,
@@ -237,6 +238,7 @@
     view.onLayout();
     moves.dropCarried();
     view.settle();
+    view.cross();
   });
 
   // --- Starting up ----------------------------------------------------------------------------------

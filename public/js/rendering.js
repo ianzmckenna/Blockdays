@@ -272,8 +272,8 @@ function createRendering(canvas, layout, wake) {
     parts.push(part);
     return part;
   }
-  // Has a part drawn where its matrix says.
-  function place({ index, matrix, center, half, at, reach }) {
+  // Has a part drawn where its matrix says, or another one.
+  function place({ index, matrix: own, center, half, at, reach }, matrix = own) {
     const e = matrix.elements;
     places.set(e, index * 16);
     at.copy(center).applyMatrix4(matrix);
@@ -574,7 +574,7 @@ function createRendering(canvas, layout, wake) {
     places = new Float32Array(parts.length * 16);
     covered = new Float32Array(parts.length);
     shaders = createShaders(parts.length, PAINTS.length);
-    parts.forEach(place);
+    parts.forEach((part) => place(part));
     const where = { places: { value: places } };
 
     // The board comes last, since it's under everything else. What's behind something that's there already is skipped.

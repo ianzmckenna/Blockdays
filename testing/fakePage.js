@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const PUBLIC = path.join(__dirname, '../public');
 // The page's own scripts, in the order that it loads them, without what draws the scene.
-const IN_SCENE = ['shapes', 'layout', 'paints', 'rendering', 'camera', 'flatRendering', 'flatCamera', 'resetKey', 'motion', 'scene'];
+const IN_SCENE = ['shapes', 'layout', 'paints', 'rendering', 'camera', 'flatRendering', 'flatCamera', 'resetKey', 'motion', 'crossing', 'scene'];
 const SCRIPTS = [...fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').matchAll(/<script src="js\/(\w+)\.js"/g)]
   .map(([, name]) => name).filter((name) => !IN_SCENE.includes(name));
 const scriptsWithout = (...names) => SCRIPTS.filter((name) => !names.includes(name));
@@ -248,7 +248,7 @@ function openGame({ clock, localStorage = createStorage(), server }) {
     setInterval: (listener) => { tick = listener; }, setTimeout() {}, clearTimeout() {},
     THREE: {}, Shapes: {},
     createLayout() {}, createPaints() {}, createRendering() {}, createCamera() {},
-    createFlatRendering() {}, createFlatCamera() {}, createResetKey() {}, createMotion() {},
+    createFlatRendering() {}, createFlatCamera() {}, createResetKey() {}, createMotion() {}, createCrossing() {},
     createScene: () => new Proxy({}, { get: (its, name) => its[name] ?? (() => 0) }),
     // What game.js makes for itself.
     createInput: (...parts) => { [state, view, moves, , hintPrompt] = parts; },

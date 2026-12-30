@@ -6,8 +6,10 @@
 // - camera.js: the player's view, or flatCamera.js in 2D
 // - motion.js: when and how the pieces move
 // - resetKey.js: the Reset Game key
+// - crossing.js: the animation between 3D and 2D
 
-// One of the two. Each has a canvas and an animation of its own, and only one is shown at a time.
+// One of the two. Each has a canvas and an animation of its own, and only one is shown at a time, except while one
+// turns into the other.
 function createPicture(canvas, isFlat, onFrame) {
   const { clamp } = THREE.MathUtils;
   const SMOOTH = 1 / 60; // seconds between frames when the device keeps up
@@ -106,20 +108,25 @@ function createPicture(canvas, isFlat, onFrame) {
   // Draws it again right away, in the same place.
   const redraw = () => advance(performance.now(), SHORTEST_FRAME);
 
+  function show() {
+    isShown = true;
+    wake();
+  }
+  // Stops where it is. What it drew stays.
+  function pause() {
+    isShown = false;
+  }
   // Its canvas is empty while it isn't shown, so it doesn't cover the other one.
-  function show(value) {
-    isShown = value;
-    if (isShown) wake();
-    else {
-      motion.stopShow();
-      rendering.clear();
-    }
+  function hide() {
+    pause();
+    motion.stopShow();
+    rendering.clear();
   }
 
   const { setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival } = view;
   const { setDate, sync, showGhost, nudge, shake, celebrate, pieceAt, rowPieceAt } = motion;
   return {
-    isFlat, show, redraw, setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival,
+    isFlat, show, pause, hide, redraw, setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival,
     setDate, sync, showGhost, nudge, shake, celebrate, pieceAt, rowPieceAt,
     // Puts everything straight where it belongs.
     settle() {
@@ -136,6 +143,8 @@ function createPicture(canvas, isFlat, onFrame) {
     get moves() { return view.moves; },
     get trips() { return view.trips; },
     restyle: wake,
+    // For crossing.js.
+    canvas, layout, rendering, view, motion, moveAll,
     // For the controls in admin.
     studio: {
       scene: rendering.scene,
@@ -160,6 +169,8 @@ function createScene(canvas) {
   const api = { onLayout: null, onFrame: null };
   const pictures = new Map(); // each one is made once it's needed
   let picture = null;
+  let leaving = null; // the one before, until the crossing starts
+  let crossing = null; // made once it's needed too
 
   function pictureFor(isFlat) {
     if (!pictures.has(isFlat)) {
@@ -168,7 +179,8 @@ function createScene(canvas) {
     }
     return pictures.get(isFlat);
   }
-  // Goes to 2D or 3D. Returns whether that's a change. The new picture doesn't know about the game yet.
+  // Goes to 2D or 3D. Returns whether that's a change. The new picture doesn't know about the game yet. Once it does,
+  // `cross` has to be called to show it.
   function setFlat(isFlat) {
     if (picture?.isFlat === isFlat) return false;
     let next;
@@ -180,29 +192,66 @@ function createScene(canvas) {
       Settings.goFlat();
       return setFlat(true);
     }
-    picture?.show(false);
+    leaving = picture;
+    leaving?.pause();
     picture = next;
-    picture.show(true);
     return true;
   }
+  // Shows the picture that setFlat went to, by turning the one before into it.
+  function cross() {
+    if (!leaving) {
+      picture.show();
+      return;
+    }
+    leaving = null;
+    crossing ??= createCrossing(pictureFor(false), pictureFor(true), {
+      onFrame: () => api.onFrame?.(),
+      onEnd: () => {
+        pictureFor(!picture.isFlat).hide();
+        picture.show();
+      },
+    });
+    pictureFor(false).grabSpin?.(); // It would turn further and further from where it's going.
+    crossing.start(picture.isFlat);
+  }
   setFlat(Settings.flat);
+  cross();
 
   // Whatever onLayout does has to call setView, which fits everything to the page's new size. That empties the canvas.
   // The browser is about to show it, and the next frame comes too late for that, so it's drawn again right away.
   new ResizeObserver(() => {
     api.onLayout?.();
-    picture.redraw();
+    if (!crossing?.isRunning) picture.redraw();
   }).observe(canvas);
 
   for (const name of [
-    'setView', 'grabSpin', 'spinBy', 'flickSpin', 'pointAt', 'dropPoint', 'onArrival', 'setDate', 'sync', 'settle',
-    'showGhost', 'nudge', 'shake', 'celebrate', 'pieceAt', 'rowPieceAt', 'piecePosition', 'pieceScale', 'touchReset', 'tapReset',
-    'resetArea', 'toolsSpot', 'resultsSpot', 'restyle',
+    'grabSpin', 'spinBy', 'flickSpin', 'pointAt', 'dropPoint', 'pieceAt', 'rowPieceAt', 'piecePosition', 'pieceScale',
+    'restyle',
   ]) api[name] = (...values) => picture[name](...values);
+  // While one picture turns into the other, both have to know what happens in the game.
+  for (const name of [
+    'setView', 'setDate', 'sync', 'settle', 'showGhost', 'nudge', 'shake', 'celebrate', 'touchReset', 'tapReset',
+  ]) {
+    api[name] = (...values) => {
+      if (crossing?.isRunning) pictureFor(!picture.isFlat)[name](...values);
+      return picture[name](...values);
+    };
+  }
+  // The buttons go from their places in one to those in the other. Where they arrive is only up to the new one.
+  let isArriving = false;
+  for (const name of ['resetArea', 'toolsSpot', 'resultsSpot']) {
+    api[name] = () => (crossing?.isRunning && !isArriving && crossing.spotOf(name)) || picture[name]();
+  }
+  api.onArrival = (measure) => picture.onArrival(() => {
+    isArriving = true;
+    const result = measure();
+    isArriving = false;
+    return result;
+  });
   // Both count from 0, so these say which one it is too.
   const inPicture = (count) => `${picture.isFlat ? '2d' : '3d'} ${count}`;
-  return Object.defineProperties(Object.assign(api, { setFlat }), {
-    moves: { get: () => inPicture(picture.moves) },
+  return Object.defineProperties(Object.assign(api, { setFlat, cross }), {
+    moves: { get: () => (crossing?.isRunning ? `crossing ${crossing.moves}` : inPicture(picture.moves)) },
     trips: { get: () => inPicture(picture.trips) },
     studio: { get: () => pictureFor(false).studio },
   });

@@ -16,6 +16,7 @@ function createResetKey(layout, rendering, view, wake) {
     glow: { value: 0, velocity: 0, target: 0 },
     isStill: false, // until something here changes
   };
+  key.part.matrix.makeScale(0, 0, 0); // Not there yet, so it's put in its place even if it's all the way out at once.
   rendering.addLabel(key.part, 'Reset Game', { z: KEY.thickness + 0.002, paint: 'resetLabel' });
 
   // While the pointer is on it, all of it is as dark as its edge.

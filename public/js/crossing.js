@@ -1,0 +1,128 @@
+// The animation between 3D and 2D. Both show the same scene, and 2D shows it from straight above. So the player's view
+// in 3D goes up there, looking through an ever longer lens, until it sees just what 2D does. Then one fades into the
+// other. Going to 3D is the same backwards.
+//
+// `solid` and `flat` are the 3D and 2D pictures from scene.js. Until it's over, this moves and draws both.
+function createCrossing(solid, flat, { onFrame, onEnd }) {
+  const { clamp, lerp, degToRad } = THREE.MathUtils;
+  const SECONDS = 0.9;
+  // How far through it, from 0 (3D) to 1 (2D), the view gets there, and the fading starts.
+  const ABOVE_AT = 0.84;
+  const FADE_AT = 0.8;
+  const LONGEST_FRAME = 1 / 15; // seconds; a slower one, such as the first in 3D, holds it up, so no part is skipped
+  const LONG_LENS = 3; // degrees; so little that height hardly makes a difference, as in 2D
+  const HOVER = 0.9; // how high the opening screen's pieces come down to, since in 2D they're beside the board
+  const HOVER_STEP = 0.03; // between one and the next, for the same ones to be on top
+  const TURN = 2 * Math.PI;
+  const SPOTS = ['toolsSpot', 'resultsSpot', 'resetArea'];
+
+  let isRunning = false;
+  let through = 0; // how far through it is
+  let goal = 0;
+  let last = null; // when the last frame was
+  let moves = 0; // goes up with every frame
+  let spots = {}; // where the buttons are now
+
+  const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+  // In equal ratios rather than equal steps, for sizes.
+  const lerpSize = (a, b, t) => Math.exp(lerp(Math.log(a), Math.log(b), t));
+  const mix = (a, b, t) => Object.fromEntries(Object.keys(a).map((key) => [key, lerp(a[key], b[key], t)]));
+
+  // Points the camera this far along the way. Returns which way it looks from.
+  function aim(t) {
+    const from = solid.view.now;
+    const to = flat.view.camera;
+    const slope = (fov) => Math.tan(degToRad(fov) / 2);
+    const fov = lerpSize(from.fov, LONG_LENS, t);
+    // Half the height of the screen, in squares.
+    const half = lerpSize(slope(from.fov) * from.distance, solid.canvas.clientHeight / 2 / to.square, t);
+    const yaw = lerp(from.yaw - TURN * Math.round(from.yaw / TURN), -to.turn, t);
+    solid.view.aimAt({
+      tilt: lerp(from.tilt, 0, t), yaw, fov, distance: half / slope(fov),
+      x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t), shift: lerp(from.shift, 0, t), rise: lerp(from.rise, 0, t),
+    });
+    return yaw;
+  }
+
+  // Puts the pieces this far along the way from where they are in 3D to where they are in 2D.
+  const [here, there] = [0, 1].map(() => (
+    { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3() }));
+  const matrix = new THREE.Matrix4();
+  const turned = new THREE.Quaternion();
+  function placePieces(t, yaw) {
+    const { rise } = flat.view.camera;
+    const { PIECE_HALF, Z_AXIS } = flat.layout;
+    // In 2D the pieces don't turn along with the board, but turning the camera turns both.
+    turned.setFromAxisAngle(Z_AXIS, yaw);
+    solid.motion.pieces.forEach(({ part }, i) => {
+      part.matrix.decompose(here.position, here.quaternion, here.scale);
+      flat.motion.pieces[i].part.matrix.decompose(there.position, there.quaternion, there.scale);
+      const { position } = there;
+      position.y += rise * Math.max(position.z - PIECE_HALF, 0);
+      position.z = lerp(position.z, HOVER + i * HOVER_STEP, rise);
+      position.applyQuaternion(turned);
+      there.quaternion.premultiply(turned);
+      here.position.lerp(position, t);
+      here.quaternion.slerp(there.quaternion, t);
+      here.scale.lerp(there.scale, t);
+      solid.rendering.place(part, matrix.compose(here.position, here.quaternion, here.scale));
+    });
+  }
+
+  function draw() {
+    const t = ease(Math.min(through / ABOVE_AT, 1));
+    const faded = clamp((through - FADE_AT) / (1 - FADE_AT), 0, 1);
+    // Before the camera leaves its own place.
+    spots = Object.fromEntries(SPOTS.map((name) => [name, mix(solid[name](), flat[name](), t)]));
+    placePieces(t, aim(t));
+    solid.canvas.style.opacity = 1 - faded;
+    if (faded < 1) solid.rendering.draw(solid.view.camera, false);
+    if (faded > 0) flat.rendering.draw(flat.view.camera);
+    else flat.rendering.clear();
+  }
+
+  function step(dt) {
+    through = goal ? Math.min(through + dt / SECONDS, 1) : Math.max(through - dt / SECONDS, 0);
+    // The images may still be loading, the first time.
+    if (goal && !flat.rendering.isReady()) through = Math.min(through, FADE_AT);
+    if (Settings.calm) through = goal;
+  }
+
+  function frame(now) {
+    const gap = last === null ? 0 : (now - last) / 1000;
+    last = now;
+    if (gap && gap <= LONGEST_FRAME) solid.rendering.keepPace(gap, 1 / 60);
+    const dt = clamp(gap, 0.001, LONGEST_FRAME);
+    solid.moveAll(now, dt);
+    flat.moveAll(now, dt);
+    step(dt);
+    draw();
+    moves++;
+    onFrame();
+    if (through !== goal) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    isRunning = false;
+    onEnd();
+    solid.canvas.style.opacity = '';
+  }
+
+  // Goes to 2D or 3D. If it's still on its way to the other one, it turns around.
+  function start(isFlat) {
+    goal = isFlat ? 1 : 0;
+    if (isRunning) return;
+    isRunning = true;
+    through = 1 - goal;
+    last = null;
+    spots = {};
+    requestAnimationFrame(frame);
+  }
+
+  return {
+    start,
+    spotOf: (name) => spots[name], // or nothing before the first frame
+    get isRunning() { return isRunning; },
+    get moves() { return moves; },
+  };
+}
