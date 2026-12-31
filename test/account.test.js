@@ -583,6 +583,20 @@ test('a solution found with hints isn’t the day’s result, even if it couldn�
   assert.deepEqual(solutions(page).map(({ hints }) => hints), [2]);
 });
 
+test('a page that opened without a connection connects once there is one, and sends its solves', async () => {
+  const before = await openSignedIn();
+  before.server.isBlocked = true;
+  const page = await openPage({ date: TODAY, before });
+  assert.equal(page.Account.state, 'failed');
+  await page.play(0);
+  assert.equal(page.Store.pending().length, 1);
+  page.server.isBlocked = false;
+  await page.fire('online');
+  assert.equal(page.Account.state, 'ready');
+  assert.equal(page.Store.pending().length, 0);
+  assert.equal(solutions(page).length, 1);
+});
+
 // --- Reading it back ------------------------------------------------------------------
 
 const addResult = ({ server }, dateKey, data) => server.records

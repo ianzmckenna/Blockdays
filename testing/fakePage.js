@@ -89,8 +89,9 @@ function createDocument() {
 // be replaced by a faster one.
 function createFirebase() {
   const records = new Map(); // by path
-  const server = { records, online: true, refuses: null, hold: null, user: null, isSlow: false, reads: 0 };
+  const server = { records, online: true, refuses: null, hold: null, user: null, isSlow: false, isBlocked: false, reads: 0 };
   // `refuses` is a part of the paths that can't be added to. `isSlow` leaves out who's signed in, until signIn.
+  // `isBlocked` keeps Firebase's own scripts from loading.
   const reach = async () => {
     await server.hold;
     if (!server.online) throw Object.assign(new Error('offline'), { code: 'unavailable' });
@@ -186,6 +187,7 @@ async function openPage({ date, before }) {
     await settle();
   };
   const visualViewport = { scale: 1, addEventListener() {} };
+  document.head.append = (script) => (server.isBlocked ? script.onerror() : script.onload());
   const timers = []; // { run, delay }, which only run when a test does it
   const context = vm.createContext({
     document, firebase: server.firebase, location: { protocol: 'https:', hostname: 'test' }, navigator: {},

@@ -262,6 +262,13 @@
   const isPuzzle = /^\d{4}-\d\d-\d\d$/.test(asked) && Dates.isReal(asked) && asked <= Dates.today();
   load(isPuzzle ? asked : Dates.today());
 
+  // Keeps a copy of the game for opening it without a connection: see sw.js. The game appears first.
+  addEventListener('load', () => {
+    const { serviceWorker } = navigator;
+    serviceWorker?.register('/sw.js').catch((error) => console.warn('The game won’t open offline:', error));
+    serviceWorker?.controller?.postMessage('loaded');
+  });
+
   // ?lights opens controls for the light, and ?intro for this opening screen, only on your own computer
   // or from it over your home network, such as on a phone. They aren't deployed.
   const ADMIN = {

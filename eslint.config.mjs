@@ -103,6 +103,11 @@ export default defineConfig([
   },
 
   {
+    files: ['public/sw.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
+
+  {
     files: ['test/**/*.js', 'testing/**/*.js'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
     rules: {

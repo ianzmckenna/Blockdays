@@ -267,7 +267,13 @@ const Account = (() => {
   }
   // Let the game appear first.
   if (supported) addEventListener('load', connect);
-  addEventListener('online', () => { if (user) sync(); });
+  addEventListener('online', () => {
+    if (user) sync();
+    if (state !== 'failed') return;
+    state = 'loading';
+    changed();
+    connect();
+  });
 
   return {
     record, status, results, solutions, ownersOf, signIn, signOut,

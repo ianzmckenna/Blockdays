@@ -51,6 +51,10 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 - Signing out takes the account's solves and history out of the browser, and off the board. Any that haven't been sent yet wait there for that player to sign in again.
 - Other web addresses have to be added in the Firebase Console, under Authentication > Settings > Authorized domains.
 
+## Installing and playing offline
+
+The site can be installed as an app, which [public/manifest.webmanifest](public/manifest.webmanifest) describes. After the first visit, it also opens without a connection, or with a very slow one, from the copy that [public/sw.js](public/sw.js) keeps in the browser. Otherwise, every file still comes from the site, so a new version shows right away. A new file that the game needs has to be added to the list in sw.js, which a test checks. None of this works from a file, or from another computer's network address.
+
 ## Tests
 
 The tests cover the puzzle, the rules, saved solves, the timer, playing in more than one tab, the account and what's sent to it, the profile, the 2D view and the animation to and from it, and the shadows, which are the ones from three.js, only faster. They need [Node.js](https://nodejs.org) 24 or newer, and nothing else installed. GitHub runs them with the version in [.node-version](.node-version) before every deploy:
@@ -107,6 +111,9 @@ The scripts share names instead of importing them, so that the game opens from a
 - [public/js/profile.js](public/js/profile.js) - the account screens: signing in, the profile with the solutions for each day, and the statistics.
 - [public/js/profileMotion.js](public/js/profileMotion.js) - how the profile and the calendar move once they've loaded, when a day or the calendar's key opens and closes, and between months, days, and a day's solutions.
 - [public/js/page.js](public/js/page.js) - small helpers for adding to the page and wording times.
+- [public/sw.js](public/sw.js) - keeps a copy of the game for playing offline.
+- [public/manifest.webmanifest](public/manifest.webmanifest) and [public/icons](public/icons) - the name, colors and icons of the installed app. Android cuts the `maskable` icon to its own shape.
+- [public/robots.txt](public/robots.txt) and [public/sitemap.xml](public/sitemap.xml) - for search engines. The address they should list is `https://www.blockdays.net/`, as in the `canonical` link in [index.html](public/index.html).
 - [test](test) - the automated tests.
 - [testing](testing) - the stand-ins for the page and the account that the tests use, so they never reach a real one.
 - [public/admin](public/admin) - the controls for the light and the opening screen. They aren't deployed.
