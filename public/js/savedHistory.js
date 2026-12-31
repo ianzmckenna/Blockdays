@@ -10,7 +10,7 @@
 //   results = the account's results, or null if they've never loaded
 //   solutions['12-22'] = the solutions found for that day, which is only there once that has loaded
 const SavedHistory = (() => {
-  const KEY = 'save-the-date-history';
+  const KEY = 'blockdays-history';
   const blank = (uid = null) => ({ uid, player: null, results: null, solutions: {} });
   function read() {
     try {

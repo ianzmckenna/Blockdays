@@ -16,7 +16,7 @@
 //
 // Other tabs save to the same place, so every change starts from what's saved there now.
 const Store = (() => {
-  const KEY = 'save-the-date';
+  const KEY = 'blockdays';
   const read = (storage, blank) => {
     try {
       return { ...blank, ...JSON.parse(globalThis[storage].getItem(KEY)) };

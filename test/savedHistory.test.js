@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { openPage, settle } = require('../testing/fakePage.js');
 
 const TODAY = '2026-12-22';
-const KEY = 'save-the-date-history';
+const KEY = 'blockdays-history';
 beforeEach(() => {
   mock.timers.enable({ apis: ['Date'] });
   mock.timers.setTime(new Date(2026, 11, 22, 12).getTime());

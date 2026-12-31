@@ -5,7 +5,7 @@ const Puzzle = require('../public/js/puzzle.js');
 
 const TODAY = '2026-12-22';
 const at = (day, hour) => new Date(2026, 11, day, hour).getTime();
-const savedDay = ({ localStorage }) => JSON.parse(localStorage.getItem('save-the-date') ?? '{}').days?.[TODAY];
+const savedDay = ({ localStorage }) => JSON.parse(localStorage.getItem('blockdays') ?? '{}').days?.[TODAY];
 
 // Two tabs of the same browser, opened in the morning and playing today's puzzle.
 function openTabs() {
@@ -108,7 +108,7 @@ test('an unfinished puzzle from when they were saved is left out, but its solve 
   const clock = { now: at(22, 8) };
   const first = { time: 60, hints: 0, on: TODAY };
   const saved = { days: { [TODAY]: { pieces: [], order: [3], elapsed: 5, hints: 0, done: false, first } } };
-  const localStorage = { getItem: (key) => (key === 'save-the-date' ? JSON.stringify(saved) : null), setItem() {} };
+  const localStorage = { getItem: (key) => (key === 'blockdays' ? JSON.stringify(saved) : null), setItem() {} };
   const { game } = openGame({ clock, localStorage }).state;
   assert.equal(game.order.length, 0);
   assert.equal(game.elapsed, 0);
@@ -121,10 +121,10 @@ test('a solve saved with pieces in other orientations opens looking the same', (
   const game = openGame({ clock });
   game.$('play').click();
   game.place(8);
-  const saved = JSON.parse(game.localStorage.getItem('save-the-date'));
+  const saved = JSON.parse(game.localStorage.getItem('blockdays'));
   const [red] = saved.days[TODAY].pieces;
   red.o = Puzzle.turnRight(Puzzle.turnRight(red.o)); // Red looks the same upside down.
-  game.localStorage.setItem('save-the-date', JSON.stringify(saved));
+  game.localStorage.setItem('blockdays', JSON.stringify(saved));
   const [opened] = openGame({ clock, localStorage: game.localStorage }).state.game.pieces;
   assert.notDeepEqual({ ...opened.o }, red.o);
   assert.deepEqual({ ...opened.o }, Puzzle.firstLike(0, red.o));

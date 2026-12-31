@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 globalThis.Dates = require('../public/js/dates.js');
 
 const PATH = require.resolve('../public/js/store.js');
-const KEY = 'save-the-date';
+const KEY = 'blockdays';
 
 function createStorage(items = new Map()) {
   return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, String(value)) };

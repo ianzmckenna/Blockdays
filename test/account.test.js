@@ -901,7 +901,7 @@ test('while connecting, the profile is only blank for a player who was signed in
     return page;
   };
   const { server: knownServer, storages: known } = await openSignedIn();
-  known.localStorage.removeItem('save-the-date-history'); // as before that was saved
+  known.localStorage.removeItem('blockdays-history'); // as before that was saved
   const page = await connecting({ server: knownServer, storages: known });
   assert.ok(isBlank(page));
   assert.equal(page.$('player-name').textContent, 'Connecting…');
@@ -912,7 +912,7 @@ test('while connecting, the profile is only blank for a player who was signed in
   const signedOut = await connecting(await openPage({ date: TODAY }));
   assert.equal(openDialog(signedOut), 'login');
   const { server, storages } = await openPage({ date: TODAY });
-  storages.localStorage.setItem('save-the-date', '{}'); // never been here
+  storages.localStorage.setItem('blockdays', '{}'); // never been here
   assert.equal(openDialog(await connecting({ server, storages })), 'login');
 });
 
