@@ -595,8 +595,8 @@ function createRendering(canvas, layout, wake) {
   async function warmUp() {
     await compiling;
     if (size.width) return; // It has been shown already.
-    resize(1, 1);
-    draw(sun, true);
+    resize(canvas.clientWidth, canvas.clientHeight); // Getting this much memory takes the longest.
+    draw(sun);
     clear();
   }
 
@@ -612,9 +612,9 @@ function createRendering(canvas, layout, wake) {
     renderer.setDrawingBufferSize(width, height, ratio);
   }
 
-  // `still` is whether this is the last frame before everything rests.
-  function draw(camera, still) {
-    resize(size.width, size.height, ratioAt(still ? 0 : pace.sharpness));
+  // `still` is whether this is the last frame before everything rests. Without it, the picture stays as sharp as it is.
+  function draw(camera, still = null) {
+    if (still !== null) resize(size.width, size.height, ratioAt(still ? 0 : pace.sharpness));
     if (isShadowOld) castShadows();
     renderer.render(scene, camera);
   }

@@ -22,7 +22,7 @@ function createPictures({ mode = 'play' } = {}) {
     const placed = new Map(); // where each part was last drawn
     const rendering = {
       drawn: 0, isLoaded: true, isReady: () => rendering.isLoaded, clear() {},
-      draw() { Object.assign(rendering, { drawn: rendering.drawn + 1, tilted: null }); },
+      draw(_view, still) { Object.assign(rendering, { drawn: rendering.drawn + 1, tilted: null, still }); },
       drawTilted(_view, tilted) { Object.assign(rendering, { drawn: rendering.drawn + 1, tilted }); },
       addPart: () => ({ matrix: new THREE.Matrix4(), at: new THREE.Vector3(), reach: new THREE.Vector3() }),
       addLabel: () => () => {}, addGhosts: () => () => {}, resize() {}, placeSun() {}, keepPace() {},
@@ -167,7 +167,7 @@ test('3D starts fading into 2D while the view is still on its way, and they alwa
     step();
     if (ended.length) break;
     const { opacity } = solid.canvas.style;
-    assert.ok(Math.abs(opacity + flat.canvas.style.opacity - 1) < 1e-9);
+    assert.ok(Math.abs(opacity + flat.canvas.style.opacity - 1) <= 0.001 + 1e-9); // too little to see
     const { z } = solid.view.camera.position;
     if (opacity < 1 && z !== before) overlap++;
     before = z;
@@ -175,6 +175,31 @@ test('3D starts fading into 2D while the view is still on its way, and they alwa
   assert.ok(overlap >= 14 && overlap <= 18, `${overlap} frames`);
   assert.equal(solid.canvas.style.opacity, '');
   assert.equal(flat.canvas.style.opacity, '');
+});
+
+test('2D is drawn before the view moves the first time, so that getting its images doesn’t hold up the fade', () => {
+  const { flat, crossing, ended, step } = createPictures();
+  crossing.start(true);
+  step();
+  assert.equal(flat.rendering.drawn, 1);
+  assert.ok(flat.canvas.style.opacity < 1 / 255); // which doesn't show
+  step();
+  assert.equal(flat.canvas.style.visibility, 'hidden');
+  while (!ended.length) step();
+  crossing.start(false);
+  while (ended.length < 2) step();
+  const { drawn } = flat.rendering;
+  crossing.start(true);
+  step();
+  assert.equal(flat.rendering.drawn, drawn);
+});
+
+test('3D stays as sharp as it is, since its canvas would take long to resize', () => {
+  const { solid, crossing, step } = createPictures();
+  crossing.start(true);
+  step();
+  assert.equal(solid.rendering.drawn, 1);
+  assert.equal(solid.rendering.still, undefined);
 });
 
 test('going back halfway turns around from there', () => {

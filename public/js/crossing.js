@@ -11,6 +11,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   const FADE_AT = 0.55;
   const LONGEST_FRAME = 1 / 15; // seconds; a slower one, such as the first in 3D, holds it up, so no part is skipped
   const LONGEST_WAIT = 2; // seconds, in case the graphics card never says that it's ready
+  const UNSEEN = 0.001; // an opacity that doesn't show, but still has the browser draw
   const LONG_LENS = 3; // degrees; so little that height hardly makes a difference, as in 2D
   // On the intro, the pieces stay about as high as they are in 3D, and only slide between their places over the
   // board and those beside it in 2D.
@@ -29,6 +30,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   let spots = {}; // where the buttons are now
   let drawnAt = null; // how far along the way the view was when 3D was last drawn
   let flatDrawnAt = null; // the same for 2D
+  let hasDrawnFlat = false; // whether 2D was ever drawn here
   let waited = 0; // seconds until 3D could be drawn
   let facing = 0; // which way the player looks from in 3D, without the whole turns
 
@@ -100,16 +102,21 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     // Added up, so that what's the same in both stays as it is. That takes the browser longer, so only while fading.
     const isFading = faded > 0 && faded < 1;
     Object.assign(solid.canvas.style, { opacity: 1 - faded, mixBlendMode: isFading ? 'plus-lighter' : '' });
-    Object.assign(flat.canvas.style, { opacity: faded, visibility: faded > 0 ? '' : 'hidden' });
+    // The first time in 2D, the graphics card has to get all the images. That's done before anything moves much, or it
+    // would hold up the fade.
+    const isFirst = !hasDrawnFlat && flat.rendering.isReady();
+    const shown = isFirst ? Math.max(faded, UNSEEN) : faded;
+    Object.assign(flat.canvas.style, { opacity: shown, visibility: shown > 0 ? '' : 'hidden' });
     if (faded < 1 && (hasSolidMoved || t !== drawnAt)) {
-      solid.rendering.draw(solid.view.camera, false);
+      solid.rendering.draw(solid.view.camera); // as sharp as it is, since changing that would hold it up
       drawnAt = t;
     }
     if (hasFlatMoved || (hasSolidMoved && t < 1)) flatDrawnAt = null;
-    if (faded > 0 && t !== flatDrawnAt) {
+    if (shown > 0 && t !== flatDrawnAt) {
       if (t < 1) flat.rendering.drawTilted(flat.view.camera, { camera: solid.view.camera, yaw, places });
       else flat.rendering.draw(flat.view.camera);
       flatDrawnAt = t;
+      hasDrawnFlat ||= isFirst;
     }
   }
 
