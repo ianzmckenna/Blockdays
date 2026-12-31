@@ -249,7 +249,7 @@ function openGame({ clock, localStorage = createStorage(), server }) {
     THREE: {}, Shapes: {}, Sun: {},
     createLayout() {}, createPaints() {}, createRendering() {}, createCamera() {},
     createFlatRendering() {}, createFlatCamera() {}, createResetKey() {}, createMotion() {}, createCrossing() {},
-    createScene: () => new Proxy({}, { get: (its, name) => its[name] ?? (() => 0) }),
+    createScene: () => new Proxy({ isCrossing: false }, { get: (its, name) => its[name] ?? (() => 0) }),
     // What game.js makes for itself.
     createInput: (...parts) => { [state, view, moves, , hintPrompt] = parts; },
   });

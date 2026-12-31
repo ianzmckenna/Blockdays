@@ -1,6 +1,6 @@
 // The animation between 3D and 2D. Both show the same scene, and 2D shows it from straight above. So the player's view
 // in 3D goes up there, looking through an ever longer lens, until it sees just what 2D does. On the last part of the
-// way, one fades into the other. Going to 3D is the same backwards.
+// way, one fades into the other, with the images from 2D following along with 3D. Going to 3D is the same backwards.
 //
 // `solid` and `flat` are the 3D and 2D pictures from scene.js. Until it's over, this moves and draws both.
 function createCrossing(solid, flat, { onFrame, onEnd }) {
@@ -9,6 +9,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   // How far through it, from 0 (3D) to 1 (2D), the view gets there, and the fading starts.
   const ABOVE_AT = 0.84;
   const FADE_AT = 0.55;
+  const SHORTEST_FRAME = 0.001; // seconds
   const LONGEST_FRAME = 1 / 15; // seconds; a slower one, such as the first in 3D, holds it up, so no part is skipped
   const LONGEST_WAIT = 2; // seconds, in case the graphics card never says that it's ready
   const LONG_LENS = 3; // degrees; so little that height hardly makes a difference, as in 2D
@@ -26,7 +27,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   let moves = 0; // goes up with every frame
   let spots = {}; // where the buttons are now
   let drawnAt = null; // how far along the way the view was when 3D was last drawn
-  let isFlatDrawn = false; // whether 2D has been drawn as it is now
+  let flatDrawnAt = null; // the same for 2D
   let waited = 0; // seconds until 3D could be drawn
 
   const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
@@ -53,7 +54,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   // Puts the pieces this far along the way from where they are in 3D to where they are in 2D.
   const [here, there] = [0, 1].map(() => (
     { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3() }));
-  const matrix = new THREE.Matrix4();
+  const places = new Map(flat.motion.pieces.map(({ part }) => [part, new THREE.Matrix4()])); // by their part in 2D
   const turned = new THREE.Quaternion();
   function placePieces(t, yaw) {
     const { rise } = flat.view.camera;
@@ -62,7 +63,8 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     turned.setFromAxisAngle(Z_AXIS, yaw);
     solid.motion.pieces.forEach(({ part }, i) => {
       part.matrix.decompose(here.position, here.quaternion, here.scale);
-      flat.motion.pieces[i].part.matrix.decompose(there.position, there.quaternion, there.scale);
+      const flatPart = flat.motion.pieces[i].part;
+      flatPart.matrix.decompose(there.position, there.quaternion, there.scale);
       const { position } = there;
       position.y += rise * Math.max(position.z - PIECE_HALF, 0);
       position.z = lerp(position.z, HOVER + i * HOVER_STEP, rise);
@@ -71,7 +73,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
       here.position.lerp(position, t);
       here.quaternion.slerp(there.quaternion, t);
       here.scale.lerp(there.scale, t);
-      solid.rendering.place(part, matrix.compose(here.position, here.quaternion, here.scale));
+      solid.rendering.place(part, places.get(flatPart).compose(here.position, here.quaternion, here.scale));
     });
   }
 
@@ -80,7 +82,8 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     const t = ease(Math.min(through / ABOVE_AT, 1));
     // Before the camera leaves its own place.
     spots = Object.fromEntries(SPOTS.map((name) => [name, mix(solid[name](), flat[name](), t)]));
-    placePieces(t, aim(t));
+    const yaw = aim(t);
+    placePieces(t, yaw);
     // Added up, so that what's the same in both stays as it is. That takes the browser longer, so only while fading.
     const isFading = faded > 0 && faded < 1;
     Object.assign(solid.canvas.style, { opacity: 1 - faded, mixBlendMode: isFading ? 'plus-lighter' : '' });
@@ -89,10 +92,10 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
       solid.rendering.draw(solid.view.camera, false);
       drawnAt = t;
     }
-    if (hasFlatMoved) isFlatDrawn = false;
-    if (faded > 0 && !isFlatDrawn) {
-      flat.rendering.draw(flat.view.camera);
-      isFlatDrawn = true;
+    if (hasFlatMoved || (hasSolidMoved && t < 1)) flatDrawnAt = null;
+    if (faded > 0 && t !== flatDrawnAt) {
+      flat.rendering.draw(flat.view.camera, false, t < 1 ? { camera: solid.view.camera, yaw, places } : null);
+      flatDrawnAt = t;
     }
   }
 
@@ -113,7 +116,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   function frame(now) {
     const gap = last === null ? 0 : (now - last) / 1000;
     last = now;
-    const dt = clamp(gap, 0.001, LONGEST_FRAME);
+    const dt = clamp(gap, SHORTEST_FRAME, LONGEST_FRAME);
     const hasSolidMoved = solid.moveOn(now, dt);
     const hasFlatMoved = flat.moveOn(now, dt);
     step(dt);
@@ -129,6 +132,14 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     for (const { canvas } of [solid, flat]) Object.assign(canvas.style, NO_STYLE);
   }
 
+  // Draws both again right away, for when their canvases were emptied.
+  function redraw() {
+    for (const picture of [solid, flat]) picture.moveOn(performance.now(), SHORTEST_FRAME);
+    draw({ hasSolidMoved: true, hasFlatMoved: true });
+    moves++;
+    onFrame();
+  }
+
   // Goes to 2D or 3D. If it's still on its way to the other one, it turns around.
   function start(isFlat) {
     goal = isFlat ? 1 : 0;
@@ -139,13 +150,13 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     last = null;
     spots = {};
     drawnAt = null;
-    isFlatDrawn = false;
+    flatDrawnAt = null;
     waited = 0;
     requestAnimationFrame(frame);
   }
 
   return {
-    start,
+    start, redraw,
     spotOf: (name) => spots[name], // or nothing before the first frame
     get isRunning() { return isRunning; },
     get moves() { return moves; },

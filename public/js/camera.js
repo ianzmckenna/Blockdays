@@ -201,7 +201,8 @@ function createCamera(canvas, layout, rendering, wake) {
     wake();
   }
 
-  // For admin/intro.js. Forgets that the player has turned the opening screen, so it eases back to how it starts out.
+  // For admin/intro.js, and for playing in 2D. Forgets that the player has turned the opening screen, so it eases back
+  // to how it starts out.
   function endSpin() {
     if (mode !== 'intro') return;
     view.yaw -= TURN * Math.round((view.yaw - degToRad(layout.intro.cameraTurn)) / TURN);

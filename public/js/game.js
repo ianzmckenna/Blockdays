@@ -228,16 +228,18 @@
     view.settle();
   };
 
-  // Goes between 2D and 3D, with everything already where it belongs. A piece held with the keyboard goes back.
+  // Goes between 2D and 3D, with everything already where it belongs. A piece held with the keyboard goes back. If it
+  // turns around on the way, both already know the game, and what still moves goes on moving.
   Settings.onChange(() => {
+    const { isCrossing } = view;
     if (!view.setFlat(Settings.flat)) return;
-    view.setDate(state);
+    if (!isCrossing) view.setDate(state);
     Puzzle.PIECES.forEach((_, i) => view.showGhost(i, null, null));
     state.spin = null; // There's none in 2D.
     canvas.style.cursor = '';
-    view.onLayout();
+    if (!isCrossing) view.onLayout();
     moves.dropCarried();
-    view.settle();
+    if (!isCrossing) view.settle();
     view.cross();
   });
 

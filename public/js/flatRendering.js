@@ -3,7 +3,7 @@
 // one that's lifted gets a shadow and is a little bigger.
 function createFlatRendering(canvas, layout, wake) {
   const { squares } = Puzzle;
-  const { PIECE_HALF, KEY } = layout;
+  const { PIECE_HALF, TABLE, KEY } = layout;
 
   const LABEL_SIZE = 0.288; // of the text on the board and the date tiles, in squares
   const KEY_LABEL_SIZE = 0.3;
@@ -117,8 +117,15 @@ function createFlatRendering(canvas, layout, wake) {
   }
 
   let view; // from flatCamera.js
+  let tilted = null; // the camera in 3D and where the pieces are there, while that's turning into this; see crossing.js
   // From here on, 1 is this many squares, right and down from the middle of a part, and turned along with it.
-  function moveTo({ elements: e }, { squaresPerUnit = 1, grown = 1, right = 0, up = 0 } = {}) {
+  // `top` is how high the side that shows is there. It only matters while looking at it from an angle.
+  function moveTo(matrix, { squaresPerUnit = 1, grown = 1, right = 0, up = 0, top = 0 } = {}) {
+    if (tilted) {
+      tilt(matrix, { scale: squaresPerUnit * grown, right, up, top });
+      return;
+    }
+    const { elements: e } = matrix;
     const raised = view.rise * Math.max(e[14] - PIECE_HALF, 0);
     const zoom = view.square * size.ratio;
     const x = size.width / 2 / view.square + e[12] - view.x + right;
@@ -127,11 +134,31 @@ function createFlatRendering(canvas, layout, wake) {
     g.setTransform(e[0] * scale, -e[1] * scale, -e[4] * scale, e[5] * scale, x * zoom, y * zoom);
   }
 
+  // The same as the camera in 3D sees it. It's so far away that near things hardly look any bigger than far ones, so
+  // this only skews the images.
+  const spot = new THREE.Vector3();
+  function tilt(matrix, { scale, right, up, top }) {
+    const { camera, yaw } = tilted;
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    const see = (x, y) => {
+      spot.set(x, y, top).applyMatrix4(matrix);
+      spot.x += right * cos - up * sin;
+      spot.y += right * sin + up * cos;
+      spot.project(camera);
+      return { x: ((1 + spot.x) / 2) * canvas.width, y: ((1 - spot.y) / 2) * canvas.height };
+    };
+    const [middle, side, below] = [see(0, 0), see(1, 0), see(0, -1)];
+    g.setTransform(
+      (side.x - middle.x) * scale, (side.y - middle.y) * scale,
+      (below.x - middle.x) * scale, (below.y - middle.y) * scale, middle.x, middle.y,
+    );
+  }
+
   // Centered by the height of the capitals rather than the font's line height. It's drawn at its full size, since fonts
   // can't be smaller than a pixel.
-  function write(text, matrix, { squaresTall, paint, x = 0, y = 0, grown }) {
+  function write(text, matrix, { squaresTall, paint, x = 0, y = 0, grown, top }) {
     const pixels = view.square * size.ratio;
-    moveTo(matrix, { squaresPerUnit: 1 / pixels, grown });
+    moveTo(matrix, { squaresPerUnit: 1 / pixels, grown, top });
     g.font = `${squaresTall * pixels}px FranklinText, "Franklin Gothic Medium", Arial, sans-serif`;
     g.fillStyle = colors[paint];
     g.fillText(text, x * pixels, g.measureText('H').actualBoundingBoxAscent / 2 - y * pixels);
@@ -156,7 +183,8 @@ function createFlatRendering(canvas, layout, wake) {
     const edge = 0.04;
     const [wide, tall] = [KEY.width - edge, KEY.height - edge];
     const flat = onBoard(new THREE.Matrix4().setPosition(KEY.x, KEY.y, 0));
-    moveTo(flat, { grown });
+    const top = TABLE + KEY.thickness;
+    moveTo(flat, { grown, top });
     g.beginPath();
     g.roundRect(-wide / 2, -tall / 2, wide, tall, 0.14);
     g.fillStyle = colors.reset;
@@ -164,38 +192,42 @@ function createFlatRendering(canvas, layout, wake) {
     g.strokeStyle = colors.resetEdge;
     g.lineWidth = edge;
     g.stroke();
-    write(key.label.text, flat, { squaresTall: KEY_LABEL_SIZE, paint: key.label.paint, grown });
+    write(key.label.text, flat, { squaresTall: KEY_LABEL_SIZE, paint: key.label.paint, grown, top });
   }
 
-  function drawPart({ is, matrix: own, label }) {
-    const matrix = is === 'date' ? onBoard(own) : own;
-    const { elements } = matrix;
+  function drawPart(part) {
+    const { is, matrix: own, label } = part;
+    const { elements } = own;
+    const matrix = is === 'date' ? onBoard(own) : tilted?.places.get(part) ?? own;
     const look = looks.get(is);
     // From 0, lying on the board or the table, to 1.
     const lifted = 1 - Math.exp(-1.5 * Math.max(elements[14] - PIECE_HALF - 0.01, 0));
     const grown = 1 + GROWTH * lifted * (1 - view.rise);
+    const isFaceUp = elements[10] > 0;
+    const top = isFaceUp ? PIECE_HALF : -PIECE_HALF;
     const shadow = lifted > 0.01 && shadowOf(look);
     if (shadow) {
       const { x, y } = Sun.drift();
       const height = SHADOW.height * lifted;
-      moveTo(matrix, { grown, right: x * height, up: y * height });
+      moveTo(matrix, { grown, right: x * height, up: y * height, top });
       g.globalAlpha = lifted * (SHADOW.light + (SHADOW.dark - SHADOW.light) * paints.darkness);
       const [wide, tall] = [look.wide, look.tall].map((length) => length + 2 * SHADOW.margin);
       g.drawImage(shadow, -wide / 2, -tall / 2, wide, tall);
     }
-    moveTo(matrix, { grown });
+    moveTo(matrix, { grown, top });
     drawLook(look);
-    const isFaceUp = elements[10] > 0;
-    if (label && isFaceUp) write(label.text, matrix, { squaresTall: LABEL_SIZE, paint: label.paint, grown });
+    if (label && isFaceUp) write(label.text, matrix, { squaresTall: LABEL_SIZE, paint: label.paint, grown, top });
   }
 
-  function draw(nextView) {
+  // `nextTilted` has it look the way 3D does now: { camera, yaw, places }, where places has the matrix of each piece.
+  function draw(nextView, _still = true, nextTilted = null) {
     view = nextView;
+    tilted = nextTilted;
     resize(size.width, size.height); // The screen may have more or fewer pixels now.
     clear();
     g.imageSmoothingQuality = 'high'; // Changing the canvas's size resets these.
     g.textAlign = 'center';
-    boardMatrix.makeRotationZ(view.turn);
+    boardMatrix.makeRotationZ(tilted ? 0 : view.turn); // In 3D, the camera goes around the board instead.
     drawBoard();
     drawKey();
     for (const [piece, matrix] of ghosts) {
@@ -203,7 +235,10 @@ function createFlatRendering(canvas, layout, wake) {
       drawLook(looks.get(piece), ghostOpacity);
     }
     // The highest one comes last, over the others. At about the same height, they stay in the order they were added.
-    const height = ({ matrix }) => Math.round(matrix.elements[14] * 100);
+    const height = (part) => {
+      const inTilted = tilted?.places.get(part);
+      return inTilted ? inTilted.elements[14] : Math.round(part.matrix.elements[14] * 100) / 100;
+    };
     for (const part of [...parts].sort((a, b) => height(a) - height(b))) drawPart(part);
   }
 

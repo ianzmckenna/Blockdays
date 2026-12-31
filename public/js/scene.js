@@ -240,7 +240,7 @@ function createScene(canvas) {
   // The browser is about to show it, and the next frame comes too late for that, so it's drawn again right away.
   new ResizeObserver(() => {
     api.onLayout?.();
-    if (!crossing?.isRunning) picture.redraw();
+    (crossing?.isRunning ? crossing : picture).redraw();
   }).observe(canvas);
 
   for (const name of [
@@ -256,6 +256,12 @@ function createScene(canvas) {
       return picture[name](...values);
     };
   }
+  // Playing ends the spinning of the opening screen, also if that was in 3D and the game is in 2D now.
+  const { setView } = api;
+  api.setView = (mode, ...options) => {
+    if (mode !== 'intro' && picture.isFlat) pictures.get(false)?.view.endSpin();
+    return setView(mode, ...options);
+  };
   // The one that isn't shown has to know this too, or it would still look touched the next time.
   api.touchReset = (touch) => {
     Object.assign(resetTouch, touch);
@@ -275,6 +281,7 @@ function createScene(canvas) {
   // Both count from 0, so these say which one it is too.
   const inPicture = (count) => `${picture.isFlat ? '2d' : '3d'} ${count}`;
   return Object.defineProperties(Object.assign(api, { setFlat, cross, prepare }), {
+    isCrossing: { get: () => Boolean(crossing?.isRunning) },
     moves: { get: () => (crossing?.isRunning ? `crossing ${crossing.moves}` : inPicture(picture.moves)) },
     trips: { get: () => inPicture(picture.trips) },
     studio: { get: () => pictureFor(false).studio },

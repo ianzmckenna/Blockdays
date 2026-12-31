@@ -509,6 +509,17 @@ test('going between 2D and 3D fits the board to the page before drawing the piec
   assert.equal(state.carried, null);
 });
 
+test('turning around on the way between 2D and 3D leaves the pieces moving', () => {
+  const { $, view, Settings } = openGame({ clock: { now: at(22, 8) } });
+  $('play').click();
+  const calls = [];
+  view.setFlat = () => true;
+  for (const name of ['settle', 'setView', 'cross']) view[name] = () => calls.push(name);
+  view.isCrossing = true;
+  Settings.set('view', '2d');
+  assert.deepEqual(calls, ['cross']);
+});
+
 test('a browser that can’t draw in 3D gets 2D, without saving it as the player’s choice', () => {
   const { Settings, localStorage } = openGame({ clock: { now: at(22, 8) } });
   const saved = () => JSON.parse(localStorage.getItem('blockdays-settings'));

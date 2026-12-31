@@ -29,7 +29,8 @@ function createPictures({ mode = 'play' } = {}) {
     const layout = createLayout(isFlat);
     const placed = new Map(); // where each part was last drawn
     const rendering = {
-      drawn: 0, isLoaded: true, isReady: () => rendering.isLoaded, draw() { rendering.drawn++; }, clear() {},
+      drawn: 0, isLoaded: true, isReady: () => rendering.isLoaded, clear() {},
+      draw(_camera, _still, tilted) { Object.assign(rendering, { drawn: rendering.drawn + 1, tilted }); },
       addPart: () => ({ matrix: new THREE.Matrix4(), at: new THREE.Vector3(), reach: new THREE.Vector3() }),
       addLabel: () => () => {}, addGhosts: () => () => {}, resize() {}, placeSun() {}, keepPace() {},
       place: (part, matrix = part.matrix) => placed.set(part, matrix.clone()),
@@ -99,6 +100,24 @@ for (const mode of ['play', 'intro']) {
     }
   });
 }
+
+test('while one fades into the other, 2D has every piece where 3D does', () => {
+  const { solid, flat, crossing, ended, step } = createPictures({ mode: 'intro' });
+  crossing.start(false);
+  let compared = 0;
+  while (!ended.length) {
+    step();
+    const { opacity } = flat.canvas.style;
+    if (!(opacity > 0 && opacity < 1) || !flat.rendering.tilted) continue;
+    const { camera, places } = flat.rendering.tilted;
+    assert.equal(camera, solid.view.camera);
+    flat.motion.pieces.forEach(({ part }, i) => {
+      assert.deepEqual(places.get(part).elements, solid.placed.get(solid.motion.pieces[i].part).elements);
+    });
+    compared++;
+  }
+  assert.ok(compared > 5);
+});
 
 test('the buttons go from their places in 3D to those in 2D', () => {
   const { solid, flat, crossing, ended, step } = createPictures();
@@ -196,7 +215,7 @@ test('nothing is drawn again while it looks the same', () => {
   crossing.start(true);
   let frames = 0;
   for (; !ended.length; frames++) step();
-  assert.equal(flat.rendering.drawn, 1); // The pieces lie still.
+  assert.ok(flat.rendering.drawn < frames / 2, `${flat.rendering.drawn} of ${frames}`); // It's only seen on the last part.
   assert.ok(solid.rendering.drawn < frames - 5, `${solid.rendering.drawn} of ${frames}`); // The view has arrived.
 });
 
