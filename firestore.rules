@@ -42,7 +42,7 @@ service cloud.firestore {
     // for that day can be saved, so all 366 lists have to be there before deploying these rules.
     // Boards have to be written the way toBoard in public/js/account.js does.
     function isSolution(dayKey, board) {
-      return board in get(/databases/$(database)/documents/puzzleSolutions/$(dayKey)/solutions/all).data.boards;
+      return board in get(/databases/$(database)/documents/puzzleSolutions/$(dayKey)).data.boards;
     }
 
     function isDailyResult(data, dateKey) {
