@@ -12,6 +12,7 @@ function createScene(canvas) {
   const RESTFUL = 1 / 30; // the same for the opening screen while everything on it is slow, to save the battery
   const REST_AFTER = 60; // seconds without a touch until the opening screen stops swaying, to save the battery
   const EASE_SECONDS = 1; // how long the swaying takes to stop or start again
+  const SHORTEST_FRAME = 0.001; // seconds
   const LONGEST_FRAME = 0.25; // seconds; a longer gap is most likely a pause, such as a switch to another tab
 
   const layout = createLayout();
@@ -61,11 +62,16 @@ function createScene(canvas) {
     last = now;
     // Things move by the real time since the last frame, so animations take as long on a slow phone as on a fast one.
     // A pause only counts as one long frame, so they pick up about where they were.
-    const moving = moveAll(now, clamp(gap, 0.001, LONGEST_FRAME));
+    if (advance(now, clamp(gap, SHORTEST_FRAME, LONGEST_FRAME))) requestAnimationFrame(frame);
+    else running = false;
+  }
+
+  // Moves everything forward by `dt` seconds, and draws it. Returns whether any of it is still moving.
+  function advance(now, dt) {
+    const moving = moveAll(now, dt);
     api.onFrame?.();
     rendering.draw(view.camera, !moving);
-    if (moving) requestAnimationFrame(frame);
-    else running = false;
+    return moving;
   }
 
   // Moves everything forward by `dt` seconds. Returns whether any of it is still moving.
@@ -90,8 +96,12 @@ function createScene(canvas) {
   }
   followPixels();
 
-  // Whatever this does has to call setView, which fits everything to the page's new size.
-  new ResizeObserver(() => api.onLayout?.()).observe(canvas);
+  // Whatever onLayout does has to call setView, which fits everything to the page's new size. That empties the canvas.
+  // The browser is about to show it, and the next frame comes too late for that, so it's drawn again right away.
+  new ResizeObserver(() => {
+    api.onLayout?.();
+    advance(performance.now(), SHORTEST_FRAME);
+  }).observe(canvas);
 
   const { setView, grabSpin, spinBy, flickSpin, pointAt, dropPoint, onArrival } = view;
   const { setDate, sync, settle, showGhost, nudge, shake, celebrate, pieceAt, rowPieceAt } = motion;
