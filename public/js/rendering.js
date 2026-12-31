@@ -643,8 +643,8 @@ function createRendering(canvas, layout, wake) {
   // Makes the picture as big as the page has room for. That clears it until the next frame, and takes new memory, so
   // it's only done for another size.
   const size = { width: 0, height: 0, ratio: 0 };
-  function resize(width, height, still = true) {
-    const ratio = Math.min(devicePixelRatio, SHARPNESS[still ? 0 : pace.sharpness]);
+  const ratioAt = (sharpness) => Math.min(devicePixelRatio, SHARPNESS[sharpness]);
+  function resize(width, height, ratio = size.ratio || ratioAt(0)) {
     if (width === size.width && height === size.height && ratio === size.ratio) return;
     Object.assign(size, { width, height, ratio });
     renderer.setDrawingBufferSize(width, height, ratio);
@@ -652,7 +652,7 @@ function createRendering(canvas, layout, wake) {
 
   // `still` is whether this is the last frame before everything rests.
   function draw(camera, still) {
-    resize(size.width, size.height, still);
+    resize(size.width, size.height, ratioAt(still ? 0 : pace.sharpness));
     if (isShadowOld) castShadows();
     renderer.render(scene, camera);
   }
