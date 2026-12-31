@@ -92,7 +92,7 @@ function createResults(state, dialogs, profile, motion) {
   async function share() {
     const { elapsed, hints, order } = state.game;
     const text = `Blockdays\n${Dates.textOf(state.key)}\n${clockText(elapsed)} (${hintText(hints)}) - ${number()}\n${
-      order.map((i) => PIECES[i].emoji).join('')}`;
+      order.map((i) => PIECES[i].emoji).join('')}\nhttps://www.blockdays.net`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       try {
         await navigator.share({ text });
