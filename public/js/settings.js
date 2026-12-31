@@ -79,6 +79,7 @@ const Settings = (() => {
     onChange: (listener) => listeners.push(listener),
     get view() { return isFlat() ? '2d' : '3d'; },
     get flat() { return isFlat(); },
+    get lacks3D() { return onlyFlat; },
     get theme() { return values.theme; },
     get dark() { return isDark(); },
     // How far the colors have faded, from 0 (light) to 1 (dark). style.css sets the pace.

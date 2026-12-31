@@ -54,6 +54,7 @@ function createDialogs(state, timer) {
       if (input.type === 'radio') input.checked = Settings[input.name] === input.value;
       else input.checked = Settings[input.name];
     }
+    $('view-note').hidden = !Settings.lacks3D;
   }
   for (const input of settingInputs) {
     input.addEventListener('change', () => Settings.set(input.name, input.type === 'radio' ? input.value : input.checked));

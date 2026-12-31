@@ -176,6 +176,7 @@ function createPicture(canvas, isFlat, onFrame) {
 function createScene(canvas) {
   const api = { onLayout: null, onFrame: null };
   const pictures = new Map(); // each one is made once it's needed
+  const resetTouch = { hover: false, press: false }; // what the pointer does to the Reset Game button now
   let picture = null;
   let leaving = null; // the one before, until the crossing starts
   let crossing = null; // made once it's needed too
@@ -183,7 +184,9 @@ function createScene(canvas) {
   function pictureFor(isFlat) {
     if (!pictures.has(isFlat)) {
       const itsCanvas = isFlat ? document.getElementById('flat-scene') : canvas;
-      pictures.set(isFlat, createPicture(itsCanvas, isFlat, () => api.onFrame?.()));
+      const made = createPicture(itsCanvas, isFlat, () => api.onFrame?.());
+      made.touchReset(resetTouch);
+      pictures.set(isFlat, made);
     }
     return pictures.get(isFlat);
   }
@@ -246,13 +249,18 @@ function createScene(canvas) {
   ]) api[name] = (...values) => picture[name](...values);
   // While one picture turns into the other, both have to know what happens in the game.
   for (const name of [
-    'setView', 'setDate', 'sync', 'settle', 'showGhost', 'nudge', 'shake', 'celebrate', 'touchReset', 'tapReset',
+    'setView', 'setDate', 'sync', 'settle', 'showGhost', 'nudge', 'shake', 'celebrate', 'tapReset',
   ]) {
     api[name] = (...values) => {
       if (crossing?.isRunning) pictureFor(!picture.isFlat)[name](...values);
       return picture[name](...values);
     };
   }
+  // The one that isn't shown has to know this too, or it would still look touched the next time.
+  api.touchReset = (touch) => {
+    Object.assign(resetTouch, touch);
+    for (const each of pictures.values()) each.touchReset(touch);
+  };
   // The buttons go from their places in one to those in the other. Where they arrive is only up to the new one.
   let isArriving = false;
   for (const name of ['resetArea', 'toolsSpot', 'resultsSpot']) {

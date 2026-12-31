@@ -107,13 +107,12 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     const wanted = flat.rendering.isReady() ? clamp((through - FADE_AT) / (1 - FADE_AT), 0, 1) : 0;
     const most = (dt / SECONDS / (1 - FADE_AT)) * 1.01; // with some room for rounding
     faded += clamp(wanted - faded, -most, most);
-    if (Settings.calm) [through, faded] = [goal, goal];
+    if (Settings.calm) [through, faded] = [goal, goal && !flat.rendering.isReady() ? faded : goal];
   }
 
   function frame(now) {
     const gap = last === null ? 0 : (now - last) / 1000;
     last = now;
-    if (gap && gap <= LONGEST_FRAME) solid.rendering.keepPace(gap, 1 / 60);
     const dt = clamp(gap, 0.001, LONGEST_FRAME);
     const hasSolidMoved = solid.moveOn(now, dt);
     const hasFlatMoved = flat.moveOn(now, dt);

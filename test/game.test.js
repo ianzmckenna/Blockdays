@@ -519,3 +519,11 @@ test('a browser that can’t draw in 3D gets 2D, without saving it as the player
   Settings.set('view', '2d');
   assert.equal(saved().view, '2d');
 });
+
+test('the settings say why there’s no 3D in a browser that can’t draw it', () => {
+  const { $, Settings } = openGame({ clock: { now: at(22, 8) } });
+  $('open-settings').click();
+  assert.equal($('view-note').hidden, true);
+  Settings.goFlat();
+  assert.equal($('view-note').hidden, false);
+});

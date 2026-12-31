@@ -153,6 +153,26 @@ test('3D stays until the images for 2D are there', () => {
   assert.equal(ended.length, 1);
 });
 
+test('3D stays until the images for 2D are there with reduced motion too', () => {
+  const { Settings, solid, flat, crossing, ended, step } = createPictures();
+  Settings.calm = true;
+  flat.rendering.isLoaded = false;
+  crossing.start(true);
+  for (let i = 0; i < 10; i++) step();
+  assert.equal(ended.length, 0);
+  assert.equal(solid.canvas.style.opacity, 1);
+  flat.rendering.isLoaded = true;
+  step();
+  assert.equal(ended.length, 1);
+});
+
+test('how slow the frames are while switching doesn’t count for how sharp 3D is', () => {
+  const { solid, crossing, ended, step } = createPictures();
+  solid.rendering.keepPace = () => assert.fail();
+  crossing.start(true);
+  while (!ended.length) step();
+});
+
 test('2D stays until the graphics card is ready for 3D, or for two seconds', () => {
   const { solid, flat, crossing, ended, step } = createPictures();
   solid.rendering.isLoaded = false;

@@ -7,6 +7,7 @@ function createFlatRendering(canvas, layout, wake) {
 
   const LABEL_SIZE = 0.288; // of the text on the board and the date tiles, in squares
   const KEY_LABEL_SIZE = 0.3;
+  const LONGEST_WAIT = 15; // seconds between tries to load an image
   const SHARPEST = 2; // pixels drawn per CSS pixel, each way
   const GROWTH = 0.07; // how much bigger a piece looks when it's lifted all the way
   // Shadows, in squares. They fall away from the sun in lighting.js, as if from `height` when a piece is lifted all the
@@ -24,16 +25,21 @@ function createFlatRendering(canvas, layout, wake) {
   function loadLook(name, wide, tall, { hasDark = true } = {}) {
     const load = (file) => {
       const image = new Image();
+      let wait = 1; // seconds until it tries again if it can't be loaded, such as without a connection
       image.onload = wake;
+      image.onerror = () => {
+        setTimeout(() => { image.src = `pieces/${file}.png`; }, wait * 1000);
+        wait = Math.min(wait * 2, LONGEST_WAIT);
+      };
       image.src = `pieces/${file}.png`;
       return image;
     };
     const light = load(name);
     return { wide, tall, light, dark: hasDark ? load(`${name}-dark`) : light, shadow: null };
   }
-  // Whether there's nothing left to wait for. An image that can't be loaded counts too.
-  const isReady = () => [board, ...looks.values()].every(({ light, dark }) => light.complete && dark.complete);
   const isLoaded = (image) => image.complete && image.naturalWidth > 0;
+  // Whether all of them are there.
+  const isReady = () => [board, ...looks.values()].every(({ light, dark }) => isLoaded(light) && isLoaded(dark));
 
   // Both themes' images have the same outline, so while they fade, the dark one shows more and more over the light one.
   function drawLook({ wide, tall, light, dark }, opacity = 1) {
@@ -185,6 +191,7 @@ function createFlatRendering(canvas, layout, wake) {
 
   function draw(nextView) {
     view = nextView;
+    resize(size.width, size.height); // The screen may have more or fewer pixels now.
     clear();
     g.imageSmoothingQuality = 'high'; // Changing the canvas's size resets these.
     g.textAlign = 'center';

@@ -978,6 +978,7 @@ kbd.wide { padding: 0 9px; }
 /* If the choices don't fit beside the name, they wrap and fill the row. Beside it, the name takes the spare width. */
 .setting:has(.choices) { flex-wrap: wrap; }
 .setting:has(.choices) strong { flex-grow: 9999; }
+#view-note { flex: 100%; margin: 0; }
 .choices { flex-grow: 1; min-width: 204px; } /* so that they're all as wide as the theme's */
 .setting:last-child { padding-bottom: 0; }
 label.setting { cursor: pointer; }
