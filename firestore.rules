@@ -61,12 +61,12 @@ service cloud.firestore {
         && isSolution(dateKey[5:10], data.board);
     }
 
-    function isDiscovery(data, dayKey, solutionId) {
+    function isDiscovery(data, solutionId) {
+      let dayKey = data.puzzleDayKey;
       return data.keys().hasOnly([
           'puzzleDayKey', 'board', 'dateKey', 'durationMs', 'completedAt', 'hints', 'solvedOn'
         ])
         && isDayKey(dayKey)
-        && data.puzzleDayKey == dayKey
         && solutionId == data.board.replace('/', '~')
         && isPastDate(data.dateKey)
         && data.dateKey[5:10] == dayKey
@@ -89,9 +89,15 @@ service cloud.firestore {
           && request.resource.data.durationMs < resource.data.durationMs;
       }
 
+      match /solutions/{solutionId} {
+        allow read: if owns(userId);
+        allow create: if owns(userId) && isDiscovery(request.resource.data, solutionId);
+      }
+
+      // Where solutions were before. Pages from before the move still read them there, but nothing more is added,
+      // so that none are missed by the copy.
       match /solutionDiscoveries/{dayKey}/solutions/{solutionId} {
         allow read: if owns(userId);
-        allow create: if owns(userId) && isDiscovery(request.resource.data, dayKey, solutionId);
       }
     }
 

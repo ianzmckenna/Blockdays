@@ -1,9 +1,9 @@
 // Google sign-in, and the history saved to a player's account.
 //
-// This uses the same Firebase project and records as the original Blockdays, so history is shared between the two. Its
-// firestore.rules never let records be deleted, and only let a day's result be changed, for a faster one:
+// This uses the Firebase project of the original Blockdays, and has the history from there. firestore.rules never let
+// records be deleted, and only let a day's result be changed, for a faster one:
 //   users/{uid}/dailyResults/{2026-12-22} = the fastest solve on the day, without hints, with a solution new to them
-//   users/{uid}/solutionDiscoveries/{12-22}/solutions/{board} = each different solution
+//   users/{uid}/solutions/{board} = each different solution, of every day
 //
 // Solves wait in Store until they're uploaded, so none are lost while offline. While signed out, they only wait until
 // the tab is closed. Each solve only goes to the account it was made with, or else to the first one that signs in.
@@ -36,8 +36,8 @@ const Account = (() => {
 
   // Where an account's records are.
   const resultsOf = (uid) => db.collection('users').doc(uid).collection('dailyResults');
-  const solutionsOf = (uid, dayKey) => db.collection('users').doc(uid)
-    .collection('solutionDiscoveries').doc(dayKey).collection('solutions');
+  // A board leaves its date's two squares empty, so no two days share one.
+  const solutionsOf = (uid) => db.collection('users').doc(uid).collection('solutions');
 
   // --- Boards -------------------------------------------------------------------
   // Saved boards have one character per square, with rows split by "/". Pieces are numbered as in the original, which
@@ -148,7 +148,7 @@ const Account = (() => {
   async function upload(uid, { key, board, durationMs, hints, solvedOn, timezone, daily }) {
     const puzzleDayKey = Dates.dayOf(key);
     const { month, day } = Dates.monthAndDay(puzzleDayKey);
-    const solutionRef = solutionsOf(uid, puzzleDayKey).doc(board.replaceAll('/', '~'));
+    const solutionRef = solutionsOf(uid).doc(board.replaceAll('/', '~'));
     const isResult = Boolean(daily) && await saveResult(uid, solutionRef,
       { dateKey: key, durationMs, puzzleMonth: month + 1, puzzleDay: day, timezone, board });
     const isDiscovery = await addOnce(solutionRef,
@@ -204,15 +204,17 @@ const Account = (() => {
     .map((doc) => recordOf(doc.id, doc.data()));
   // Only what the page uses, in a form that can be kept as text. `completedAt` is in ms.
   const recordOf = (id, data) => {
-    const { dateKey, durationMs, hints, solvedOn, completedAt } = data;
+    const { puzzleDayKey, dateKey, durationMs, hints, solvedOn, completedAt } = data;
     const savedAt = completedAt?.toMillis?.() ?? null;
-    return { id, dateKey, durationMs, hints, solvedOn, board: boardOf(data), completedAt: savedAt };
+    return { id, puzzleDayKey, dateKey, durationMs, hints, solvedOn, board: boardOf(data), completedAt: savedAt };
   };
   // `since` leaves out the results saved before that time, in ms. The rules make that the server's time.
   const results = (since) => readAll(since
     ? resultsOf(user.uid).where('completedAt', '>=', new Date(since)).orderBy('completedAt')
     : resultsOf(user.uid).orderBy('dateKey'));
-  const solutions = (dayKey) => readAll(solutionsOf(user.uid, dayKey).orderBy('dateKey'));
+  // The solutions of the days from `first` to `last`, such as '12-01' to '12-31'.
+  const solutions = (first, last = first) => readAll(solutionsOf(user.uid)
+    .where('puzzleDayKey', '>=', first).where('puzzleDayKey', '<=', last));
 
   // --- Signing in ---------------------------------------------------------------
   // Resolves to a message if it didn't work.
@@ -268,7 +270,7 @@ const Account = (() => {
   addEventListener('online', () => { if (user) sync(); });
 
   return {
-    record, status, results, solutions, ownersOf, signIn, signOut,
+    record, status, results, solutions, boardOf, ownersOf, signIn, signOut,
     onChange: (listener) => listeners.push(listener),
     get state() { return state; },
     get user() { return user; },

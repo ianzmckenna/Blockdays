@@ -173,8 +173,8 @@ const SavedHistory = (() => {
     return Boolean(records);
   }
 
-  // Solutions are saved by day, so there's no asking for a month of them at once. That makes months the most to read,
-  // so each is only asked for once per visit, unless it didn't work. After that, solves sent from here add their day.
+  // Months are the most to read, so each is only asked for once per visit, unless it didn't work. After that, solves
+  // sent from here add their day.
   const months = new Map(); // 'loading', 'loaded', or 'failed' for each month that was asked for
   const missed = new Set(); // days with a solve that was sent, but couldn't be read back
   async function loadMonth(month) {
@@ -183,11 +183,14 @@ const SavedHistory = (() => {
     const dayKeys = Dates.daysOf(month);
     months.set(month, 'loading');
     dayKeys.forEach((dayKey) => missed.delete(dayKey));
-    const loaded = await ask(() => Promise.all(dayKeys.map((dayKey) => Account.solutions(dayKey))));
+    const loaded = await ask(() => Account.solutions(dayKeys[0], dayKeys.at(-1)));
     if (asked !== session) return;
     const isComplete = loaded && !dayKeys.some((dayKey) => missed.has(dayKey));
     months.set(month, isComplete ? 'loaded' : 'failed');
-    if (loaded) add({ solutions: Object.fromEntries(loaded.map((records, i) => [dayKeys[i], records])) });
+    if (loaded) {
+      const ofDay = (dayKey) => loaded.filter(({ puzzleDayKey }) => puzzleDayKey === dayKey);
+      add({ solutions: Object.fromEntries(dayKeys.map((dayKey) => [dayKey, ofDay(dayKey)])) });
+    }
     changed();
   }
 

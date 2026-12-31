@@ -122,7 +122,17 @@ Solutions are stored as board strings: one character per cell, with rows separat
 
 Every solution of each recurring puzzle day is in a list of board strings, `boards`, in `puzzleSolutions/{MM-DD}`. The game doesn't read the lists, since it finds solutions itself, and clients aren't allowed to. They are for [firestore.rules](firestore.rules), which refuse any board that isn't in its day's list. **Without a day's list, nothing can be saved for that day**, so after changing the pieces, the calendar, or how boards are written, the lists have to be made again before deploying the rules. The script that made them is no longer kept.
 
-Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record is the fastest of the day's results for that calendar year. A discovery that used hints also has their number, as `hints`. Later replay attempts can add unique discoveries and can only replace that time on the day itself.
+Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. A board leaves its date's two cells blank, so no two days share an id, and the day is in `puzzleDayKey`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record is the fastest of the day's results for that calendar year. A discovery that used hints also has their number, as `hints`. Later replay attempts can add unique discoveries and can only replace that time on the day itself.
+
+Solutions used to be at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`. [scripts/copySolutions.js](scripts/copySolutions.js) copies them to where they are now, and leaves the old ones. Deploy the rules first, which stop anything more being added there, then run the script, and only then deploy the site. Pushing `main` deploys the site, so don't push, or use the new code signed in (locally or on a preview channel), until the script has copied them. It needs `gcloud`, signed in as an owner of the project. Without `--write` it only says what it would copy:
+
+```powershell
+node scripts/copySolutions.js
+```
+
+```powershell
+node scripts/copySolutions.js --write
+```
 
 ## Deploying to Firebase Hosting
 

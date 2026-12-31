@@ -206,8 +206,8 @@ test('only what’s new is read again', async () => {
   const page = await openElsewhere(before);
   const again = await reopen(page, { isSlow: true });
   assert.equal(await readsOf(again, () => again.server.signIn('ann')), 1); // the latest result
-  // December, November, and January have nothing in them, but each day counts.
-  assert.equal(await readsOf(again, () => again.profile.open()), 1 + 31 + 30 + 31);
+  // December, November, and January have nothing in them, but asking for each still counts.
+  assert.equal(await readsOf(again, () => again.profile.open()), 1 + 3);
   assert.equal(await readsOf(again, () => again.profile.open()), 1);
   assert.equal(await readsOf(again, () => again.archive.open()), 1);
   // A solve only adds its own day.
@@ -217,8 +217,8 @@ test('only what’s new is read again', async () => {
 
 test('the months on either side are there before they’re turned to', async () => {
   const page = await openSignedIn();
-  page.server.records.set('users/ann/solutionDiscoveries/11-03/solutions/a',
-    { dateKey: '2026-11-03', solvedOn: '2026-11-03', durationMs: 1000 });
+  page.server.records.set('users/ann/solutions/a',
+    { puzzleDayKey: '11-03', dateKey: '2026-11-03', solvedOn: '2026-11-03', durationMs: 1000 });
   page.profile.open();
   await settle();
   page.server.hold = new Promise(() => {});
@@ -364,8 +364,8 @@ test('a tab that never connected drops a player’s history even if someone else
 
 test('a month that couldn’t be loaded is asked for again once a solve is sent', async () => {
   const page = await openSignedIn();
-  page.server.records.set('users/ann/solutionDiscoveries/06-05/solutions/a',
-    { dateKey: '2026-06-05', solvedOn: '2026-06-05', durationMs: 1000 });
+  page.server.records.set('users/ann/solutions/a',
+    { puzzleDayKey: '06-05', dateKey: '2026-06-05', solvedOn: '2026-06-05', durationMs: 1000 });
   page.server.online = false;
   await page.play(0);
   page.state.month = 5;

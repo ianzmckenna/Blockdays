@@ -408,7 +408,7 @@ test('going past days whose month is still loading doesn’t ask for each of the
   await settle();
   // It came in with its month. January was here already, and March is next to it.
   assert.deepEqual(partsOf(page), ['day-outline', 'day-empty']);
-  assert.equal(page.server.reads, reads + 29 + 31);
+  assert.equal(page.server.reads, reads + 2); // one for each empty month
 });
 
 test('a hint waits until a dragged piece is let go of, so pieces never overlap', async () => {
@@ -452,7 +452,7 @@ for (const [name, fail, recover] of [
     assert.equal(page.Account.status(TODAY), null);
     assert.equal(page.Store.pending().length, 1);
     await page.server.signIn('ann');
-    assert.deepEqual(ownersOfRecords(page), ['ann dailyResults', 'ann solutionDiscoveries']);
+    assert.deepEqual(ownersOfRecords(page), ['ann dailyResults', 'ann solutions']);
     assert.equal(page.Store.pending().length, 0);
   });
 }
@@ -467,7 +467,7 @@ test('a signed-out solve stays with the first player to sign in, even if it coul
   await page.server.signIn('bob');
   assert.deepEqual(ownersOfRecords(page), []);
   await page.server.signIn('ann');
-  assert.deepEqual(ownersOfRecords(page), ['ann dailyResults', 'ann solutionDiscoveries']);
+  assert.deepEqual(ownersOfRecords(page), ['ann dailyResults', 'ann solutions']);
 });
 
 for (const when of ['signed in', 'signed out']) {
@@ -497,7 +497,7 @@ test('solving again while signed out gives the next player to sign in the day’
   await page.server.signIn(null);
   await page.play(1, { time: 50 });
   await page.server.signIn('bob');
-  assert.deepEqual(ownersOfRecords(page), ['ann dailyResults', 'ann solutionDiscoveries', 'bob dailyResults', 'bob solutionDiscoveries']);
+  assert.deepEqual(ownersOfRecords(page), ['ann dailyResults', 'ann solutions', 'bob dailyResults', 'bob solutions']);
 });
 
 // --- When it can't be saved right away ---------------------------------------------------
@@ -1138,7 +1138,7 @@ test('the calendar has what the page of a day found, such as solves from another
 test('other months are loaded when they’re turned to, and again if that didn’t work', async () => {
   const page = await openSignedIn();
   // As if that had been on another device.
-  page.server.records.set('users/ann/solutionDiscoveries/10-30/solutions/a', { dateKey: '2026-10-30', durationMs: 1000 });
+  page.server.records.set('users/ann/solutions/a', { puzzleDayKey: '10-30', dateKey: '2026-10-30', durationMs: 1000 });
   await openCalendar(page);
   page.server.online = false;
   page.$('calendar-back').click();

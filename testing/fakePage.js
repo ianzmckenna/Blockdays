@@ -99,7 +99,14 @@ function createFirebase() {
   const snapshot = (data, id) => ({ id, exists: Boolean(data), data: () => data, metadata: { hasPendingWrites: false } });
   // The records right in a collection, with a query's `where` and `orderBy`. `reads` counts what Firestore would charge.
   const query = (at, isWanted, field) => ({
-    where: (name, operator, date) => query(at, (data) => operator === '>=' && data[name]?.toMillis() >= date.getTime(), field),
+    where: (name, operator, value) => {
+      // Dates are compared as times, and text as it is.
+      const passes = (data) => {
+        const [a, b] = value.getTime ? [data[name]?.toMillis(), value.getTime()] : [data[name], value];
+        return operator === '>=' ? a >= b : operator === '<=' && a <= b;
+      };
+      return query(at, (data) => isWanted(data) && passes(data), field);
+    },
     orderBy: (name) => query(at, isWanted, name),
     get: async ({ source } = {}) => {
       const isIn = (key) => key.startsWith(`${at}/`) && !key.slice(at.length + 1).includes('/');

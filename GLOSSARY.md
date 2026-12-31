@@ -24,7 +24,7 @@ Every term has one name, taken from the code. **Other names** lists everything e
 | **Square** | One of the board's 43 places: 12 months and 31 days. | `Puzzle.squares` | `cell`, `cells`, `cellLabel` |
 | **Piece** | One of the eight blocks. | `PIECES` | `actor` (a piece or a date tile that moves), `shapes` |
 | **Date tiles** | The two dark tiles that cover the date being played. | `tiles`, `.date-tile` | `dateSquares`, `buildBlockedGeometry`, "blocked date", "blocked squares" |
-| **Solution** | An arrangement of all eight pieces that solves a day. | `listSolutions`, `solutions` | `owners`, `owner`, `board`, `found`, `discoveries`, `solutionDiscoveries`, `answer` |
+| **Solution** | An arrangement of all eight pieces that solves a day. | `listSolutions`, `solutions` | `owners`, `owner`, `board`, `found`, `discoveries`, `answer` |
 | **Solve** | One time that a player finished a puzzle. | `addSolve`, `pending` | `record`, `first`, "completion", "attempts" |
 | **Result** | The account's record of a player's fastest solve of a puzzle on its own day, without hints, with a solution that was new to them. | `dailyResults`, `Account.results` | `daily`, `wins`, "the day's result" |
 | **History** | Everything an account has saved, and the browser's copy of it. | `SavedHistory` | "past solves", "player history" |
