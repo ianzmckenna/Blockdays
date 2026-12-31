@@ -628,10 +628,10 @@ kbd {
 }
 kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 .shortcuts {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  align-items: end;
-  justify-content: space-evenly;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 16px 12px;
   margin-top: 20px;
   padding-top: 20px;
@@ -641,9 +641,10 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
   text-align: center;
 }
 .shortcuts .keys { margin-bottom: 8px; }
-.shortcuts .keys:has(+ .keys) { margin-bottom: 3px; } /* the upper row, such as the up arrow */
-kbd.wide { padding: 0 9px; }
+.shortcuts .keys:has(+ .keys) { margin-bottom: 3px; } /* the up arrow, over the others */
+.shortcuts :nth-child(even) > .keys > kbd { padding: 0 9px; } /* Space and Enter */
 @media (max-width: 440px) {
+  .shortcuts { justify-content: space-evenly; } /* on two rows */
   .turns { --tool: min(48px, 11vw); gap: 8px; }
   .turns > div { column-gap: 4px; }
 }

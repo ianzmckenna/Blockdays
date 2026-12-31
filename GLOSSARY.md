@@ -147,7 +147,7 @@ The play screen once the puzzle is solved: the pieces lock, and the board moves 
 | **Example calendar** | The empty board under the example's pieces, with every month and day. | `#example-calendar` | "The calendar" |
 | **Pointer** | The arrow that drags the red piece in, or a finger on touchscreens. | `.pointer` | `.cursor`, `.finger` |
 | **Turns** | The pictures of the tools under Rotate, Flip and Hint, with their keys. | `.turns` | "Pictures of the buttons" |
-| **Shortcuts** | The rest of the keyboard keys: Pick a piece, Lift, Move, Place, Reset, and 2D or 3D. Touchscreens don't show any keys. | `.shortcuts` | `.keys`, `#keys` (all the keys, for screen readers) |
+| **Shortcuts** | The rest of the keyboard keys: Pick a piece, Lift, Move, Place and Reset. Touchscreens don't show any keys. | `.shortcuts` | `.keys`, `#keys` (all the keys, for screen readers) |
 
 ### Hint prompt
 
