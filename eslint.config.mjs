@@ -102,7 +102,7 @@ export default defineConfig([
   },
 
   {
-    files: ['test/**/*.js', 'testing/**/*.js', 'scripts/**/*.js'],
+    files: ['test/**/*.js', 'testing/**/*.js'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
     rules: {
       // Test data is often clearer on one line.

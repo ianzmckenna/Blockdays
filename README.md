@@ -124,16 +124,6 @@ Every solution of each recurring puzzle day is in a list of board strings, `boar
 
 Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. A board leaves its date's two cells blank, so no two days share an id, and the day is in `puzzleDayKey`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record is the fastest of the day's results for that calendar year. A discovery that used hints also has their number, as `hints`. Later replay attempts can add unique discoveries and can only replace that time on the day itself.
 
-Solutions used to be at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`. [scripts/copySolutions.js](scripts/copySolutions.js) copies them to where they are now, and leaves the old ones. Deploy the rules first, which stop anything more being added there, then run the script, and only then deploy the site. Pushing `main` deploys the site, so don't push, or use the new code signed in (locally or on a preview channel), until the script has copied them. It needs `gcloud`, signed in as an owner of the project. Without `--write` it only says what it would copy:
-
-```powershell
-node scripts/copySolutions.js
-```
-
-```powershell
-node scripts/copySolutions.js --write
-```
-
 ## Deploying to Firebase Hosting
 
 The `Content-Security-Policy` in [firebase.json](firebase.json) lists the only places the site can load things from. Anything new from another address has to be added there, including another `authDomain` in [account.js](public/js/account.js), under `frame-src`. It only applies once deployed, and not with `http-server`.

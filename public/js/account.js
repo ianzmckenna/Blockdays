@@ -270,7 +270,7 @@ const Account = (() => {
   addEventListener('online', () => { if (user) sync(); });
 
   return {
-    record, status, results, solutions, boardOf, ownersOf, signIn, signOut,
+    record, status, results, solutions, ownersOf, signIn, signOut,
     onChange: (listener) => listeners.push(listener),
     get state() { return state; },
     get user() { return user; },
