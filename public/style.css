@@ -773,6 +773,7 @@ kbd svg { width: 13px; height: 13px; stroke-width: 3; }
 #sign-out { flex-shrink: 0; }
 .player strong { font-family: var(--label); font-size: 18px; }
 .player p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.player p.email { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* The day picked in the profile, which takes the profile's place. The profile is still there, out of sight, so that the
    dialog stays as tall. */
 #profile[open] { display: grid; grid-template-columns: minmax(0, 1fr); }

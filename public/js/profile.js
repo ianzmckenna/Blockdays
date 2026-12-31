@@ -222,7 +222,9 @@ function createProfile(state, dialogs, calendar, motion) {
     const { player, results } = SavedHistory;
     const { hasArrived, isWaiting } = calendar;
     $('player-name').textContent = player?.name ?? 'Connecting…';
-    $('player-status').textContent = playerStatus();
+    const status = playerStatus();
+    $('player-status').textContent = status;
+    $('player-status').classList.toggle('email', status === player?.email); // cut off rather than wrapped
     $('sign-out').hidden = !Account.user;
     $('profile-content').hidden = !hasArrived && !isWaiting;
     $('profile-day').hidden = !hasArrived;
