@@ -11,6 +11,27 @@ function createResults(state, dialogs, profile, motion) {
     return solutionLabel(solutions.indexOf(Rules.owners(state).join('')) + 1);
   }
 
+  // The badge is the one the solution got when it was first found: by the account, or else by a solve that's waiting to
+  // be sent, which while signed out is how this visit's are known. A new solution gets the one for the solve on show.
+  function drawBadge() {
+    const { game } = state;
+    const dayKey = Dates.dayOf(state.key);
+    const owners = Rules.owners(state).join('');
+    const isThis = ({ board }) => Boolean(board) && Account.ownersOf(board) === owners;
+    const waiting = Records.onDay(Store.pending()
+      .filter(({ uid }) => !uid || uid === SavedHistory.uid)
+      .map((solve) => ({ ...solve, dateKey: solve.key })), dayKey);
+    const found = [...SavedHistory.solutionsSoFar(dayKey), ...waiting].filter(isThis);
+    // Some old solutions only have a result, which is always from the puzzle's own date.
+    const wins = Records.onDay(SavedHistory.results ?? [], dayKey).filter(isThis);
+    const sentAt = (record) => record.completedAt ?? Number.MAX_SAFE_INTEGER;
+    const first = [...found, ...wins].sort((a, b) => sentAt(a) - sentAt(b))[0];
+    // Games from before `on` was saved only have the date of the first solve.
+    const solvedOn = game.on ?? game.first?.on;
+    const isOnTime = first ? wins.includes(first) || Records.isOnTime(first) : solvedOn === state.key;
+    badge.draw(Records.lookOfSolution(first ? first.hints ?? 0 : game.hints, isOnTime));
+  }
+
   // With an account, this counts what's saved there, like the profile does. The solve on show may still be on its way.
   let counts = 0;
   let countedFor; // whose solutions were counted
@@ -22,6 +43,7 @@ function createResults(state, dialogs, profile, motion) {
     countedFor = user?.uid;
     const total = Puzzle.countSolutions(state.month, state.day);
     const draw = (found) => {
+      drawBadge(); // What's known about this solution arrives along with the count.
       $('results-found').textContent = `${found ?? '…'} of ${total}`;
       $('results-found-bar').style.setProperty('--found', (found ?? 0) / total);
     };
@@ -53,10 +75,7 @@ function createResults(state, dialogs, profile, motion) {
     $('results-solution-time').textContent = clockText(game.elapsed);
     $('results-solution-hints').textContent = hintText(game.hints).replace('no', 'No');
     $('results-solution-number').textContent = number();
-    // Games from before `on` was saved only have the date of the first solve.
-    const isOnTime = (game.on ?? game.first?.on) === state.key;
     badge.close();
-    badge.draw(Records.lookOfSolution(game.hints, isOnTime));
     $('order').replaceChildren();
     for (const i of game.order) paint(add($('order'), 'span'), PIECES[i]);
     $('order').ariaLabel = game.order.map((i) => PIECES[i].name).join(', ');

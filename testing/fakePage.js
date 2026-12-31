@@ -85,7 +85,8 @@ function createDocument() {
   return document;
 }
 
-// An account's records, which can be added but never changed, as in firestore.rules.
+// An account's records, which can be added but never changed, as in firestore.rules, except that a day's result can
+// be replaced by a faster one.
 function createFirebase() {
   const records = new Map(); // by path
   const server = { records, online: true, refuses: null, hold: null, user: null, isSlow: false, reads: 0 };
@@ -121,7 +122,9 @@ function createFirebase() {
       },
       set: async (data) => {
         await reach();
-        if (records.has(`${at}/${id}`) || (server.refuses && at.includes(server.refuses))) throw new Error('permission-denied');
+        const saved = records.get(`${at}/${id}`);
+        const isFaster = at.endsWith('/dailyResults') && data.durationMs < saved?.durationMs;
+        if ((saved && !isFaster) || (server.refuses && at.includes(server.refuses))) throw new Error('permission-denied');
         records.set(`${at}/${id}`, { ...data, completedAt: stamp(new Date()) });
       },
     }),

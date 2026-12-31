@@ -77,13 +77,16 @@ service cloud.firestore {
         && isSolution(dayKey, data.board);
     }
 
-    // Players only see their own records, and can add to them, but never change or delete any.
+    // Players only see their own records, and can add to them, but never delete any. Only a day's result can be
+    // changed, and only for a faster one.
     match /users/{userId} {
       allow read: if owns(userId);
 
       match /dailyResults/{dateKey} {
         allow read: if owns(userId);
         allow create: if owns(userId) && isDailyResult(request.resource.data, dateKey);
+        allow update: if owns(userId) && isDailyResult(request.resource.data, dateKey)
+          && request.resource.data.durationMs < resource.data.durationMs;
       }
 
       match /solutionDiscoveries/{dayKey}/solutions/{solutionId} {

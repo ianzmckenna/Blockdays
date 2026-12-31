@@ -1,8 +1,8 @@
 // Google sign-in, and the history saved to a player's account.
 //
 // This uses the same Firebase project and records as the original Blockdays, so history is shared between the two. Its
-// firestore.rules only let records be added, never changed or deleted:
-//   users/{uid}/dailyResults/{2026-12-22} = the first solve of that day's puzzle
+// firestore.rules never let records be deleted, and only let a day's result be changed, for a faster one:
+//   users/{uid}/dailyResults/{2026-12-22} = the fastest solve on the day, without hints, with a solution new to them
 //   users/{uid}/solutionDiscoveries/{12-22}/solutions/{board} = each different solution
 //
 // Solves wait in Store until they're uploaded, so none are lost while offline. While signed out, they only wait until
@@ -83,7 +83,7 @@ const Account = (() => {
   // --- Saving -------------------------------------------------------------------
   // How saving went for each date: { state, daily }
   //   state = 'saving', 'saved', 'known' (already in the account), or 'failed'
-  //   daily = whether it was for the day's first solve, or just another solution
+  //   daily = whether it is the day's result, or just a solution. Until it's sent, whether it may be.
   const statuses = new Map();
   const sentDays = []; // the day of each solve that was sent since the page opened, such as '12-22'
 
@@ -96,7 +96,7 @@ const Account = (() => {
     return waiting.length ? { state: user ? 'saving' : 'waiting', daily: waiting.some((solve) => solve.daily) } : null;
   }
 
-  // `daily` marks the first solve of a puzzle without hints, made on its own day. `time` is in seconds, and
+  // `daily` marks a solve of a puzzle without hints, made on its own day. `time` is in seconds, and
   // `on` is the date it was solved.
   function record({ key, owner, time, hints, on, daily }) {
     if (!supported) return;
@@ -122,15 +122,28 @@ const Account = (() => {
     return true;
   }
 
-  // Resolves to whether the solve was new to the account.
+  // Saves a solve as the day's result if its solution is new to the player and no result for the day is as fast.
+  // Resolves to whether this solve is the result, which it may be already if it's being sent again.
+  async function saveResult(ref, solutionRef, result) {
+    const saved = await ref.get();
+    const previous = saved.exists ? saved.data() : null;
+    if (previous?.board === result.board && previous.durationMs === result.durationMs) return true;
+    if ((await solutionRef.get()).exists || (previous && !(result.durationMs < previous.durationMs))) return false;
+    await ref.set({ ...result, completedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    return true;
+  }
+
+  // Resolves to whether the solve is the day's result, and whether it's a new solution. The result is saved first,
+  // since it takes the solution not being there yet.
   async function upload(uid, { key, board, durationMs, hints, solvedOn, timezone, daily }) {
     const puzzleDayKey = Dates.dayOf(key);
     const { month, day } = Dates.monthAndDay(puzzleDayKey);
-    const isFirst = daily && await addOnce(resultsOf(uid).doc(key),
+    const solutionRef = solutionsOf(uid, puzzleDayKey).doc(board.replaceAll('/', '~'));
+    const isResult = Boolean(daily) && await saveResult(resultsOf(uid).doc(key), solutionRef,
       { dateKey: key, durationMs, puzzleMonth: month + 1, puzzleDay: day, timezone, board });
-    const isDiscovery = await addOnce(solutionsOf(uid, puzzleDayKey).doc(board.replaceAll('/', '~')),
+    const isDiscovery = await addOnce(solutionRef,
       { puzzleDayKey, board, dateKey: key, durationMs, ...(hints && { hints }), ...(solvedOn && { solvedOn }) });
-    return daily ? isFirst : isDiscovery;
+    return { isResult, isDiscovery };
   }
 
   // Solves that couldn't be sent are tried again, less and less often, and when the connection is back.
@@ -145,20 +158,19 @@ const Account = (() => {
     if (!uid) return;
     let hasFailed = false;
     for (const solve of Store.pending().filter(isFor(uid))) {
-      let result;
+      let outcome;
       try {
-        result = await upload(uid, solve) ? 'saved' : 'known';
+        const { isResult, isDiscovery } = await upload(uid, solve);
+        outcome = { state: isResult || isDiscovery ? 'saved' : 'known', daily: isResult };
         Store.unqueue(solve);
         sentDays.push(Dates.dayOf(solve.key));
       } catch (error) {
         console.warn('Couldn’t save a solve to the account:', error);
-        result = 'failed';
+        outcome = { state: 'failed', daily: solve.daily };
         hasFailed = true;
       }
       if (user?.uid !== uid) return;
-      // News about the day's first solve matters more than about later ones.
-      const { key, daily } = solve;
-      if (daily || !statuses.get(key)?.daily) statuses.set(key, { state: result, daily });
+      statuses.set(solve.key, outcome);
     }
     if (hasFailed) retry = setTimeout(sync, retryIn);
     retryIn = hasFailed ? Math.min(retryIn * 2, LATEST) : SOONEST;

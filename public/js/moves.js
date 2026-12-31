@@ -334,7 +334,7 @@ function createMoves(state, view, timer, onSolved) {
     Store.setDay(state.key, state.game);
     known = savedCopy();
     // Only now, since it tells the other parts, and game.js clears a solve that still has another account's `first`.
-    Account.record({ key: state.key, owner, time, hints, on, daily: isFirst && !hints && state.key === on });
+    Account.record({ key: state.key, owner, time, hints, on, daily: !hints && state.key === on });
     const puzzle = state.key;
     // Let the last piece land and the board reach the middle of the screen before the ripple.
     const isStillSolved = () => state.playing && state.key === puzzle && state.game.done;

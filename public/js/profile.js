@@ -27,7 +27,7 @@ function createProfile(state, dialogs, calendar, motion) {
     $('saving-status').textContent = signInProblem || ({
       saving: 'Saving…',
       saved: status?.daily ? 'Saved to your history.' : 'Solution saved to your account.',
-      known: status?.daily ? 'Your first time today is already saved.' : 'This solution is already in your account.',
+      known: 'This solution is already in your account.',
       failed: `Your ${what} is saved on this device. It’ll be sent to your account next time you open the game.`,
       waiting: Account.state === 'ready'
         ? 'Sign in to keep this solve.'

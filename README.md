@@ -38,9 +38,9 @@ Add `?intro` to the address, on your own computer, for controls over the camera,
 
 The person icon opens the profile: stats, and a calendar of past solves, with the solutions found for each day. The archive has the same calendar, but picking a day there plays its puzzle. While signed out, or until the account's history has loaded, the archive has the days solved in that tab. While signed out, the person icon opens a page to sign in with Google instead. In the calendar, which has a key under its question mark, solved days are pale yellow, or bright yellow if a solution had no hints. Tabs on top mean one was found on the day itself, and a star means a single solution was both. Each solution has a badge with the same looks, which says what it's for in a bubble when it's pressed, or is empty if the solution was found on another day with hints. The bars icon opens the statistics, which are only a placeholder for now with a button to the profile, or the same sign-in page while signed out. It uses the same Firebase project as the original Blockdays, so **solves made here while signed in are added to the real history, for good**. The rules for that data are in [firestore.rules](firestore.rules).
 
-- The first solve without hints of a puzzle on its own day is saved with its time, even after one with hints. Solves of past dates and repeat solves only count as solutions found.
+- The fastest solve without hints of a puzzle on its own day is saved with its time, as the day's result. It has to be a solution the player hadn't found before, in any year. Solves of past dates and repeated solutions don't count toward it.
 - A solution first found with hints stays marked that way, even if it's found again without any.
-- Each solution has the date it was solved on the player's device, which decides the badge.
+- Each solution has the date it was solved on the player's device, which decides the badge. Finding it again shows the same badge in the results.
 - Solves that used hints are saved with the number of hints. They only count as solutions found, not toward streaks or records.
 - Saving solutions needs the [firestore.rules](firestore.rules) in this version, which are deployed separately: `firebase deploy --only firestore:rules`. They only accept boards that are in the [generated lists of solutions](#solution-history-data), so those have to be there first.
 - Solves made while signed out are kept until the tab is closed. Signing in before then adds them to the account.
@@ -122,7 +122,7 @@ Solutions are stored as board strings: one character per cell, with rows separat
 
 Every solution of each recurring puzzle day is in a list of board strings, `boards`, in `puzzleSolutions/{MM-DD}`. The game doesn't read the lists, since it finds solutions itself, and clients aren't allowed to. They are for [firestore.rules](firestore.rules), which refuse any board that isn't in its day's list. **Without a day's list, nothing can be saved for that day**, so after changing the pieces, the calendar, or how boards are written, the lists have to be made again before deploying the rules. The script that made them is no longer kept.
 
-Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record remains the immutable first completion time for that calendar year. A discovery that used hints also has their number, as `hints`. Later replay attempts can add unique discoveries without replacing that first time.
+Each signed-in player's distinct completed solutions are stored at `users/{userId}/solutionDiscoveries/{MM-DD}/solutions/{solutionId}`, where the id is the board string with `/` replaced by `~`. The existing `users/{userId}/dailyResults/{YYYY-MM-DD}` record is the fastest of the day's results for that calendar year. A discovery that used hints also has their number, as `hints`. Later replay attempts can add unique discoveries and can only replace that time on the day itself.
 
 ## Deploying to Firebase Hosting
 

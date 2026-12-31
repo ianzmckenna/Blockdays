@@ -58,27 +58,61 @@ test('a solve without hints is the day’s result, even after one with hints', a
   assert.equal(results(page).length, 0);
   await page.play(1, { time: 50 });
   await page.play(2, { time: 20 });
-  assert.deepEqual(results(page).map(({ durationMs }) => durationMs), [50000]);
+  assert.deepEqual(results(page).map(({ durationMs }) => durationMs), [20000]);
   await openDay(page);
   assert.equal(figures(page).Solved, '1');
   assert.equal(figures(page)['Current streak'], '1');
 });
 
+test('a slower solve, or a solution found before, leaves the day’s result as it is', async () => {
+  const page = await openSignedIn('2026-12-20');
+  await page.play(0);
+  const elsewhere = await openPage({ date: '2025-12-22', before: { server: page.server } });
+  await elsewhere.play(1);
+  const today = await openElsewhere(page);
+  await today.play(1, { time: 10 }); // found the year before
+  assert.equal(results(today).length, 0);
+  assert.equal(saving(today), 'This solution is already in your account.');
+  await today.play(2, { time: 50 });
+  assert.equal(saving(today), 'Saved to your history.');
+  await today.play(3, { time: 60 });
+  assert.equal(saving(today), 'Solution saved to your account.');
+  await today.play(2, { time: 20 });
+  assert.deepEqual(results(today).map(({ durationMs }) => durationMs), [50000]);
+  await today.play(4, { time: 30 });
+  assert.deepEqual(results(today).map(({ durationMs }) => durationMs), [30000]);
+  await openDay(today);
+  assert.equal(figures(today)['Best time'], '0:30');
+});
+
+test('a faster solve that’s still waiting to be sent shows as the day’s result', async () => {
+  const page = await openSignedIn();
+  await page.play(0, { time: 50 });
+  page.profile.open();
+  await settle();
+  page.server.online = false;
+  await page.play(1, { time: 30 });
+  await page.play(2, { time: 40 });
+  page.profile.open();
+  await settle();
+  assert.equal(figures(page)['Best time'], '0:30');
+});
+
 for (const when of ['signed in', 'signed out']) {
-  test(`the same board without hints counts for the streak, but stays marked with hints: ${when}`, async () => {
+  test(`the same board without hints, after one with them, isn’t the day’s result: ${when}`, async () => {
     const page = await openPage({ date: TODAY });
     if (when === 'signed in') await page.server.signIn('ann');
     await page.play(0, { hints: 2, time: 100 });
     setNow(2026, 11, 22, 13);
     await page.play(0, { time: 50 });
     if (when === 'signed out') await page.server.signIn('ann');
-    assert.equal(results(page).length, 1);
+    assert.equal(results(page).length, 0);
     assert.deepEqual(solutions(page).map(({ hints }) => hints), [2]);
     await openDay(page);
-    assert.equal(figures(page)['Current streak'], '1');
+    assert.equal(figures(page)['Current streak'], '0');
     assert.equal(solveText(page), '1:40, 2 hints');
     assert.equal(badge(page), 'beaten on-time');
-    assert.equal(page.$('day-best').textContent, '0:50');
+    assert.equal(page.$('day-best').textContent, '—');
   });
 }
 
@@ -122,6 +156,37 @@ test('the badge goes by when a puzzle was solved, not when it was sent', async (
   }
 });
 
+test('the results keep the badge a solution first got, and give a new one its own', async () => {
+  for (const uid of ['ann', null]) {
+    const page = await openPage({ date: TODAY });
+    if (uid) await page.server.signIn(uid);
+    const shown = () => {
+      page.results.open();
+      return badge(page, 'results-badge');
+    };
+    await page.play(0, { hints: 1 });
+    await page.play(0);
+    assert.equal(shown(), 'beaten on-time');
+    await page.play(1);
+    assert.equal(shown(), 'beaten hintless on-time starred');
+    await page.play(1, { hints: 2 });
+    assert.equal(shown(), 'beaten hintless on-time starred');
+  }
+});
+
+test('the results get a repeated solution’s first badge from the account, once it has loaded', async () => {
+  const page = await openPage({ date: '2025-12-22' });
+  await page.server.signIn('ann');
+  setNow(2025, 11, 30, 12);
+  await page.play(0);
+  setNow(2026, 11, 22, 12);
+  const today = await openElsewhere(page);
+  await today.play(0);
+  today.results.open();
+  await settle();
+  assert.equal(badge(today, 'results-badge'), 'beaten hintless');
+});
+
 test('a solution says when it was first solved, without the time if it was sent on a later date', async () => {
   const solved = ({ $ }) => [$('day-solution-date'), $('day-solution-solved-at')].map(plainText);
   const page = await openPage({ date: '2026-12-20' });
@@ -163,7 +228,8 @@ test('the results have a badge for the solve on show, even once it’s opened ag
   page.moves.begin(page.Store.day(TODAY));
   page.results.open();
   assert.equal(badge(page, 'results-badge'), 'beaten hintless');
-  delete page.state.game.on; // as in older games
+  delete page.state.game.on; // as in older games, which have nothing waiting to be sent
+  page.Store.pending().forEach(page.Store.unqueue);
   page.results.open();
   assert.match(badge(page, 'results-badge'), /starred/);
 });
@@ -415,12 +481,12 @@ for (const when of ['signed in', 'signed out']) {
     await page.server.signIn('bob');
     await page.play(1, { time: 50 });
     await page.play(2, { time: 40 });
-    assert.equal(saving(page), 'Solution saved to your account.');
+    assert.equal(saving(page), 'Saved to your history.');
     await page.server.signIn('ann');
     page = await openPage({ date: TODAY, before: page });
     await page.play(3, { time: 30 });
     const times = [...page.server.records].filter(([key]) => key.includes('dailyResults')).map(([key, { durationMs }]) => [key.split('/')[1], durationMs]);
-    assert.deepEqual(times, [['ann', 60000], ['bob', 50000]]);
+    assert.deepEqual(times, [['ann', 30000], ['bob', 40000]]);
     assert.equal(page.Store.pending().length, 0);
   });
 }

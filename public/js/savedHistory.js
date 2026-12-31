@@ -58,17 +58,23 @@ const SavedHistory = (() => {
   }
 
   // The player's solves that were waiting to be sent, as the records they'll become. They stay after that, since it
-  // takes a moment to read them back. Where the account has the same record, that one counts.
+  // takes a moment to read them back. Where the account has the same record, that one counts, unless it's a day's
+  // result and the waiting one is faster.
   let unsent = { results: new Map(), solutions: new Map() }; // by id
   const forgetUnsent = () => { unsent = { results: new Map(), solutions: new Map() }; };
+  const isFaster = (record, other) => !other || record.durationMs < other.durationMs;
   function noteUnsent() {
     const addFirst = (records, id, record) => { if (!records.has(id)) records.set(id, { id, ...record }); };
     for (const { key, uid, daily, board, durationMs, hints, solvedOn } of Store.pending()) {
       if (uid && uid !== data.uid) continue;
       // They'll be saved after everything that's in the account by now.
       const record = { dateKey: key, durationMs, board, completedAt: Number.MAX_SAFE_INTEGER };
-      if (daily) addFirst(unsent.results, key, record);
-      addFirst(unsent.solutions, `${Dates.dayOf(key)}/${board.replaceAll('/', '~')}`, { ...record, hints, solvedOn });
+      const dayKey = Dates.dayOf(key);
+      const id = `${dayKey}/${board.replaceAll('/', '~')}`;
+      // As in account.js, only a solution that's new to the player can be a day's result.
+      const isNew = !unsent.solutions.has(id) && !data.solutions[dayKey]?.some((found) => found.board === board);
+      if (daily && isNew && isFaster(record, unsent.results.get(key))) unsent.results.set(key, { id: key, ...record });
+      addFirst(unsent.solutions, id, { ...record, hints, solvedOn });
     }
   }
   noteUnsent();
@@ -78,7 +84,12 @@ const SavedHistory = (() => {
     const ids = new Set(records.map(idOf));
     return [...records, ...waiting.filter(({ id }) => !ids.has(id))];
   }
-  const resultsNow = () => withUnsent(data.results, [...unsent.results.values()], ({ id }) => id);
+  function resultsNow() {
+    if (!data.results || !unsent.results.size) return data.results;
+    const byDate = new Map(data.results.map((result) => [result.id, result]));
+    for (const [id, result] of unsent.results) if (isFaster(result, byDate.get(id))) byDate.set(id, result);
+    return [...byDate.values()];
+  }
   function solutionsNow(dayKey, records) {
     const waiting = [...unsent.solutions.values()].filter((record) => Dates.dayOf(record.dateKey) === dayKey);
     return withUnsent(records, waiting, ({ id }) => `${dayKey}/${id}`);
