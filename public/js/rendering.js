@@ -1,4 +1,4 @@
-// Draws the scene: the light and shadows, the colors of both themes, text, the table and the board.
+// Draws the scene in 3D: the light and shadows, text, the table and the board.
 //
 // Drawing takes three passes over the picture at most, one for each way of drawing: everything solid, the shadows on
 // the table, and the text. While a piece is held, there's a fourth, for where it would land. The shadow map comes
@@ -584,24 +584,20 @@ function createRendering(canvas, layout, wake) {
     labels.forEach(fillLabel);
     if (ghosts) buildGhosts();
     // Has the graphics card get the shaders ready all at once, while the rest of the game starts up.
-    Promise.all([sunScene, scene].map((each) => renderer.compileAsync(each, sun))).then(() => {
-      hasShaders = true;
-      onReady?.();
-    });
+    compiling = Promise.all([sunScene, scene].map((each) => renderer.compileAsync(each, sun)))
+      .then(() => { hasShaders = true; });
   }
   // Whether it can draw right away. Drawing sooner works too, but the page stops until the shaders are there.
+  let compiling;
   let hasShaders = false;
   const isReady = () => hasShaders;
   // Gets the first drawing over with, which takes longer than the others, before anyone sees it. Nothing shows of it.
-  let onReady = null;
-  function warmUp() {
-    onReady = () => {
-      if (size.width) return; // It has been shown already.
-      resize(1, 1);
-      draw(sun, true);
-      clear();
-    };
-    if (hasShaders) onReady();
+  async function warmUp() {
+    await compiling;
+    if (size.width) return; // It has been shown already.
+    resize(1, 1);
+    draw(sun, true);
+    clear();
   }
 
   // --- Sharpness ----------------------------------------------------------------

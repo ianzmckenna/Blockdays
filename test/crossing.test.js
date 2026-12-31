@@ -1,8 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { runAlone } = require('../testing/fakePage.js');
 
 const [WIDTH, HEIGHT] = [393, 660];
 const INSETS = { top: 60, bottom: 20 };
@@ -11,15 +9,9 @@ const INSETS = { top: 60, bottom: 20 };
 function createPictures({ mode = 'play' } = {}) {
   const frames = [];
   const Settings = { calm: false };
-  const context = vm.createContext({
-    matchMedia: () => ({ matches: false }), Settings, requestAnimationFrame: (run) => frames.push(run),
-  });
-  context.window = context; // where three.min.js puts THREE
-  const run = (file) => vm.runInContext(fs.readFileSync(path.join(__dirname, '../public', file), 'utf8'), context);
-  ['vendor/three.min.js', ...['puzzle', 'shapes', 'layout', 'camera', 'flatCamera', 'motion', 'crossing']
-    .map((name) => `js/${name}.js`)].forEach(run);
-  const { THREE, Puzzle, createLayout, createCamera, createFlatCamera, createMotion, createCrossing } = vm.runInContext(
-    '({ THREE, Puzzle, createLayout, createCamera, createFlatCamera, createMotion, createCrossing })', context);
+  const { THREE, Puzzle, createLayout, createCamera, createFlatCamera, createMotion, createCrossing } = runAlone(
+    ['layout', 'camera', 'flatCamera', 'motion', 'crossing'],
+    { Settings, requestAnimationFrame: (run) => frames.push(run) });
   const ROW = Puzzle.PIECES.map((_, i) => i);
   const states = Puzzle.locate(Puzzle.listSolutions(11, 22)[0]).map(({ o, at }, i) => (
     { o, at: i < 4 || mode === 'intro' ? at : null }));
@@ -30,7 +22,8 @@ function createPictures({ mode = 'play' } = {}) {
     const placed = new Map(); // where each part was last drawn
     const rendering = {
       drawn: 0, isLoaded: true, isReady: () => rendering.isLoaded, clear() {},
-      draw(_camera, _still, tilted) { Object.assign(rendering, { drawn: rendering.drawn + 1, tilted }); },
+      draw() { Object.assign(rendering, { drawn: rendering.drawn + 1, tilted: null }); },
+      drawTilted(_view, tilted) { Object.assign(rendering, { drawn: rendering.drawn + 1, tilted }); },
       addPart: () => ({ matrix: new THREE.Matrix4(), at: new THREE.Vector3(), reach: new THREE.Vector3() }),
       addLabel: () => () => {}, addGhosts: () => () => {}, resize() {}, placeSun() {}, keepPace() {},
       place: (part, matrix = part.matrix) => placed.set(part, matrix.clone()),
@@ -100,6 +93,27 @@ for (const mode of ['play', 'intro']) {
     }
   });
 }
+
+test('turning the board past upside down on the way to 3D doesn’t make it jump', () => {
+  const { solid, crossing, ended, step } = createPictures({ mode: 'intro' });
+  const { aimAt } = solid.view;
+  const yaws = [];
+  // As if the player kept dragging.
+  const { now } = solid.view;
+  now.yaw = 2.6;
+  solid.moveOn = () => {
+    now.yaw += 0.02;
+    return true;
+  };
+  solid.view.aimAt = (v) => {
+    yaws.push(v.yaw);
+    aimAt(v);
+  };
+  crossing.start(false);
+  while (!ended.length) step();
+  assert.ok(now.yaw > Math.PI);
+  yaws.slice(1).forEach((yaw, i) => assert.ok(Math.abs(yaw - yaws[i]) < 0.3, `${yaws[i]} to ${yaw}`));
+});
 
 test('while one fades into the other, 2D has every piece where 3D does', () => {
   const { solid, flat, crossing, ended, step } = createPictures({ mode: 'intro' });
@@ -229,11 +243,7 @@ test('with reduced motion, it’s over in one frame', () => {
 });
 
 test('the Reset Game key is in its place in a picture that’s first made while playing', () => {
-  const context = vm.createContext({ matchMedia: () => ({ matches: false }), Settings: { calm: false } });
-  context.window = context;
-  const run = (file) => vm.runInContext(fs.readFileSync(path.join(__dirname, '../public', file), 'utf8'), context);
-  ['vendor/three.min.js', ...['puzzle', 'shapes', 'layout', 'motion', 'resetKey'].map((name) => `js/${name}.js`)].forEach(run);
-  const { THREE, createLayout, createResetKey } = vm.runInContext('({ THREE, createLayout, createResetKey })', context);
+  const { THREE, createLayout, createResetKey } = runAlone(['layout', 'motion', 'resetKey']);
   const layout = createLayout();
   let placed = null;
   const rendering = {

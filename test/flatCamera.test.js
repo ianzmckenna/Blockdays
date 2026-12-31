@@ -1,19 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { runAlone } = require('../testing/fakePage.js');
 
 // The view in 2D, on a canvas of some size. `isWide` puts the pieces beside the board.
 function createView({ width, height, isWide }) {
-  const context = vm.createContext({ matchMedia: () => ({ matches: isWide }), Settings: { calm: false } });
-  context.window = context; // where three.min.js puts THREE
-  const run = (file) => vm.runInContext(fs.readFileSync(path.join(__dirname, '../public', file), 'utf8'), context);
-  ['vendor/three.min.js', 'js/puzzle.js', 'js/shapes.js', 'js/layout.js', 'js/camera.js', 'js/flatCamera.js'].forEach(run);
+  const { createLayout, createFlatCamera } = runAlone(
+    ['layout', 'camera', 'flatCamera'], { matchMedia: () => ({ matches: isWide }) });
   const canvas = {
     clientWidth: width, clientHeight: height, getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
   };
-  const { createLayout, createFlatCamera } = vm.runInContext('({ createLayout, createFlatCamera })', context);
   const layout = createLayout(true);
   return { layout, view: createFlatCamera(canvas, layout, { resize() {} }, () => {}) };
 }

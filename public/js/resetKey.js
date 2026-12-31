@@ -58,9 +58,10 @@ function createResetKey(layout, rendering, view, wake) {
     return false;
   }
 
+  const goal = () => (view.mode === 'intro' ? 0 : 1); // for `rise`
   // Puts it straight where it belongs, in or out of the table.
   function settle() {
-    const target = view.mode === 'intro' ? 0 : 1;
+    const target = goal();
     Object.assign(key.rise, { value: target, velocity: 0, target });
     key.isStill = false;
     wake();
@@ -68,7 +69,7 @@ function createResetKey(layout, rendering, view, wake) {
 
   // Moves the key forward in time. Returns whether it's still moving.
   function move(dt) {
-    const target = view.mode === 'intro' ? 0 : 1;
+    const target = goal();
     const { rise } = key;
     if (key.isStill && rise.target === target) return false;
     const isRising = moveRise(target, dt);

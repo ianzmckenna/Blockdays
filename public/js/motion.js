@@ -136,7 +136,7 @@ function createMotion(layout, rendering, view, wake) {
       actor.place = places[i];
       actor.target.set(x, y, z);
       actor.facing.target = 0;
-      if (spot === 'intro') bob(i, places[i]);
+      if (spot === 'intro') bob(i);
       if (spot !== 'intro') actor.trip = 0;
       else if (isOff(actor.spot)) actor.trip = Math.max(distanceLeft(actor), SHORTEST_TRIP);
       actor.spot = spot;
@@ -493,10 +493,10 @@ function createMotion(layout, rendering, view, wake) {
   // Moves everything here forward in time. Returns whether any of it is still moving.
   // Bobbing goes by `lively`, its own seconds. Calm stops it partway, so the pieces stay at different heights.
   let bobbed = 0; // how far through it the pieces are, in radians
-  // Aims a piece at where it is in its bobbing now, given its place. In 2D, the highest piece is drawn over the others,
+  // Aims a piece at where it is in its bobbing now. In 2D, the highest piece is drawn over the others,
   // so they bob up the screen instead of changing height, or they'd keep trading places. They turn a little there too.
-  function bob(i, { y, z }) {
-    const { target, facing } = pieces[i];
+  function bob(i) {
+    const { target, facing, place: { y, z } } = pieces[i];
     const { bobHeight, turnAngle } = layout.intro;
     const phase = bobbed + BOB_ORDER[i] * (Math.PI / 4);
     const up = Math.sin(phase) * bobHeight;
@@ -516,7 +516,7 @@ function createMotion(layout, rendering, view, wake) {
     lastYaw = view.yaw;
     pieces.forEach((actor, i) => {
       if (isBobbing && actor.place) { // It has none until the first sync.
-        bob(i, actor.place);
+        bob(i);
         actor.isStill = false;
       }
       if (turned) holdBack(actor, turned);

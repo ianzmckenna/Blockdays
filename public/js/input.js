@@ -154,10 +154,11 @@ function createInput(state, view, moves, canvas, hintPrompt) {
   const VIEWS = { Digit2: '2d', Digit3: '3d' };
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || Page.isDialogOpen()) return;
-    if (e.shiftKey && VIEWS[e.code] && !/\d/.test(e.key)) {
+    const nextView = e.shiftKey && !/\d/.test(e.key) && VIEWS[e.code];
+    if (nextView) {
       if (e.repeat || state.drag) return;
-      Settings.set('view', VIEWS[e.code]);
-      if (VIEWS[e.code] === '3d' && Settings.lacks3D) $('open-settings').click(); // It says why there.
+      Settings.set('view', nextView);
+      if (nextView === '3d' && Settings.lacks3D) $('open-settings').click(); // It says why there.
       return;
     }
     if (!state.playing) return;

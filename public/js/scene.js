@@ -2,7 +2,8 @@
 // how it gets there. This puts its parts together and runs the animation. Nothing is drawn while nothing moves.
 //
 // - layout.js: where everything belongs
-// - rendering.js: light, shadows, colors, and drawing, or flatRendering.js in 2D
+// - paints.js and lighting.js: colors, the sun and soft light
+// - rendering.js: drawing, with light and shadows, or flatRendering.js in 2D
 // - camera.js: the player's view, or flatCamera.js in 2D
 // - motion.js: when and how the pieces move
 // - resetKey.js: the Reset Game key
@@ -147,9 +148,9 @@ function createPicture(canvas, isFlat, onFrame) {
     restyle: wake,
     // For crossing.js.
     canvas, layout, rendering, view, motion,
-    // Moves everything forward. Returns whether it looks any different.
+    // Moves everything forward by `dt` seconds, if only a little. Returns whether it looks any different.
     moveOn(now, dt) {
-      const isDifferent = moveAll(now, dt) || isStale;
+      const isDifferent = moveAll(now, Math.max(dt, SHORTEST_FRAME)) || isStale;
       isStale = false;
       return isDifferent;
     },
@@ -198,6 +199,8 @@ function createScene(canvas) {
       pictureFor(isFlat).rendering.warmUp();
     } catch { /* This browser can't draw in 3D. The player hears about it when picking that. */ }
   }
+  // The one that isn't shown, or on the way out.
+  const other = () => pictureFor(!picture.isFlat);
   // Goes to 2D or 3D. Returns whether that's a change. The new picture doesn't know about the game yet. Once it does,
   // `cross` has to be called to show it.
   function setFlat(isFlat) {
@@ -226,11 +229,11 @@ function createScene(canvas) {
     crossing ??= createCrossing(pictureFor(false), pictureFor(true), {
       onFrame: () => api.onFrame?.(),
       onEnd: () => {
-        pictureFor(!picture.isFlat).hide();
+        other().hide();
         picture.show();
       },
     });
-    pictureFor(false).grabSpin?.(); // It would turn further and further from where it's going.
+    pictureFor(false).grabSpin(); // It would turn further and further from where it's going.
     crossing.start(picture.isFlat);
   }
   setFlat(Settings.flat);
@@ -248,21 +251,22 @@ function createScene(canvas) {
     'restyle',
   ]) api[name] = (...values) => picture[name](...values);
   // While one picture turns into the other, both have to know what happens in the game.
-  for (const name of [
-    'setView', 'setDate', 'sync', 'settle', 'showGhost', 'nudge', 'shake', 'celebrate', 'tapReset',
-  ]) {
-    api[name] = (...values) => {
-      if (crossing?.isRunning) pictureFor(!picture.isFlat)[name](...values);
-      return picture[name](...values);
-    };
+  function tell(name, ...values) {
+    if (crossing?.isRunning) other()[name](...values);
+    return picture[name](...values);
+  }
+  for (const name of ['setDate', 'sync', 'settle', 'nudge', 'shake', 'celebrate', 'tapReset']) {
+    api[name] = (...values) => tell(name, ...values);
   }
   // Playing ends the spinning of the opening screen, also if that was in 3D and the game is in 2D now.
-  const { setView } = api;
   api.setView = (mode, ...options) => {
     if (mode !== 'intro' && picture.isFlat) pictures.get(false)?.view.endSpin();
-    return setView(mode, ...options);
+    return tell('setView', mode, ...options);
   };
-  // The one that isn't shown has to know this too, or it would still look touched the next time.
+  // The one that isn't shown has to know these too, or it would still look that way the next time.
+  api.showGhost = (...values) => {
+    for (const each of pictures.values()) each.showGhost(...values);
+  };
   api.touchReset = (touch) => {
     Object.assign(resetTouch, touch);
     for (const each of pictures.values()) each.touchReset(touch);

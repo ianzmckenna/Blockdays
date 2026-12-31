@@ -9,7 +9,6 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   // How far through it, from 0 (3D) to 1 (2D), the view gets there, and the fading starts.
   const ABOVE_AT = 0.84;
   const FADE_AT = 0.55;
-  const SHORTEST_FRAME = 0.001; // seconds
   const LONGEST_FRAME = 1 / 15; // seconds; a slower one, such as the first in 3D, holds it up, so no part is skipped
   const LONGEST_WAIT = 2; // seconds, in case the graphics card never says that it's ready
   const LONG_LENS = 3; // degrees; so little that height hardly makes a difference, as in 2D
@@ -29,6 +28,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   let drawnAt = null; // how far along the way the view was when 3D was last drawn
   let flatDrawnAt = null; // the same for 2D
   let waited = 0; // seconds until 3D could be drawn
+  let facing = 0; // which way the player looks from in 3D, without the whole turns
 
   const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
   // In equal ratios rather than equal steps, for sizes.
@@ -43,7 +43,9 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     const fov = lerpSize(from.fov, LONG_LENS, t);
     // Half the height of the screen, in squares.
     const half = lerpSize(slope(from.fov) * from.distance, solid.canvas.clientHeight / 2 / to.square, t);
-    const yaw = lerp(from.yaw - TURN * Math.round(from.yaw / TURN), -to.turn, t);
+    // As close as it gets to where it was, or it'd jump when the board is turned past upside down on the way.
+    facing = from.yaw - TURN * Math.round((from.yaw - facing) / TURN);
+    const yaw = lerp(facing, -to.turn, t);
     solid.view.aimAt({
       tilt: lerp(from.tilt, 0, t), yaw, fov, distance: half / slope(fov),
       x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t), shift: lerp(from.shift, 0, t), rise: lerp(from.rise, 0, t),
@@ -94,7 +96,8 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     }
     if (hasFlatMoved || (hasSolidMoved && t < 1)) flatDrawnAt = null;
     if (faded > 0 && t !== flatDrawnAt) {
-      flat.rendering.draw(flat.view.camera, false, t < 1 ? { camera: solid.view.camera, yaw, places } : null);
+      if (t < 1) flat.rendering.drawTilted(flat.view.camera, { camera: solid.view.camera, yaw, places });
+      else flat.rendering.draw(flat.view.camera);
       flatDrawnAt = t;
     }
   }
@@ -116,7 +119,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   function frame(now) {
     const gap = last === null ? 0 : (now - last) / 1000;
     last = now;
-    const dt = clamp(gap, SHORTEST_FRAME, LONGEST_FRAME);
+    const dt = Math.min(gap, LONGEST_FRAME);
     const hasSolidMoved = solid.moveOn(now, dt);
     const hasFlatMoved = flat.moveOn(now, dt);
     step(dt);
@@ -134,7 +137,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
 
   // Draws both again right away, for when their canvases were emptied.
   function redraw() {
-    for (const picture of [solid, flat]) picture.moveOn(performance.now(), SHORTEST_FRAME);
+    for (const picture of [solid, flat]) picture.moveOn(performance.now(), 0);
     draw({ hasSolidMoved: true, hasFlatMoved: true });
     moves++;
     onFrame();
@@ -152,6 +155,7 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
     drawnAt = null;
     flatDrawnAt = null;
     waited = 0;
+    facing = 0;
     requestAnimationFrame(frame);
   }
 

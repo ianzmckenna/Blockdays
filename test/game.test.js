@@ -502,10 +502,17 @@ test('going between 2D and 3D fits the board to the page before drawing the piec
   assert.ok(state.carried);
   const calls = [];
   view.setFlat = () => true;
-  for (const name of ['setView', 'sync']) view[name] = () => calls.push(name);
+  let heldLast;
+  for (const name of ['setView', 'cross']) view[name] = () => calls.push(name);
+  view.sync = (_pieces, { held }) => {
+    calls.push('sync');
+    heldLast = held;
+  };
   Settings.set('view', '2d');
   assert.equal(calls[0], 'setView');
-  assert.ok(calls.includes('sync'));
+  // Only once they're crossing do both hear that the piece goes back.
+  assert.deepEqual(calls.slice(-2), ['cross', 'sync']);
+  assert.equal(heldLast, -1);
   assert.equal(state.carried, null);
 });
 

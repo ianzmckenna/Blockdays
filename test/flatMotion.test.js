@@ -1,17 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { runAlone } = require('../testing/fakePage.js');
 
 // The pieces on the opening screen, moving without being drawn.
 function createIntro({ isFlat }) {
-  const context = vm.createContext({ matchMedia: () => ({ matches: false }), Settings: { calm: false } });
-  context.window = context; // where three.min.js puts THREE
-  const run = (file) => vm.runInContext(fs.readFileSync(path.join(__dirname, '../public', file), 'utf8'), context);
-  ['vendor/three.min.js', 'js/puzzle.js', 'js/shapes.js', 'js/layout.js', 'js/motion.js'].forEach(run);
-  const { THREE, Puzzle, createLayout, createMotion } = vm.runInContext(
-    '({ THREE, Puzzle, createLayout, createMotion })', context);
+  const { THREE, Puzzle, createLayout, createMotion } = runAlone(['layout', 'motion']);
   const layout = createLayout(isFlat);
   const view = { mode: 'intro', yaw: 0 };
   const rendering = {

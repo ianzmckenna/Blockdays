@@ -44,7 +44,7 @@
 /* settings.js puts these classes on the page: dark, flat, calm, no-timer, no-hints, and fading (between themes). */
 :root {
   --fade: 0.4s; /* how long switching themes takes */
-  --darkness: 0; /* 1 in the dark theme. rendering.js follows it, to fade along with the page. */
+  --darkness: 0; /* 1 in the dark theme. paints.js follows it, to fade along with the page. */
   transition: var(--fade);
   /* "all" would leave variables out. */
   transition-property: --darkness, --page, --page-dimmed, --card, --ink, --on-ink, --ink-hover, --muted, --line, --soft,

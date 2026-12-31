@@ -30,7 +30,7 @@ function createPaints() {
     paint();
   }
 
-  // Follows the page as it fades to the other theme. Returns whether it's still fading.
+  // Follows the page as it fades to the other theme. Returns whether anything changed.
   function fade() {
     const end = Settings.dark ? 1 : 0;
     if (darkness === end) return false;
@@ -39,7 +39,7 @@ function createPaints() {
       darkness = now;
       painters.forEach((paint) => paint());
     }
-    return darkness !== end;
+    return true;
   }
 
   return { names, numbers, mixed, onFade, fade, get darkness() { return darkness; } };

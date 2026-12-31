@@ -11,8 +11,8 @@ function createFlatRendering(canvas, layout, wake) {
   const SHARPEST = 2; // pixels drawn per CSS pixel, each way
   const GROWTH = 0.07; // how much bigger a piece looks when it's lifted all the way
   // Shadows, in squares. They fall away from the sun in lighting.js, as if from `height` when a piece is lifted all the
-  // way. How dark they are depends on the theme.
-  const SHADOW = { height: 0.55, blur: 0.2, light: 0.2, dark: 0.55, margin: 1, pixels: 50 };
+  // way. How dark they are depends on the theme. The blur doesn't reach further than `margin`.
+  const SHADOW = { height: 0.55, blur: 0.2, light: 0.2, dark: 0.55, margin: 0.6, pixels: 50 };
 
   const g = canvas.getContext('2d');
   const paints = createPaints();
@@ -117,7 +117,7 @@ function createFlatRendering(canvas, layout, wake) {
   }
 
   let view; // from flatCamera.js
-  let tilted = null; // the camera in 3D and where the pieces are there, while that's turning into this; see crossing.js
+  let tilted = null; // what drawTilted was given, while it draws
   // From here on, 1 is this many squares, right and down from the middle of a part, and turned along with it.
   // `top` is how high the side that shows is there. It only matters while looking at it from an angle.
   function moveTo(matrix, { squaresPerUnit = 1, grown = 1, right = 0, up = 0, top = 0 } = {}) {
@@ -154,25 +154,25 @@ function createFlatRendering(canvas, layout, wake) {
     );
   }
 
-  // Centered by the height of the capitals rather than the font's line height. It's drawn at its full size, since fonts
-  // can't be smaller than a pixel.
-  function write(text, matrix, { squaresTall, paint, x = 0, y = 0, grown, top }) {
+  // Each of `words` is { text, x, y }. Centered by the height of the capitals rather than the font's line height. It's
+  // drawn at its full size, since fonts can't be smaller than a pixel.
+  function write(words, matrix, { squaresTall, paint, grown, top }) {
     const pixels = view.square * size.ratio;
     moveTo(matrix, { squaresPerUnit: 1 / pixels, grown, top });
     g.font = `${squaresTall * pixels}px FranklinText, "Franklin Gothic Medium", Arial, sans-serif`;
     g.fillStyle = colors[paint];
-    g.fillText(text, x * pixels, g.measureText('H').actualBoundingBoxAscent / 2 - y * pixels);
+    const down = g.measureText('H').actualBoundingBoxAscent / 2;
+    for (const { text, x = 0, y = 0 } of words) g.fillText(text, x * pixels, down - y * pixels);
   }
 
   // Where the board is, along with what's on it. It only sways on the opening screen.
   const boardMatrix = new THREE.Matrix4();
+  const boardWords = squares.map(({ label, x, y }) => ({ text: label.toUpperCase(), x, y }));
   const onBoard = (matrix) => boardMatrix.clone().multiply(matrix);
   function drawBoard() {
     moveTo(boardMatrix);
     drawLook(board);
-    for (const { label, x, y } of squares) {
-      write(label.toUpperCase(), boardMatrix, { squaresTall: LABEL_SIZE, paint: 'cellLabel', x, y });
-    }
+    write(boardWords, boardMatrix, { squaresTall: LABEL_SIZE, paint: 'cellLabel' });
   }
 
   // It grows out of the table, and shrinks a little while it's pressed.
@@ -192,7 +192,7 @@ function createFlatRendering(canvas, layout, wake) {
     g.strokeStyle = colors.resetEdge;
     g.lineWidth = edge;
     g.stroke();
-    write(key.label.text, flat, { squaresTall: KEY_LABEL_SIZE, paint: key.label.paint, grown, top });
+    write([key.label], flat, { squaresTall: KEY_LABEL_SIZE, paint: key.label.paint, grown, top });
   }
 
   function drawPart(part) {
@@ -216,13 +216,11 @@ function createFlatRendering(canvas, layout, wake) {
     }
     moveTo(matrix, { grown, top });
     drawLook(look);
-    if (label && isFaceUp) write(label.text, matrix, { squaresTall: LABEL_SIZE, paint: label.paint, grown, top });
+    if (label && isFaceUp) write([label], matrix, { squaresTall: LABEL_SIZE, paint: label.paint, grown, top });
   }
 
-  // `nextTilted` has it look the way 3D does now: { camera, yaw, places }, where places has the matrix of each piece.
-  function draw(nextView, _still = true, nextTilted = null) {
+  function draw(nextView) {
     view = nextView;
-    tilted = nextTilted;
     resize(size.width, size.height); // The screen may have more or fewer pixels now.
     clear();
     g.imageSmoothingQuality = 'high'; // Changing the canvas's size resets these.
@@ -241,13 +239,20 @@ function createFlatRendering(canvas, layout, wake) {
     };
     for (const part of [...parts].sort((a, b) => height(a) - height(b))) drawPart(part);
   }
+  // For crossing.js. The same, but the way 3D looks now: { camera, yaw, places }, where places has the matrix of each
+  // piece.
+  function drawTilted(nextView, nextTilted) {
+    tilted = nextTilted;
+    draw(nextView);
+    tilted = null;
+  }
 
   // Canvases don't redraw themselves once a font arrives.
   document.fonts?.load('64px FranklinText').then(wake, () => { /* Keep the fallback font. */ });
 
   const { mixed, onFade, fade } = paints;
   return {
-    addPart, addLabel, addGhosts, mixed, setPaint, onFade, fade, resize, draw, clear, isReady,
+    addPart, addLabel, addGhosts, mixed, setPaint, onFade, fade, resize, draw, drawTilted, clear, isReady,
     // Only 3D has these to do.
     place() {}, build() {}, keepPace() {}, warmUp() {},
   };

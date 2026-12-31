@@ -233,14 +233,14 @@
   Settings.onChange(() => {
     const { isCrossing } = view;
     if (!view.setFlat(Settings.flat)) return;
-    if (!isCrossing) view.setDate(state);
-    Puzzle.PIECES.forEach((_, i) => view.showGhost(i, null, null));
     state.spin = null; // There's none in 2D.
     canvas.style.cursor = '';
-    if (!isCrossing) view.onLayout();
-    moves.dropCarried();
-    if (!isCrossing) view.settle();
+    if (!isCrossing) {
+      view.setDate(state);
+      view.onLayout();
+    }
     view.cross();
+    moves.dropCarried(); // Only now, so that both know.
   });
 
   // --- Starting up ----------------------------------------------------------------------------------

@@ -165,6 +165,16 @@ const runScripts = (context, names) => {
   }
 };
 
+// Runs some of the page's scripts by themselves, with three.js and as little else as they need, on a tall screen unless
+// `standIns` says otherwise. Returns everything they share.
+function runAlone(names, standIns = {}) {
+  const context = vm.createContext({ matchMedia: () => ({ matches: false }), Settings: { calm: false }, ...standIns });
+  context.window = context; // where three.min.js puts THREE
+  vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'vendor/three.min.js'), 'utf8'), context);
+  runScripts(context, ['puzzle', 'shapes', ...names]);
+  return { ...context, Puzzle: vm.runInContext('Puzzle', context) };
+}
+
 // Opens the page. `date` is the puzzle's, such as '2026-12-22'. `before` is the page this one is a refresh of.
 async function openPage({ date, before }) {
   const document = createDocument();
@@ -282,4 +292,4 @@ function openGame({ clock, localStorage = createStorage(), server }) {
   };
 }
 
-module.exports = { openPage, openGame, createFirebase, settle };
+module.exports = { openPage, openGame, runAlone, createFirebase, settle };
