@@ -12,8 +12,10 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   const LONGEST_FRAME = 1 / 15; // seconds; a slower one, such as the first in 3D, holds it up, so no part is skipped
   const LONGEST_WAIT = 2; // seconds, in case the graphics card never says that it's ready
   const LONG_LENS = 3; // degrees; so little that height hardly makes a difference, as in 2D
-  const HOVER = 0.9; // how high the opening screen's pieces come down to, since in 2D they're beside the board
-  const HOVER_STEP = 0.03; // between one and the next, for the same ones to be on top
+  // On the intro, the pieces stay about as high as they are in 3D, and only slide between their places over the
+  // board and those beside it in 2D.
+  const HEIGHT_STEP = 0.03; // between one and the next in 2D, for the same ones to be on top
+  const LEAD = 1.5; // how far they're ahead of the view on the way to 3D, or they'd go off the top of a phone
   const TURN = 2 * Math.PI;
   const NO_STYLE = { opacity: '', mixBlendMode: '', visibility: '' };
   const SPOTS = ['toolsSpot', 'resultsSpot', 'resetArea'];
@@ -35,11 +37,11 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   const lerpSize = (a, b, t) => Math.exp(lerp(Math.log(a), Math.log(b), t));
   const mix = (a, b, t) => Object.fromEntries(Object.keys(a).map((key) => [key, lerp(a[key], b[key], t)]));
 
+  const slope = (fov) => Math.tan(degToRad(fov) / 2);
   // Points the camera this far along the way. Returns which way it looks from.
   function aim(t) {
     const from = solid.view.now;
     const to = flat.view.camera;
-    const slope = (fov) => Math.tan(degToRad(fov) / 2);
     const fov = lerpSize(from.fov, LONG_LENS, t);
     // Half the height of the screen, in squares.
     const half = lerpSize(slope(from.fov) * from.distance, solid.canvas.clientHeight / 2 / to.square, t);
@@ -59,8 +61,11 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
   const places = new Map(flat.motion.pieces.map(({ part }) => [part, new THREE.Matrix4()])); // by their part in 2D
   const turned = new THREE.Quaternion();
   function placePieces(t, yaw) {
-    const { rise } = flat.view.camera;
+    const to = flat.view.camera;
+    const { rise } = to; // 1 on the intro, and 0 while playing
     const { PIECE_HALF, Z_AXIS } = flat.layout;
+    const slid = lerp(t, t ** LEAD, rise);
+    const distance = solid.canvas.clientHeight / 2 / to.square / slope(LONG_LENS); // from the camera, once it's above
     // In 2D the pieces don't turn along with the board, but turning the camera turns both.
     turned.setFromAxisAngle(Z_AXIS, yaw);
     solid.motion.pieces.forEach(({ part }, i) => {
@@ -69,10 +74,16 @@ function createCrossing(solid, flat, { onFrame, onEnd }) {
       flatPart.matrix.decompose(there.position, there.quaternion, there.scale);
       const { position } = there;
       position.y += rise * Math.max(position.z - PIECE_HALF, 0);
-      position.z = lerp(position.z, HOVER + i * HOVER_STEP, rise);
+      position.z = lerp(position.z, solid.layout.intro.pieceHeight + i * HEIGHT_STEP, rise);
+      // That high up they'd look a little bigger than in 2D, so they get that much smaller.
+      const shrunk = lerp(1, 1 - position.z / distance, rise);
+      position.x = lerp(to.x, position.x, shrunk);
+      position.y = lerp(to.y, position.y, shrunk);
+      there.scale.multiplyScalar(shrunk);
       position.applyQuaternion(turned);
       there.quaternion.premultiply(turned);
-      here.position.lerp(position, t);
+      const height = lerp(here.position.z, position.z, t);
+      here.position.lerp(position, slid).setZ(height);
       here.quaternion.slerp(there.quaternion, t);
       here.scale.lerp(there.scale, t);
       solid.rendering.place(part, places.get(flatPart).compose(here.position, here.quaternion, here.scale));

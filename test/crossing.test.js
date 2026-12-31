@@ -115,6 +115,20 @@ test('turning the board past upside down on the way to 3D doesn’t make it jump
   yaws.slice(1).forEach((yaw, i) => assert.ok(Math.abs(yaw - yaws[i]) < 0.3, `${yaws[i]} to ${yaw}`));
 });
 
+test('on the intro, the pieces slide into place without rising, and stay on the page', () => {
+  const { solid, crossing, ended, step, spotIn3D } = createPictures({ mode: 'intro' });
+  const { pieceHeight, bobHeight } = solid.layout.intro;
+  crossing.start(false);
+  while (!ended.length) {
+    step();
+    solid.motion.pieces.forEach(({ part }, i) => {
+      const height = solid.placed.get(part).elements[14];
+      assert.ok(Math.abs(height - pieceHeight) <= bobHeight + 0.3, `${height}`);
+      assert.ok(spotIn3D(i)[1] > INSETS.top);
+    });
+  }
+});
+
 test('while one fades into the other, 2D has every piece where 3D does', () => {
   const { solid, flat, crossing, ended, step } = createPictures({ mode: 'intro' });
   crossing.start(false);
