@@ -17,6 +17,8 @@ const Records = (() => {
     return record.solvedOn ?? (saved && Dates.keyFor(saved));
   }
   const isOnTime = (record) => solvedOn(record) === record.dateKey;
+  // Whether a solution was ever found on the day itself. `found` and `wins` are its records and its results.
+  const wasOnTime = (found, wins) => wins.length > 0 || found.some(isOnTime);
 
   // When a puzzle was solved: the date's key, and the moment, if that's known. Records only have the moment they were
   // saved, which can be on a later date if the player was offline or signed out. Results, which don't have `solvedOn`,
@@ -64,12 +66,12 @@ const Records = (() => {
   }
 
   // Unlike a day, a badge stays empty with hints on another day.
-  function lookOfSolution(hints, wasOnTime) {
-    if (hints) return wasOnTime ? 'beaten on-time' : '';
-    return wasOnTime ? STARRED : 'beaten hintless';
+  function lookOfSolution(hints, onTime) {
+    if (hints) return onTime ? 'beaten on-time' : '';
+    return onTime ? STARRED : 'beaten hintless';
   }
 
-  return { onDay, isOnTime, whenSolved, bestTime, LOOK_TEXTS, KEY_TEXTS, lookOfDay, lookOfSolution };
+  return { onDay, isOnTime, wasOnTime, whenSolved, bestTime, LOOK_TEXTS, KEY_TEXTS, lookOfDay, lookOfSolution };
 })();
 
 if (typeof module !== 'undefined') module.exports = Records;

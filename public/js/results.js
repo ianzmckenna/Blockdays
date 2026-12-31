@@ -11,8 +11,8 @@ function createResults(state, dialogs, profile, motion) {
     return solutionLabel(solutions.indexOf(Rules.owners(state).join('')) + 1);
   }
 
-  // The badge is the one the solution got when it was first found: by the account, or else by a solve that's waiting to
-  // be sent, which while signed out is how this visit's are known. A new solution gets the one for the solve on show.
+  // The badge is the one the solution has in the profile, or else the one from the first solve that's waiting to be
+  // sent, which while signed out is how this visit's are known. A new solution gets the one for the solve on show.
   function drawBadge() {
     const { game } = state;
     const dayKey = Dates.dayOf(state.key);
@@ -21,14 +21,15 @@ function createResults(state, dialogs, profile, motion) {
     const waiting = Records.onDay(Store.pending()
       .filter(({ uid }) => !uid || uid === SavedHistory.uid)
       .map((solve) => ({ ...solve, dateKey: solve.key })), dayKey);
-    const found = [...SavedHistory.solutionsSoFar(dayKey), ...waiting].filter(isThis);
+    const known = SavedHistory.solutionsSoFar(dayKey).filter(isThis);
+    const found = known.length ? known : waiting.filter(isThis).slice(0, 1);
     // Some old solutions only have a result, which is always from the puzzle's own date.
     const wins = Records.onDay(SavedHistory.results ?? [], dayKey).filter(isThis);
     const sentAt = (record) => record.completedAt ?? Number.MAX_SAFE_INTEGER;
     const first = [...found, ...wins].sort((a, b) => sentAt(a) - sentAt(b))[0];
     // Games from before `on` was saved only have the date of the first solve.
     const solvedOn = game.on ?? game.first?.on;
-    const isOnTime = first ? wins.includes(first) || Records.isOnTime(first) : solvedOn === state.key;
+    const isOnTime = first ? Records.wasOnTime(found, wins) : solvedOn === state.key;
     badge.draw(Records.lookOfSolution(first ? first.hints ?? 0 : game.hints, isOnTime));
   }
 

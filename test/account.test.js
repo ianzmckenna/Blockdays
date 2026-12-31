@@ -566,10 +566,77 @@ test('a solve made offline is sent when the connection is back', async () => {
   assert.equal(retryOf(page), undefined);
 });
 
+test('a solution found with hints isn’t the day’s result, even if it couldn’t be sent at first', async () => {
+  const page = await openSignedIn();
+  page.server.online = false;
+  await page.play(0, { hints: 2 });
+  await page.play(0);
+  let asked = 0;
+  Object.defineProperty(page.server, 'online', { get: () => asked++ > 0 }); // Only the first request fails.
+  await page.fire('online');
+  assert.equal(page.Store.pending().length, 2);
+  assert.match(saving(page), /saved on this device/);
+  retryOf(page).run();
+  await settle();
+  assert.equal(page.Store.pending().length, 0);
+  assert.equal(results(page).length, 0);
+  assert.deepEqual(solutions(page).map(({ hints }) => hints), [2]);
+});
+
 // --- Reading it back ------------------------------------------------------------------
 
 const addResult = ({ server }, dateKey, data) => server.records
   .set(`users/ann/dailyResults/${dateKey}`, { dateKey, durationMs: 90000, ...data });
+
+for (const year of [2025, 2026]) {
+  test(`a solution that only has a result from ${year} isn’t new`, async () => {
+    const page = await openSignedIn();
+    await page.play(0);
+    const [{ board }] = results(page);
+    page.server.records.clear();
+    addResult(page, `${year}-12-22`, { board });
+    const today = await openElsewhere(page);
+    await today.play(0, { time: 10 });
+    assert.deepEqual(results(today).map(({ durationMs }) => durationMs), [90000]);
+    await openDay(today);
+    assert.equal(figures(today)['Best time'], '1:30');
+    await today.play(1, { time: 20 });
+    assert.equal(today.server.records.get(`users/ann/dailyResults/${TODAY}`).durationMs, 20000);
+  });
+}
+
+test('a repeated solution that was solved before signing in doesn’t stay as the day’s result', async () => {
+  const page = await openPage({ date: '2025-12-22' });
+  await page.server.signIn('ann');
+  setNow(2025, 11, 30, 12);
+  await page.play(0);
+  await page.server.signIn(null);
+  setNow(2026, 11, 22, 12);
+  const today = await openElsewhere(page);
+  await today.play(0, { time: 10 });
+  await today.server.signIn('ann');
+  await openDay(today);
+  assert.equal(results(today).length, 0);
+  assert.equal(figures(today).Solved, '0');
+  assert.equal(figures(today)['Best time'], '—');
+});
+
+test('the results have the same badge as the profile for a result that was found before', async () => {
+  const page = await openPage({ date: '2025-12-22' });
+  await page.server.signIn('ann');
+  setNow(2025, 10, 30, 12);
+  await page.play(0);
+  const [{ board }] = solutions(page);
+  addResult(page, '2025-12-22', { board, completedAt: { toMillis: () => new Date(2025, 11, 22, 12).getTime() } });
+  setNow(2026, 11, 22, 12);
+  const today = await openElsewhere(page);
+  await today.play(0);
+  today.results.open();
+  await settle();
+  assert.equal(badge(today, 'results-badge'), 'beaten hintless on-time starred');
+  await openDay(today);
+  assert.equal(badge(today), 'beaten hintless on-time starred');
+});
 
 test('an old result without a solution still has its time', async () => {
   const page = await openPage({ date: TODAY });

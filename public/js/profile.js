@@ -285,7 +285,7 @@ function createProfile(state, dialogs, calendar, motion) {
         time: best ?? (first.durationMs / 1000 || 0),
         hints,
         when: Records.whenSolved(first, wins.includes(first)),
-        look: Records.lookOfSolution(hints, wins.length > 0 || found.some(Records.isOnTime)),
+        look: Records.lookOfSolution(hints, Records.wasOnTime(found, wins)),
       };
     }).filter(({ number }) => number).sort((a, b) => b.look.includes('starred') - a.look.includes('starred')
       || a.number - b.number);

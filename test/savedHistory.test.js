@@ -500,3 +500,18 @@ test('an unsent solve doesn’t change how a solution was first found', async ()
   assert.match(page.$('day-found').textContent, /^1 of /);
   assert.match(page.$('day-solution-hints').textContent, /^2 hints$/);
 });
+
+test('a tab with an older result keeps a faster one from another tab', async () => {
+  const page = await openSignedIn();
+  await page.play(0, { time: 50 });
+  const saved = savedIn(page);
+  const [result] = saved.results;
+  // Another tab has a faster one by now, and one for the next day.
+  saved.results = [
+    { ...result, durationMs: 30000, completedAt: result.completedAt + 1000 },
+    { ...result, id: '2026-12-23', dateKey: '2026-12-23', completedAt: result.completedAt + 2000 },
+  ];
+  page.storages.localStorage.setItem(KEY, JSON.stringify(saved));
+  await page.SavedHistory.loadDay('12-22');
+  assert.deepEqual(savedIn(page).results.map(({ durationMs }) => durationMs), [30000, 50000]);
+});

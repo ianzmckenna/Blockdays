@@ -42,6 +42,11 @@ const SavedHistory = (() => {
   // `newer` wins where both have the same record.
   const merge = (older, newer) => [...new Map([...older, ...newer].map((record) => [record.id, record])).values()]
     .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+  // A day's result is only ever replaced by a faster one, so the faster of two is the latest.
+  function mergeResults(older, newer) {
+    const times = new Map(older.map(({ id, durationMs }) => [id, durationMs]));
+    return merge(older, newer.filter(({ id, durationMs }) => !(times.get(id) < durationMs)));
+  }
 
   // Other tabs save to the same place, so every change adds to what's there now.
   function add({ results = null, solutions = {} }) {
@@ -49,7 +54,7 @@ const SavedHistory = (() => {
     const kept = data;
     data = { ...blank(kept.uid), player: kept.player };
     for (const from of [saved.uid === kept.uid ? saved : blank(), kept, { results, solutions }]) {
-      if (from.results) data.results = merge(data.results ?? [], from.results);
+      if (from.results) data.results = mergeResults(data.results ?? [], from.results);
       for (const [dayKey, records] of Object.entries(from.solutions)) {
         data.solutions[dayKey] = merge(data.solutions[dayKey] ?? [], records);
       }
@@ -69,11 +74,9 @@ const SavedHistory = (() => {
       if (uid && uid !== data.uid) continue;
       // They'll be saved after everything that's in the account by now.
       const record = { dateKey: key, durationMs, board, completedAt: Number.MAX_SAFE_INTEGER };
-      const dayKey = Dates.dayOf(key);
-      const id = `${dayKey}/${board.replaceAll('/', '~')}`;
-      // As in account.js, only a solution that's new to the player can be a day's result.
-      const isNew = !unsent.solutions.has(id) && !data.solutions[dayKey]?.some((found) => found.board === board);
-      if (daily && isNew && isFaster(record, unsent.results.get(key))) unsent.results.set(key, { id: key, ...record });
+      const id = `${Dates.dayOf(key)}/${board.replaceAll('/', '~')}`;
+      // Only a solution that's new to the player can be a day's result: see isKnown too.
+      if (daily && !unsent.solutions.has(id)) unsent.results.set(id, { id: key, ...record });
       addFirst(unsent.solutions, id, { ...record, hints, solvedOn });
     }
   }
@@ -84,10 +87,19 @@ const SavedHistory = (() => {
     const ids = new Set(records.map(idOf));
     return [...records, ...waiting.filter(({ id }) => !ids.has(id))];
   }
+  // Whether the account has this solution from another solve, as in account.js. That may only turn up once the day has
+  // loaded, after the solve was sent.
+  function isKnown({ dateKey, board, durationMs }) {
+    const dayKey = Dates.dayOf(dateKey);
+    return [...(data.solutions[dayKey] ?? []), ...Records.onDay(data.results, dayKey)].some((record) => (
+      record.board === board && (record.dateKey !== dateKey || record.durationMs !== durationMs)));
+  }
   function resultsNow() {
     if (!data.results || !unsent.results.size) return data.results;
     const byDate = new Map(data.results.map((result) => [result.id, result]));
-    for (const [id, result] of unsent.results) if (isFaster(result, byDate.get(id))) byDate.set(id, result);
+    for (const result of unsent.results.values()) {
+      if (!isKnown(result) && isFaster(result, byDate.get(result.id))) byDate.set(result.id, result);
+    }
     return [...byDate.values()];
   }
   function solutionsNow(dayKey, records) {
