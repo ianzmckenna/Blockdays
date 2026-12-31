@@ -595,6 +595,32 @@ test('a page that opened without a connection connects once there is one, and se
   assert.equal(page.Account.state, 'ready');
   assert.equal(page.Store.pending().length, 0);
   assert.equal(solutions(page).length, 1);
+  assert.equal(retryOf(page), undefined);
+});
+
+// A slow connection never says that it's back.
+test('a page that couldn’t connect goes on trying by itself, less and less often', async () => {
+  const before = await openSignedIn();
+  before.server.isBlocked = true;
+  const page = await openPage({ date: TODAY, before });
+  await page.play(0);
+  const delays = [];
+  for (let i = 0; i < 3; i++) {
+    const retry = retryOf(page);
+    delays.push(retry.delay);
+    retry.isCleared = true; // It's done.
+    retry.run();
+    await settle();
+    assert.equal(page.Account.state, 'failed');
+  }
+  assert.deepEqual(delays, [5000, 10000, 20000]);
+  await page.fire('online'); // but it isn't really back yet
+  assert.equal(retryOf(page).delay, 5000);
+  page.server.isBlocked = false;
+  retryOf(page).run();
+  await settle();
+  assert.equal(page.Account.state, 'ready');
+  assert.equal(page.Store.pending().length, 0);
 });
 
 // --- Reading it back ------------------------------------------------------------------

@@ -242,11 +242,23 @@ const Account = (() => {
     script.crossOrigin = 'anonymous'; // Hashes are only checked with this.
     script.async = false; // They have to run in order.
     script.onload = resolve;
-    script.onerror = () => reject(new Error(`Couldn’t load ${script.src}`));
+    script.onerror = () => {
+      script.remove(); // It's added again for the next try.
+      reject(new Error(`Couldn’t load ${script.src}`));
+    };
     document.head.append(script);
   });
 
+  // If it doesn't work, it's tried again, less and less often, and when the connection is back. The state stays
+  // 'failed' until it works, so that nothing on the page goes back and forth.
+  let connectIn = SOONEST;
+  let reconnect;
+  let isConnecting = false;
+
   async function connect() {
+    if (isConnecting) return;
+    isConnecting = true;
+    clearTimeout(reconnect);
     try {
       await Promise.all(Object.entries(SDK_FILES).map(loadScript));
       firebase.initializeApp(CONFIG);
@@ -261,18 +273,21 @@ const Account = (() => {
       });
     } catch (error) {
       console.warn('Accounts are unavailable:', error);
-      state = 'failed';
-      changed();
+      reconnect = setTimeout(connect, connectIn);
+      connectIn = Math.min(connectIn * 2, LATEST);
+      if (state !== 'failed') {
+        state = 'failed';
+        changed();
+      }
     }
+    isConnecting = false;
   }
   // Let the game appear first.
   if (supported) addEventListener('load', connect);
   addEventListener('online', () => {
     if (user) sync();
-    if (state !== 'failed') return;
-    state = 'loading';
-    changed();
-    connect();
+    connectIn = SOONEST; // also for a try that's still going on
+    if (state === 'failed') connect();
   });
 
   return {

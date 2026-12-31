@@ -9,15 +9,18 @@ const SITE = 'https://www.blockdays.net';
 const read = (file) => fs.readFileSync(path.join(PUBLIC, file), 'utf8');
 
 // Runs sw.js with a stand-in for the browser's cache, and for the site, which answers with `site.version`.
-// `site.broken` has the files that can't be reached.
+// `site.broken` has the files that can't be reached, `site.stuck` the ones that never arrive, and `site.changed` the
+// versions of single files. `site.hasNewWorker` is whether there's a newer sw.js.
 function createWorker() {
   const listeners = {};
-  const saved = new Map(); // by path
-  const site = { online: true, slow: false, broken: [], status: 200, version: 'first' };
+  const saved = new Map(); // this worker's copy, by path
+  const stores = new Map(); // every copy, by name
+  const site = { online: true, slow: false, broken: [], stuck: [], changed: {}, status: 200, version: 'first', hasNewWorker: false };
   const pathOf = (request) => new URL(request.url ?? request, SITE).pathname;
   const answer = (request) => {
     if (!site.online || site.broken.includes(pathOf(request))) throw new TypeError('Failed to fetch');
-    const { status, version } = site;
+    const { status } = site;
+    const version = site.changed[pathOf(request)] ?? site.version;
     return { status, version, headers: new Map([['etag', version]]) };
   };
   const cache = {
@@ -27,14 +30,28 @@ function createWorker() {
       if (site.status !== 200) throw new TypeError('Bad status');
       answers.forEach(([file, response]) => saved.set(file, response));
     },
-    keys: () => [...saved.keys()].map((file) => ({ url: SITE + file })),
-    delete: (request) => saved.delete(pathOf(request)),
+  };
+  const registration = {
+    installing: null, waiting: null,
+    update: () => {
+      if (!site.online) return Promise.reject(new TypeError('Failed to fetch'));
+      if (site.hasNewWorker) registration.installing = {};
+      return Promise.resolve();
+    },
   };
   const context = vm.createContext({
     URL, location: new URL(`${SITE}/sw.js`), setTimeout: setImmediate,
-    fetch: (request) => new Promise((resolve) => { if (!site.slow) resolve(answer(request)); }),
+    fetch: (request) => new Promise((resolve) => {
+      if (!site.slow && !site.stuck.includes(pathOf(request))) resolve(answer(request));
+    }),
     Request: class { constructor(file) { this.url = SITE + file; } },
-    caches: { open: () => cache, match: (request) => saved.get(pathOf(request)) },
+    registration,
+    caches: {
+      open: (name) => { stores.set(name, cache); return cache; },
+      match: (request) => saved.get(pathOf(request)),
+      keys: () => Promise.resolve([...stores.keys()]),
+      delete: (name) => Promise.resolve(stores.delete(name)),
+    },
     clients: { claim: async () => {} }, skipWaiting: async () => {},
     addEventListener: (type, listener) => { listeners[type] = listener; },
   });
@@ -59,7 +76,7 @@ function createWorker() {
   });
   const finish = (page) => send('message', { data: 'loaded', source: { id: page } });
   const versions = () => [...new Set([...saved.values()].map(({ version }) => version))];
-  return { send, open, get, finish, versions, saved, site };
+  return { send, open, get, finish, versions, saved, stores, site };
 }
 
 // One that's missing would only be noticed without a connection.
@@ -156,13 +173,59 @@ test('sign-in, other addresses and everything that isn’t part of the game are 
   assert.equal(await get('a', '/', { method: 'POST' }), null);
 });
 
-test('files that the game no longer has are removed', async () => {
-  const { send, saved } = createWorker();
+test('the copies of earlier workers are removed', async () => {
+  const { send, stores } = createWorker();
   await send('install');
-  saved.set('/js/old.js', {});
+  const [current] = stores.keys();
+  stores.set('blockdays / /js/old.js', {});
   await send('activate');
-  assert.ok(!saved.has('/js/old.js'));
-  assert.ok(saved.has('/js/game.js'));
+  assert.deepEqual([...stores.keys()], [current]);
+});
+
+// This one doesn't know about any new files, so its copy of the new page might not work.
+test('a worker leaves its copy alone once there’s a newer one', async () => {
+  const { send, open, finish, versions, site } = createWorker();
+  await send('install');
+  Object.assign(site, { version: 'second', hasNewWorker: true });
+  await open('a');
+  await finish('a');
+  assert.deepEqual(versions(), ['first']);
+});
+
+test('an image that only loads after the page still updates the copy', async () => {
+  const { send, open, get, finish, saved, site } = createWorker();
+  await send('install');
+  site.changed['/pieces/red.png'] = 'second';
+  await open('a');
+  await finish('a');
+  assert.equal(saved.get('/pieces/red.png').version, 'first');
+  assert.equal((await get('a', '/pieces/red.png', { destination: 'image' })).version, 'second');
+  assert.equal(saved.get('/pieces/red.png').version, 'second');
+});
+
+test('a page goes on with the copy if its scripts get stuck, as long as all it has is the same', async () => {
+  const { send, open, get, site } = createWorker();
+  await send('install');
+  site.stuck = ['/js/moves.js'];
+  await open('a');
+  await get('a', '/js/store.js');
+  assert.equal((await get('a', '/js/moves.js')).version, 'first');
+  site.version = 'second'; // Whatever it asks for after that is from the copy too.
+  assert.equal((await get('a', '/js/game.js')).version, 'first');
+});
+
+test('a page that has a newer script waits for the rest, instead of mixing in the copy', async () => {
+  const { send, open, get, site } = createWorker();
+  await send('install');
+  site.changed['/js/store.js'] = 'second';
+  await open('a');
+  await get('a', '/js/store.js');
+  site.stuck = ['/js/moves.js'];
+  const wait = new Promise((resolve) => { setTimeout(resolve, 50, 'still waiting'); });
+  assert.equal(await Promise.race([get('a', '/js/moves.js'), wait]), 'still waiting');
+  site.stuck = [];
+  site.broken = ['/js/moves.js'];
+  await assert.rejects(get('a', '/js/moves.js'));
 });
 
 test('the manifest’s icons are there, in the sizes it says', () => {

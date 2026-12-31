@@ -53,7 +53,7 @@ The person icon opens the profile: stats, and a calendar of past solves, with th
 
 ## Installing and playing offline
 
-The site can be installed as an app, which [public/manifest.webmanifest](public/manifest.webmanifest) describes. After the first visit, it also opens without a connection, or with a very slow one, from the copy that [public/sw.js](public/sw.js) keeps in the browser. Otherwise, every file still comes from the site, so a new version shows right away. A new file that the game needs has to be added to the list in sw.js, which a test checks. None of this works from a file, or from another computer's network address.
+The site can be installed as an app, which [public/manifest.webmanifest](public/manifest.webmanifest) describes. After the first visit, it also opens without a connection, or with a very slow one, from the copy that [public/sw.js](public/sw.js) keeps in the browser. Otherwise, every file still comes from the site, so a new version shows right away. A new version only opens with a very slow connection once all of it has arrived, since it can't be mixed with the copy. The account connects by itself once it can be reached. A new file that the game needs has to be added to the list in sw.js, which a test checks. None of this works from a file, or from another computer's network address.
 
 ## Tests
 

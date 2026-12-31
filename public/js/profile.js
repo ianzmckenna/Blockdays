@@ -40,7 +40,7 @@ function createProfile(state, dialogs, calendar, motion) {
   const accountText = (signedOut) => signInProblem || {
     unsupported: 'To sign in, open the game from a web address instead of a file.',
     loading: 'Connecting…',
-    failed: 'Couldn’t connect. Check your connection, then refresh.',
+    failed: 'Can’t connect yet. Check your connection.',
     ready: signedOut,
   }[Account.state];
   const canSignIn = () => Account.state === 'ready' && !Account.user;
